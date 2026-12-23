@@ -12,7 +12,7 @@ const LOOK = {
 export const LAMP_GAP = 64;
 
 /** Sweep a cross-section [[lateral, height], ...] along part of the track. */
-function sweep(t, from, count, section, opts = {}) {
+export function sweep(t, from, count, section, opts = {}) {
   const P = [], uv = [], I = [], n = section.length, step = opts.step || 1, rows = Math.floor(count / step) + 1;
   for (let r = 0; r < rows; r++) {
     const i = mod(from + r * step, t.N), s = (from + r * step) * t.ds;
@@ -130,9 +130,9 @@ export function buildRoad(course, t, terrain) {
   }
 
   /* bridge: deck sides, arches and piers down to the sea bed */
-  let i0 = -1; const parts = [];
-  for (let i = 0; i < t.N; i++) if (t.bridge[i] && !t.bridge[mod(i - 1, t.N)]) i0 = i;
-  if (i0 >= 0) {
+  for (let i0 = 0; i0 < t.N; i0++) {
+    if (!t.bridge[i0] || t.bridge[mod(i0 - 1, t.N)]) continue;
+    const parts = [];
     let n = 0; while (t.bridge[(i0 + n) % t.N]) n++;
     const cream = '#e9d3b2', sh = (x, y, z) => 0.82 + 0.3 * noise(x * 0.4, z * 0.4 + y * 0.5);
     parts.push(paint(sweep(t, i0 - 6, n + 12, [[-E - 0.9, 0.05], [-E - 0.9, -1.5], [-E + 0.4, -2.1], [E - 0.4, -2.1], [E + 0.9, -1.5], [E + 0.9, 0.05]], { flat: true }), cream, sh));

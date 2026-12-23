@@ -217,6 +217,7 @@ class Game {
       }
       if (e[0] === 'wreck') this.sparks(c.x, c.y + 0.6, c.z, c, 45);
       if (e[0] === 'wall') { const sd = e[2]; this.sparks(c.x + c.r.rx * sd * s.hw, c.y + 0.5, c.z + c.r.rz * sd * s.hw, c, 5 + e[1] * 22); if (you) this.bang(e[1]); } if (!you || this.mode !== 'race') continue; if (e[0] === 'repaired') { this.say('Repaired · Shield active', 1.5); this.audio.beep(true); }
+      if (e[0] === 'route') this.ui.toast(this.world.track.routes[e[1] - 1].name, 1500);
       if (e[0] === 'stunt') { this.say('Barrel roll  +25%', 1.4); this.audio.chime(true); this.gotT = 0.35; }
       if (e[0] === 'launch') this.ui.toast('Perfect start');
       if (e[0] === 'pass') { this.say('Clean pass  +16%', 1.1); this.gotT = 0.3; this.audio.pop(0.35); }
@@ -255,7 +256,7 @@ class Game {
     else {
       const u = clamp(c.v / c.spec.vmax, 0, 1.25), back = this.input.back, look = c.yaw + c.slip * 0.62; this.cy = this.jump || this.cy == null ? look : this.cy + wrapPi(look - this.cy) * (1 - Math.exp(-(7.5 + u * 3) * dt)); this.bz = damp(this.bz ?? 0, c.boosting ? [0, 0.8, 1.05, 1.1, 1.35][c.level] : c.surge > 0 ? 0.35 : 0, 4, dt); const fv = S.cam === 2 ? 74 : 60; this.fov = damp(this.jump ? fv : this.fov, fv + u * 15 + this.bz * 11, 5, dt);
       if (S.cam === 2) { const a = back ? c.yaw + Math.PI : c.yaw + c.slip * 0.5; this.cp.set(c.x + Math.sin(c.yaw) * 0.35, c.y + c.spec.roofY + 0.12, c.z + Math.cos(c.yaw) * 0.35); this.ct.set(this.cp.x + Math.sin(a) * 20, this.cp.y - 0.8 - c.pitch * 20, this.cp.z + Math.cos(a) * 20); this.roll = -c.roll * 0.5; }
-      else { const far = S.cam === 1, d = (far ? 8.4 : 5.9) + u * 0.5 - this.bz * 0.5 + (C.aspect < 0.9 ? 1.6 : 0), h = far ? 3.1 : 2.05, a = this.cy + (back ? Math.PI : 0); this.yy = this.jump || this.yy == null ? c.y : damp(this.yy, c.y, c.grounded ? 14 : 5, dt); this.gp = this.jump ? c.pitch : damp(this.gp ?? 0, clamp(c.pitch, -0.12, 0.12), 4, dt); this.cp.set(c.x - Math.sin(a) * d, this.yy + h + this.gp * d * 0.75, c.z - Math.cos(a) * d); this.ct.set(c.x + Math.sin(a) * 7, this.yy + 1.05 - this.gp * 7, c.z + Math.cos(a) * 7); this.roll = c.slip * 0.035 + c.steer * u * 0.012; const t = this.world.track; t.locate(this.cp.x, this.cp.z, c.f, this.cq || (this.cq = {}), 10); const lim = t.edge - 0.25; if (Math.abs(this.cq.lat) > lim) { const o = this.cq.lat - Math.sign(this.cq.lat) * lim; this.cp.x -= this.cq.rx * o; this.cp.z -= this.cq.rz * o; } this.cp.y = Math.max(this.cp.y, this.cq.y0 + clamp(this.cq.lat, -lim, lim) * this.cq.slope + 0.9); }
+      else { const far = S.cam === 1, d = (far ? 8.4 : 5.9) + u * 0.5 - this.bz * 0.5 + (C.aspect < 0.9 ? 1.6 : 0), h = far ? 3.1 : 2.05, a = this.cy + (back ? Math.PI : 0); this.yy = this.jump || this.yy == null ? c.y : damp(this.yy, c.y, c.grounded ? 14 : 5, dt); this.gp = this.jump ? c.pitch : damp(this.gp ?? 0, clamp(c.pitch, -0.12, 0.12), 4, dt); this.cp.set(c.x - Math.sin(a) * d, this.yy + h + this.gp * d * 0.75, c.z - Math.cos(a) * d); this.ct.set(c.x + Math.sin(a) * 7, this.yy + 1.05 - this.gp * 7, c.z + Math.cos(a) * 7); this.roll = c.slip * 0.035 + c.steer * u * 0.012; const t = c.road; t.locate(this.cp.x, this.cp.z, c.f, this.cq || (this.cq = {}), 10); const lim = t.edge - 0.25; if (Math.abs(this.cq.lat) > lim) { const o = this.cq.lat - Math.sign(this.cq.lat) * lim; this.cp.x -= this.cq.rx * o; this.cp.z -= this.cq.rz * o; } this.cp.y = Math.max(this.cp.y, this.cq.y0 + clamp(this.cq.lat, -lim, lim) * this.cq.slope + 0.9); }
       blur = smooth(0.55, 1.2, u) * 0.10 + this.bz * 0.09; ca = this.bz * 0.4 + this.shake * 0.6 + c.draft * 0.15; if (S.shake) this.shake = Math.max(this.shake, c.offroad ? 0.1 * u : 0, u > 0.98 ? 0.03 + this.bz * 0.05 : 0);
     }
     C.position.copy(this.cp); C.up.set(0, 1, 0); this.shake = damp(this.shake, 0, 5.5, dt); if (S.shake && this.shake > 0.004 && !this.ph3) { const k = this.shake * 0.24, n = this.time * 31; C.position.x += Math.sin(n * 1.1) * k; C.position.y += Math.sin(n * 1.7 + 1) * k; C.position.z += Math.cos(n * 1.3) * k; } C.lookAt(this.ct); if (this.roll) C.rotateZ(this.roll); C.fov = C.aspect < 1 ? Math.min(100, this.fov * lerp(1.5, 1, clamp(C.aspect))) : this.fov; C.updateProjectionMatrix(); C.updateMatrixWorld();
@@ -281,11 +282,21 @@ class Game {
   }
   hud(dt) {
     const ui = this.ui, c = this.me, t = this.world.track; if (!c || !['race', 'paused'].includes(this.mode)) return; const trial = this.kind === 'trial', kmh = Math.abs(c.v) * 3.6 * 1.12, sp = Math.round(S.units === 'kmh' ? kmh : kmh * 0.6214); ui.set('#hSpeed', String(sp)); ui.set('#hRev', `scaleX(${clamp(c.v / (c.spec.vmax * 1.3)).toFixed(3)})`, 'transform'); ui.set('#hCharge', Math.round(c.boost * 100) + '%'); ui.set('#hBoost', `scaleX(${c.boost.toFixed(3)})`, 'transform'); const m = c.mark, bs = `boost l${c.level}${c.boost >= 0.995 ? ' full' : ''}${m ? ' marked' : ''}${c.perfect ? ' now' : ''}${(this.gotT = Math.max(0, (this.gotT || 0) - dt)) > 0 ? ' got' : ''}`; ui.set('#boost', bs, 'className'); ui.set('#nitro', 'n' + c.level, 'className'); if (m) { ui.set('#hMark', (m[0] * 100).toFixed(1) + '%', 'left'); ui.set('#hMark', ((m[1] - m[0]) * 100).toFixed(1) + '%', 'width'); }
+    let routeHint = '';
+    if (c.route) routeHint = c.road.name;
+    else if (this.live && c.v > 0) {
+      for (const r of t.routes) {
+        const gap = (r.start - c.f) * t.ds;
+        if (gap <= 0 || gap >= 180) continue;
+        const distance = S.units === 'mph' ? Math.ceil(gap * 3.28084 / 25) * 25 + ' ft' : Math.ceil(gap / 10) * 10 + ' m';
+        routeHint = (r.side > 0 ? 'Shortcut ↗ ' : '↖ Shortcut ') + distance;
+      }
+    }
     ui.set('#health', c.shield ? 'protected' : c.health <= 30 ? 'critical' : c.health <= 60 ? 'damaged' : '', 'className');
     ui.set('#hp', c.health + '%');
     ui.set('#hpFill', 'scaleX(' + c.health / 100 + ')', 'transform');
     ui.set('#repair', c.repair ? String(Math.ceil(c.repair - 1e-8)) : '');
-    ui.set('#hTime', fmtTime(c.done ?? (this.live ? this.raceT - (trial ? this.lapStart : 0) : 0))); ui.set('#hBest', this.finishNote || (this.best?.lap ? `Best lap ${fmtTime(this.best.lap)}` : '')); if (trial) { ui.set('#hPos', String(Math.max(1, this.lapNo || 1))); ui.set('#hOf', ''); ui.set('#hLap', this.laps?.length ? `Last lap ${fmtTime(this.laps.at(-1))}` : c.best == null ? 'Run up to the line' : 'Lap'); } else if (this.kind === 'elimination') {
+    ui.set('#hTime', fmtTime(c.done ?? (this.live ? this.raceT - (trial ? this.lapStart : 0) : 0))); ui.set('#hBest', this.finishNote || routeHint || (this.best?.lap ? `Best lap ${fmtTime(this.best.lap)}` : '')); if (trial) { ui.set('#hPos', String(Math.max(1, this.lapNo || 1))); ui.set('#hOf', ''); ui.set('#hLap', this.laps?.length ? `Last lap ${fmtTime(this.laps.at(-1))}` : c.best == null ? 'Run up to the line' : 'Lap'); } else if (this.kind === 'elimination') {
       const remaining = this.order?.length || this.cars.length;
       ui.set('#hPos', String(this.pos));
       ui.set('#hOf', '/' + remaining);

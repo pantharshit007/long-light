@@ -1,6 +1,6 @@
 // State shared by the LAN host and renderer. Values stay numeric during interpolation.
 export const motion = 'x y z v dir yaw progress pitch roll stuntRoll spin steer slip squat draft boost'.split(' ');
-export const state = 'level lit health repair shield surge drifting driftScore driftTime wheelspin offroad grounded air wrong scrape hit done'.split(' ');
+export const state = 'route level lit health repair shield surge drifting driftScore driftTime wheelspin offroad grounded air wrong scrape hit done'.split(' ');
 export function snapshot(c) {
   const data = {};
   for (const k of motion) data[k] = Math.round(c[k] * 10000) / 10000;

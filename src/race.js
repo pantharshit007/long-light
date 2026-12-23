@@ -6,7 +6,7 @@ export function cleanPasses(cars, dt) {
     if (c.hit > 0.15 || c.offroad) c.passLock = 1;
     if (!c.ghosted && c.lastDist != null && c.v > 28 && !c.passLock && c.done == null) {
       for (const o of cars) {
-        if (o === c || o.ghosted || o.done != null || o.v < 18 || c.v - o.v < 3 || o.lastDist == null) continue;
+        if (o === c || o.route !== c.route || o.ghosted || o.done != null || o.v < 18 || c.v - o.v < 3 || o.lastDist == null) continue;
         if (c.lastDist >= o.lastDist || c.dist < o.dist || Math.abs(c.r.lat - o.r.lat) > 4.8 || Math.abs(c.y - o.y) > 1.5) continue;
         c.boost = Math.min(1, c.boost + 0.16);
         c.events.push(['pass', o.name]);

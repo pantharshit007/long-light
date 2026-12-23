@@ -19,6 +19,19 @@ export class Terrain {
     }
     const h = this.h = new Float32Array(G * G);
     for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) h[j * G + i] = this.#shape(i * CELL - HALF, j * CELL - HALF, dist[j * G + i], near[j * G + i]);
+    // Cut a corridor through hills and keep foliage clear of the upper decks.
+    // Preserve the original road distance for placing the bridge supports.
+    this.mainDist = track.routes.length ? dist.slice() : dist;
+    for (const r of track.routes) for (let i = r.lip; i <= r.end; i += 2) {
+      const cx = Math.round((r.x[i] + HALF) / CELL), cz = Math.round((r.z[i] + HALF) / CELL);
+      for (let z = cz - 10; z <= cz + 10; z++) for (let x = cx - 10; x <= cx + 10; x++) {
+        if (x < 0 || z < 0 || x >= G || z >= G) continue;
+        const d = Math.hypot(x * CELL - HALF - r.x[i], z * CELL - HALF - r.z[i]), q = z * G + x;
+        dist[q] = Math.min(dist[q], d);
+        if (this.mainDist[q] < track.edge + 3) continue;
+        h[q] = Math.min(h[q], lerp(r.y[i] - 4, h[q], smooth(10, 35, d)));
+      }
+    }
     this.#bake();
   }
   #shape(x, z, d, s) {
@@ -36,7 +49,8 @@ export class Terrain {
     const fx = clamp((x + HALF) / CELL, 0, G - 1.001), fz = clamp((z + HALF) / CELL, 0, G - 1.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, q = j * G + i, h = this.h;
     return lerp(lerp(h[q], h[q + 1], u), lerp(h[q + G], h[q + G + 1], u), v);
   }
-  roadDist(x, z) { const i = Math.round((x + HALF) / CELL), j = Math.round((z + HALF) / CELL); return i < 0 || j < 0 || i >= G || j >= G ? REACH : this.dist[j * G + i]; }
+  mainRoadDist(x, z) { return this.roadDist(x, z, this.mainDist); }
+  roadDist(x, z, distances = this.dist) { const i = Math.round((x + HALF) / CELL), j = Math.round((z + HALF) / CELL); return i < 0 || j < 0 || i >= G || j >= G ? REACH : distances[j * G + i]; }
   slopeAt(x, z) { return Math.hypot(this.at(x + 2, z) - this.at(x - 2, z), this.at(x, z + 2) - this.at(x, z - 2)) / 4; }
   #bake() {
     const h = this.h, sun = U.uSunDir.value, out = new Uint8Array(G * G * 4), l = Math.hypot(sun.x, sun.z), dx = sun.x / l, dz = sun.z / l, rise = sun.y / l;

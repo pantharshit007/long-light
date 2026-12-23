@@ -1,6 +1,6 @@
 # Long Light
 
-An arcade racer about one day of driving. Six roads from dawn to midnight, including the salt flats at Sol Basin and the bridges of Haku Sound.
+An arcade racer about one day of driving. Seven roads from dawn to midnight, including the island circuit at Marea Keys.
 The game uses WebGL 2 and Three.js. All models, textures, effects and music are generated in code.
 
 [Play in your browser](https://pantharshit007.github.io/long-light/) or open `dist/index.html` directly after building for offline play.
@@ -10,7 +10,7 @@ The game uses WebGL 2 and Three.js. All models, textures, effects and music are 
 1. One driver downloads **LAN race → Download host** or uses `dist/long-light.cjs` from this project. On a computer with Node.js 20 or newer, run `node long-light.cjs` in the file's folder. This single file includes the game and server.
 2. Open the printed Wi-Fi address in a browser. Enter a driver name, leave the room code blank and choose **Create room**.
 3. Friends on the same network scan the room QR code or open the displayed link, enter their own names and choose **Join room**. They only need a browser with WebGL 2. A room code also works from the same host's start screen.
-4. Pick a car and paint. The room host chooses one of six tracks and one to three laps. Changing the race resets readiness. When all guests are ready, the host can start a race for 2–8 people.
+4. Pick a car and paint. The room host chooses one of seven tracks and one to three laps. Changing the race resets readiness. When all guests are ready, the host can start a race for 2–8 people.
 5. Keep the command running. Use **Back to room** for a rematch and Ctrl+C in the terminal to shut down.
 
 Use a trusted private network. The server listens on all IPv4 interfaces on port 8787 by default. Set `PORT` to change it. If the QR code shows a VPN or virtual network, select **Change address** until it shows the host's Wi-Fi address. The loopback address 127.0.0.1 works only on the host machine. Allow the app on the private network if prompted. Guest Wi-Fi with client isolation can prevent connections.
@@ -40,6 +40,12 @@ Steering help in Settings leans the car into bends and eases it off walls.
 - Start with two of four boost blocks. Tap once to boost until the charge runs out. Brake in a straight line to cancel early. A blue striped block shows the target for a perfect boost when you start with more than 25% charge.
 - When the fill reaches the striped block, tap again for ice-blue perfect boost. A quick second press outside the block gives a shorter red burst. On a full bar, double tap for a violet full blast.
 - Choose Easy, Normal, Hard or Expert rivals in the garage. Expert rivals carry more speed through corners and keep pushing even when far ahead.
+
+## Ramp shortcuts
+
+Pick **Lagoon · 14:15** to race Marea Keys. Follow the gold arrows on the right for Lagoon Express, the first of its three shortcuts. Costa Lume, Sol Basin and Haku Sound each have two more. All nine work in solo and LAN races.
+
+At a shortcut sign, line up with the marked ramp at speed (about 100 km/h or 60 mph). Clear the gap to take the shorter upper road, collect blue canisters and drop back onto the main road. Steer past the ramp to stay on the lower road. The minimap shows upper roads in gold.
 
 ## Race rules
 

@@ -12,7 +12,7 @@ export class UI {
     document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; audio.start(); audio.pick(); const a = b.dataset.go; if (a) this.go(a); });
     document.addEventListener('pointerover', e => { const b = e.target.closest?.('button'); if (b && b !== this.over && e.pointerType === 'mouse') audio.move(); this.over = b; });
     let d = ''; for (let i = 0; i <= 120; i++) { const h = T0 + (T1 - T0) * i / 120; d += `${i ? 'L' : 'M'}${(i / 120 * 1000).toFixed(1)} ${(dayY(h) * 220).toFixed(1)}`; } $('#dayCurve').setAttribute('d', d); $('#dayNight').setAttribute('d', d + 'L1000 110 L0 110Z');
-    this.stops = ALL_COURSES.map(c => { const y = dayY(c.time), b = el('button', { className: 'stop' + (y > 0.62 ? ' up' : ''), type: 'button' }, el('i'), el('span', {}, el('small', { textContent: c.hour }), c.word)); b.style.left = dayX(c.time) * 100 + '%'; b.style.top = y * 100 + '%'; b.onclick = () => this.onCourse(c.id); $('#day').append(b); return b; });
+    this.stops = ALL_COURSES.map(c => { const y = dayY(c.time), b = el('button', { className: 'stop' + (y > 0.62 ? ' up' : ''), type: 'button' }, el('i'), el('span', {}, el('small', { textContent: c.hour }), c.word)); b.dataset.route = c.id; b.style.left = dayX(c.time) * 100 + '%'; b.style.top = y * 100 + '%'; b.onclick = () => this.onCourse(c.id); $('#day').append(b); return b; });
     this.cars = CARS.map((c, i) => { const b = el('button', { type: 'button', textContent: c.name }); b.onclick = () => this.onCar(i); $('#kCars').append(b); return b; });
     this.paints = LIVERIES.map((l, i) => { const b = el('button', { type: 'button', title: l.name, 'aria-label': l.name }); ['a', 'b', 'c'].forEach((k, j) => b.style.setProperty('--' + k, l.c[j])); b.onclick = () => this.onPaint(i); $('#kPaint').append(b); return b; });
     $('#boost').style.setProperty('--block', BLOCK * 100 + '%');
@@ -40,6 +40,7 @@ export class UI {
     const tour = kind === 'tour', miles = units === 'mph';
     const distance = (length / (miles ? 1609.344 : 1000)).toFixed(2) + (miles ? ' mi' : ' km');
     $('#cMode').textContent = tour ? 'Full day · 4 races' : (kind === 'trial' ? 'Time trial' : kind === 'elimination' ? 'Elimination · 8 cars' : 'Single race · 3 laps') + ' · ' + distance;
+    if (!tour && c.routes) $('#cMode').textContent += ' · ' + c.routes.length + ' shortcuts';
     $('#cName').textContent = c.name; $('#cBlurb').textContent = tour ? 'Four roads, dawn to midnight. Points at every finish, one winner.' : c.blurb; $('#cFacts').textContent = tour ? 'Starts at Kumo Ridge, 05:40' : kind === 'elimination' ? 'Every 20 seconds, the last car drops out. Survive seven cuts to win.' : best ? `Your best lap ${fmtTime(best)}${store.volatile ? ', kept until you close this tab' : ''}` : 'No lap set yet'; this.stops.forEach((b, i) => { b.hidden = tour && i >= COURSES.length; b.disabled = tour; b.setAttribute('aria-pressed', ALL_COURSES[i].id === c.id); b.classList.toggle('locked', tour); }); this.sun(c.time); }
   sun(h) { const from = this.sunH ?? 0, t0 = performance.now(), s = $('#sun'); this.sunH = h; const id = (this.sunId = (this.sunId || 0) + 1); const f = () => { if (id !== this.sunId) return; const u = clamp((performance.now() - t0) / 1100), e = 1 - Math.pow(1 - u, 3.4), x = from ? from + (h - from) * e : h; s.style.left = dayX(x) * 100 + '%'; s.style.top = dayY(x) * 100 + '%'; if (u < 1 && from) requestAnimationFrame(f); }; f(); }
   car(i, p, sk, trial) { const c = CARS[i]; $('#kName').textContent = c.name; $('#kKind').textContent = c.kind; $('#kBlurb').textContent = c.blurb; Object.values(c.stats).forEach((v, k) => { $('#kStats').querySelectorAll('i')[k].style.transform = `scaleX(${v})`; }); this.cars.forEach((b, k) => b.setAttribute('aria-pressed', k === i)); this.paints.forEach((b, k) => b.setAttribute('aria-pressed', k === p)); this.skills.forEach((b, k) => b.setAttribute('aria-pressed', k === sk)); $('#kSkill').style.display = trial ? 'none' : ''; $('#car .go').textContent = trial ? 'Start time trial' : 'Start race'; }
@@ -62,6 +63,14 @@ export class UI {
   /* ---- minimap ---- */
   mapPrep(t, accent) { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < t.N; i++) { a = Math.min(a, t.x[i]); b = Math.max(b, t.x[i]); c = Math.min(c, t.z[i]); d = Math.max(d, t.z[i]); } this.m = { s: 260 / Math.max(b - a, d - c), cx: (a + b) / 2, cz: (c + d) / 2 }; const p = new Path2D(), q = this.m; for (let i = 0; i < t.N; i += 4) { const x = 150 + (t.x[i] - q.cx) * q.s, y = 150 + (t.z[i] - q.cz) * q.s; i ? p.lineTo(x, y) : p.moveTo(x, y); } p.closePath(); const g = $('#map canvas').getContext('2d'), x = 150 + (t.x[0] - q.cx) * q.s, y = 150 + (t.z[0] - q.cz) * q.s, rx = t.rx[0] * 9, rz = t.rz[0] * 9;
     g.clearRect(0, 0, 300, 300); g.lineJoin = 'round'; g.strokeStyle = 'rgba(10,6,16,.45)'; g.lineWidth = 11; g.stroke(p); g.strokeStyle = '#fff6ea'; g.lineWidth = 4.5; g.stroke(p); g.beginPath(); g.moveTo(x - rx, y - rz); g.lineTo(x + rx, y + rz); g.lineWidth = 4; g.strokeStyle = accent; g.stroke();
+    for (const route of t.routes) {
+      g.beginPath();
+      for (let i = route.start; i <= route.end; i++) {
+        g.lineTo(150 + (route.x[i] - q.cx) * q.s, 150 + (route.z[i] - q.cz) * q.s);
+      }
+      g.lineWidth = 8; g.strokeStyle = '#17121cb0'; g.stroke();
+      g.lineWidth = 4.5; g.strokeStyle = '#ffc639'; g.stroke();
+    }
     this.dots ||= [...document.querySelectorAll('#map i')]; }
   /** The track is drawn once; only the dots move, as transforms, so the map costs nothing per frame. */
   map(cars, me, ghost) {

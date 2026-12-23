@@ -270,7 +270,7 @@ export class Lan {
       c.input.brake = b.brake;
       c.input.throttle = b.throttle;
       c.boosting = c.level > 0;
-      c.track.sample(c.progress, c.r, c.x, c.z);
+      c.road.sample(c.progress, c.r, c.x, c.z);
       c.f = c.r.f;
       for (const [name, v] of c.events) {
         if (name === 'can') g.collect(c, list[v]);

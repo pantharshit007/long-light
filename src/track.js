@@ -1,3 +1,4 @@
+import { buildRoute } from './routes.js';
 import { clamp, lerp, mod, smooth, wrapPi } from './util.js';
 
 const STEP = 2;
@@ -48,6 +49,7 @@ export class Track {
     flag(this.bridge, course.bridges); flag(this.gallery, course.gallery);
     this.bridgeSoft = this.bridge.slice(); this.#blur(this.bridgeSoft, 3, 2);
     this.#racingLine(); this.#speeds();
+    this.routes = (course.routes || []).map((spec, i) => buildRoute(this, spec, i));
   }
   #blur(a, r, passes) {
     const N = this.N;

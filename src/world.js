@@ -1,3 +1,4 @@
+import { routeView } from './route-view.js';
 import * as THREE from 'three';
 import { Track } from './track.js';
 import { Terrain } from './terrain.js';
@@ -17,6 +18,7 @@ export async function buildWorld(renderer, course, quality, tell = () => {}) {
   await say(0.12, 'Surveying the road'); const track = w.track = new Track(course);
   await say(0.22, 'Raising the hills'); const terrain = w.terrain = new Terrain(visual, track); await say(0.45, 'Shading the valleys'); g.add(terrain.meshes());
   await say(0.58, 'Laying the road'); g.add(w.road = buildRoad(visual, track, terrain));
+  if (track.routes.length) g.add(routeView(track, terrain));
   await say(0.7, 'Planting trees'); g.add(buildFlora(visual, track, terrain, quality));
   await say(0.84, 'Opening the villages'); const lm = buildLandmarks(visual, track, terrain); g.add(lm.group);
   if (course.water != null) g.add(makeWater(course.water, terrain.heightTex, U.uBakeP.value));
