@@ -46,7 +46,7 @@ Steering help in Settings leans the car into bends and eases it off walls.
 - Single race lasts three laps. The full day tour combines the original four courses. Time trial lets you chase your best lap.
 - In solo Elimination, the last car drops out every 20 seconds. Stay ahead of the cut seven times to win.
 - Contact with other cars costs no health. Hard wall strikes and fast barrel hits cost up to 18% health per impact. At zero health the car stops for three seconds while the race continues. Repairs restore full health and give you 1.5 seconds of protection to rejoin the pack. Manual recovery cannot skip repairs.
-- Take the turquoise ramps at speed for a barrel roll. Landing earns an extra 25% boost. Orange barrels slow you down when smashed and return after 12 seconds.
+- Take turquoise ramps for a straight jump and normal airtime boost. Pink ramps have a raised outer edge that launches a barrel roll. Land it for an extra 25% boost. Orange barrels slow you down when smashed and return after 12 seconds.
 
 ## Publishing
 

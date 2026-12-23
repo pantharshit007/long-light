@@ -4,6 +4,7 @@ import { smooth, clamp, wrapPi } from './util.js';
 function layout(t) {
   const pickups = layPickups(t, t.course.seed), items = [];
   const count = Math.round(t.length / 360);
+  let rampCount = 0;
   for (let i = 0; i < count; i++) {
     const ramp = i % 3 === 0, center = (i + 0.65) * t.N / count;
     let best, score = Infinity;
@@ -19,7 +20,10 @@ function layout(t) {
     }
     if (!best) continue;
     const p = t.pos(best.f, best.lat, {});
-    items.push({ ...best, kind: ramp ? 'ramp' : 'barrel', gone: 0, x: p.px, y: p.py, z: p.pz, yaw: p.yaw, grade: p.grade, slope: p.slope });
+    // Alternate actual placements, since some candidate sites have no safe approach.
+    // Raise the outer edge of each banked ramp so the roll turns toward the road.
+    const bank = ramp && rampCount++ % 2 === 1 ? -Math.sign(best.lat) : 0;
+    items.push({ ...best, bank, kind: ramp ? 'ramp' : 'barrel', gone: 0, x: p.px, y: p.py, z: p.pz, yaw: p.yaw, grade: p.grade, slope: p.slope });
   }
   return items;
 }
@@ -40,7 +44,7 @@ export class Hazards {
   step(cars, dt) {
     for (const [c, flight] of this.flights) {
       if (inactive(c) || c.grounded) {
-        if (!inactive(c) && c.air > 0.65) {
+        if (flight.bank && !inactive(c) && c.air > 0.65) {
           c.boost = Math.min(1, c.boost + 0.25);
           c.events.push(['stunt']);
         }
@@ -53,10 +57,11 @@ export class Hazards {
         flight.yaw = c.r.yaw;
         const aim = c.r.yaw + Math.atan2(c.r.lat, Math.max(30, c.v * 0.85));
         c.dir += wrapPi(aim - c.dir) * (1 - Math.exp(-4 * dt)) * (1 - Math.abs(c.steer));
+        if (!flight.bank) continue;
         // Estimate time to the road so the wheels come back down even on rising ground.
         const v = c.vy - c.r.grade * c.v;
         const remaining = (v + Math.sqrt(v * v + 48 * Math.max(0, c.y - c.r.y))) / 24;
-        c.stuntRoll = flight.side * Math.PI * 2 * smooth(0.1, 0.88, c.air / Math.max(dt, c.air + remaining));
+        c.stuntRoll = flight.bank * Math.PI * 2 * smooth(0.04, 0.88, c.air / Math.max(dt, c.air + remaining));
       }
     }
     for (const [i, p] of this.items.entries()) {
@@ -71,7 +76,7 @@ export class Hazards {
           c.vy = p.grade * c.v + clamp(10 + c.v * 0.07, 12, 16);
           c.grounded = false;
           c.air = c.stuntRoll = 0;
-          this.flights.set(c, { side: Math.sign(p.lat), yaw: c.r.yaw });
+          this.flights.set(c, { bank: p.bank, yaw: c.r.yaw });
         } else if (Math.abs(gap) < c.spec.L / 2 + 0.48 && offset < c.spec.hw + 0.48 && Math.abs(c.v) > 2) {
           const d = gap * gap + offset * offset;
           if (d < nearest) { nearest = d; hit = c; }
