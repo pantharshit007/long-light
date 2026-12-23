@@ -55,7 +55,9 @@ try {
   await a.keyboard.down('Space');
   await wait(b, 'game.cars[0].level === 1');
   await a.keyboard.up('Space');
-  await wait(b, 'game.cars[0].level === 0');
+  await wait(b, 'game.cars[0].perfect');
+  await a.keyboard.press('Space');
+  await wait(b, 'game.cars[0].level === 2');
   await b.keyboard.press('Escape');
   await wait(b, 'game.ui.screen === "pause"');
   await b.keyboard.press('Escape');
@@ -113,21 +115,55 @@ try {
   await s.evaluate(() => { game.me.boost = 0.23; });
   await s.keyboard.up('Space');
   await s.evaluate(() => game.tick(1 / 60));
-  assert.equal(await s.evaluate(() => game.me.level), 0);
+  assert.equal(await s.evaluate(() => game.me.level), 1);
   await s.keyboard.down('Space');
   await s.evaluate(() => game.tick(1 / 60));
   assert.equal(await s.evaluate(() => game.me.level), 2);
   await s.keyboard.up('Space');
+  await s.keyboard.down('ArrowDown');
   await s.evaluate(() => { game.tick(1 / 60); game.me.boost = 1; });
+  await s.keyboard.up('ArrowDown');
   await s.keyboard.press('Space');
   await s.keyboard.down('Space');
   await s.evaluate(() => game.tick(1 / 60));
   assert.equal(await s.evaluate(() => game.me.level), 4);
   await s.keyboard.up('Space');
   await s.evaluate(() => game.tick(1 / 60));
-  assert.equal(await s.evaluate(() => game.me.level), 0);
+  assert.equal(await s.evaluate(() => game.me.level), 4);
+  const recovery = await s.evaluate(() => {
+    const c = game.me;
+    c.health = 1;
+    c.impactTime = 0;
+    c.damage(1);
+    const start = c.progress, clock = game.raceT;
+    const count = [];
+    for (let i = 0; i < 180; i++) {
+      game.tick(1 / 60);
+      if (i % 60 === 0) count.push(document.querySelector('#repair').textContent);
+    }
+    return [count, c.progress === start, game.raceT - clock > 2.99,
+      document.querySelector('#hp').textContent, document.querySelector('#repair').textContent];
+  });
+  assert.deepEqual(recovery, [['3', '2', '1'], true, true, '100%', '']);
+  await s.keyboard.press('Escape');
+  await click(s, '#pause [data-go=quit]');
+  await click(s, '[data-go=elimination]');
+  assert.equal(await s.locator('#day .stop:visible').count(), 6);
+  await click(s, '#course .go');
+  await click(s, '#car .go');
+  const cut = await s.evaluate(() => {
+    game.quick = true;
+    for (let i = 0; i < 100; i++) game.tick(0.05);
+    game.raceT = 19.99;
+    game.me.progress = -100;
+    game.tick(0.05);
+    return [game.me.out, game.ui.screen, document.querySelector('#rTitle').textContent];
+  });
+  assert.deepEqual(cut, [8, 'results', '8th place']);
+  await click(s, '#rAgain');
+  assert.equal(await s.evaluate(() => game.me.health === 100 && !game.me.out && game.cars.length === 8), true);
   assert.equal(errors.length, 0);
-  console.log('Rematch, disconnect, standalone download and AI passed.', stats);
+  console.log('Rematch, disconnect, standalone download, AI, repairs and elimination passed.', stats);
 } finally {
   host.kill();
   await browser.close();

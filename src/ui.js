@@ -1,4 +1,4 @@
-import { COURSES } from './courses.js';
+import { COURSES, ALL_COURSES } from './courses.js';
 import { CARS, LIVERIES } from './car.js';
 import { clamp, fmtTime, store } from './util.js';
 
@@ -12,7 +12,7 @@ export class UI {
     document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; audio.start(); audio.pick(); const a = b.dataset.go; if (a) this.go(a); });
     document.addEventListener('pointerover', e => { const b = e.target.closest?.('button'); if (b && b !== this.over && e.pointerType === 'mouse') audio.move(); this.over = b; });
     let d = ''; for (let i = 0; i <= 120; i++) { const h = T0 + (T1 - T0) * i / 120; d += `${i ? 'L' : 'M'}${(i / 120 * 1000).toFixed(1)} ${(dayY(h) * 220).toFixed(1)}`; } $('#dayCurve').setAttribute('d', d); $('#dayNight').setAttribute('d', d + 'L1000 110 L0 110Z');
-    this.stops = COURSES.map(c => { const y = dayY(c.time), b = el('button', { className: 'stop' + (y > 0.62 ? ' up' : ''), type: 'button' }, el('i'), el('span', {}, el('small', { textContent: c.hour }), c.word)); b.style.left = dayX(c.time) * 100 + '%'; b.style.top = y * 100 + '%'; b.onclick = () => this.onCourse(c.id); $('#day').append(b); return b; });
+    this.stops = ALL_COURSES.map(c => { const y = dayY(c.time), b = el('button', { className: 'stop' + (y > 0.62 ? ' up' : ''), type: 'button' }, el('i'), el('span', {}, el('small', { textContent: c.hour }), c.word)); b.style.left = dayX(c.time) * 100 + '%'; b.style.top = y * 100 + '%'; b.onclick = () => this.onCourse(c.id); $('#day').append(b); return b; });
     this.cars = CARS.map((c, i) => { const b = el('button', { type: 'button', textContent: c.name }); b.onclick = () => this.onCar(i); $('#kCars').append(b); return b; });
     this.paints = LIVERIES.map((l, i) => { const b = el('button', { type: 'button', title: l.name, 'aria-label': l.name }); ['a', 'b', 'c'].forEach((k, j) => b.style.setProperty('--' + k, l.c[j])); b.onclick = () => this.onPaint(i); $('#kPaint').append(b); return b; });
     $('#boost').style.setProperty('--block', BLOCK * 100 + '%');
@@ -20,7 +20,7 @@ export class UI {
     $('#kStats').append(...['Top speed', 'Launch', 'Grip', 'Drift'].flatMap(n => [el('dt', { textContent: n }), el('dd', {}, el('i'))]));
   }
   show(name) { this.screen = name; document.body.dataset.screen = name; if (name !== 'none') this.hud(false); document.activeElement?.blur?.(); this.mark(null); if (name !== 'none') $('#' + name).scrollTop = 0; }
-  theme(c) { const r = document.documentElement.style; r.setProperty('--accent', c.accent); r.setProperty('--ink', c.ink); r.setProperty('--skew', { dawn: 52, noon: 14, dusk: -56, night: -34 }[c.id] + 'deg'); }
+  theme(c) { const r = document.documentElement.style; r.setProperty('--accent', c.accent); r.setProperty('--ink', c.ink); r.setProperty('--skew', { dawn: 52, noon: 14, dusk: -56, night: -34 }[c.base || c.id] + 'deg'); }
   /* ---- one-dimensional focus with a spatial feel, shared by keyboard and gamepad ---- */
   items() { const s = $('#' + this.screen); return s ? [...s.querySelectorAll('button, input')].filter(b => b.offsetParent !== null && !b.disabled && !b.classList.contains('locked')) : []; }
   mark(b) { document.querySelectorAll('.sel').forEach(x => x.classList.remove('sel')); if (b) { b.classList.add('sel'); b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } }
@@ -39,8 +39,8 @@ export class UI {
   course(c, kind, length, units, best) {
     const tour = kind === 'tour', miles = units === 'mph';
     const distance = (length / (miles ? 1609.344 : 1000)).toFixed(2) + (miles ? ' mi' : ' km');
-    $('#cMode').textContent = tour ? 'Full day · 4 races' : (kind === 'trial' ? 'Time trial' : 'Single race · 3 laps') + ' · ' + distance;
-    $('#cName').textContent = c.name; $('#cBlurb').textContent = tour ? 'Four roads, dawn to midnight. Points at every finish, one winner.' : c.blurb; $('#cFacts').textContent = tour ? 'Starts at Kumo Ridge, 05:40' : best ? `Your best lap ${fmtTime(best)}${store.volatile ? ', kept until you close this tab' : ''}` : 'No lap set yet'; this.stops.forEach((b, i) => { b.setAttribute('aria-pressed', COURSES[i].id === c.id); b.classList.toggle('locked', tour); }); this.sun(c.time); }
+    $('#cMode').textContent = tour ? 'Full day · 4 races' : (kind === 'trial' ? 'Time trial' : kind === 'elimination' ? 'Elimination · 8 cars' : 'Single race · 3 laps') + ' · ' + distance;
+    $('#cName').textContent = c.name; $('#cBlurb').textContent = tour ? 'Four roads, dawn to midnight. Points at every finish, one winner.' : c.blurb; $('#cFacts').textContent = tour ? 'Starts at Kumo Ridge, 05:40' : kind === 'elimination' ? 'Every 20 seconds, the last car drops out. Survive seven cuts to win.' : best ? `Your best lap ${fmtTime(best)}${store.volatile ? ', kept until you close this tab' : ''}` : 'No lap set yet'; this.stops.forEach((b, i) => { b.hidden = tour && i >= COURSES.length; b.disabled = tour; b.setAttribute('aria-pressed', ALL_COURSES[i].id === c.id); b.classList.toggle('locked', tour); }); this.sun(c.time); }
   sun(h) { const from = this.sunH ?? 0, t0 = performance.now(), s = $('#sun'); this.sunH = h; const id = (this.sunId = (this.sunId || 0) + 1); const f = () => { if (id !== this.sunId) return; const u = clamp((performance.now() - t0) / 1100), e = 1 - Math.pow(1 - u, 3.4), x = from ? from + (h - from) * e : h; s.style.left = dayX(x) * 100 + '%'; s.style.top = dayY(x) * 100 + '%'; if (u < 1 && from) requestAnimationFrame(f); }; f(); }
   car(i, p, sk, trial) { const c = CARS[i]; $('#kName').textContent = c.name; $('#kKind').textContent = c.kind; $('#kBlurb').textContent = c.blurb; Object.values(c.stats).forEach((v, k) => { $('#kStats').querySelectorAll('i')[k].style.transform = `scaleX(${v})`; }); this.cars.forEach((b, k) => b.setAttribute('aria-pressed', k === i)); this.paints.forEach((b, k) => b.setAttribute('aria-pressed', k === p)); this.skills.forEach((b, k) => b.setAttribute('aria-pressed', k === sk)); $('#kSkill').style.display = trial ? 'none' : ''; $('#car .go').textContent = trial ? 'Start time trial' : 'Start race'; }
   settings(S, change) {
@@ -67,7 +67,7 @@ export class UI {
   map(cars, me, ghost) {
     const q = this.m, D = this.dots; if (!q) return; let n = 0;
     const dot = (o, cls, bg) => { const d = D[n++]; if (d.className !== cls) d.className = cls; if (d.bg !== bg) d.style.background = d.bg = bg; d.style.transform = `translate(${(50 + (o.x - q.cx) * q.s / 3).toFixed(2)}cqw, ${(50 + (o.z - q.cz) * q.s / 3).toFixed(2)}cqw)`; };
-    if (ghost) dot(ghost, 'gh', ''); for (const o of cars) if (o !== me) dot(o, 'on', o.livery?.c[0] || '#fff'); dot(me, 'me', ''); while (n < D.length) { if (D[n].className) D[n].className = ''; n++; }
+    if (ghost) dot(ghost, 'gh', ''); for (const o of cars) if (o !== me && !o.out && !o.left) dot(o, 'on', o.livery?.c[0] || '#fff'); dot(me, 'me', ''); while (n < D.length) { if (D[n].className) D[n].className = ''; n++; }
   }
 }
 export { $, fmtTime, store };

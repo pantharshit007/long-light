@@ -270,8 +270,8 @@ body.touch .rev { display: none; }
 }
 @media (max-width: 760px) and (min-height: 561px) {
   .mark { font-size: 13.6vw; margin-bottom: .32em; }
-  .modes { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; gap: 5px; }
-  .modes button { flex-direction: column; gap: 5px; padding: 12px 0; font-size: clamp(14px, 3.8vw, 18px); }
+  .modes { display: grid; grid-template-columns: repeat(2, 1fr); width: 100%; gap: 5px; }
+  .modes button { flex-direction: row; gap: 6px; padding: 12px 0; font-size: clamp(14px, 3.8vw, 18px); }
   .modes button:first-child { grid-column: 1/-1; flex-direction: row; font-size: 20px; min-height: 60px; }
   .modes button::before { transform: skewX(-6deg); }
   .modes button:not(:first-child) svg { width: 22px; }
@@ -345,4 +345,53 @@ body.touch .rev { display: none; }
   #course { display: flex; flex-direction: column; gap: 12px; }
   .courseHead { padding-right: 0; align-self: start; }
   #day { flex: none; }
+}
+
+
+/* Keep car condition alongside the position, away from touch controls. */
+#health {
+  --condition: #71f1be;
+  grid-column: 1/-1; margin-top: 7px; width: 118px; padding: 5px 8px 8px;
+  position: relative; overflow: hidden; background: #100d20c9; font-size: 12px;
+  letter-spacing: .04em; text-transform: uppercase; font-weight: 720; text-shadow: none;
+  clip-path: polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%);
+}
+#health.damaged { --condition: #ffca61; }
+#health.critical { --condition: #ff7469; }
+#health.protected { --condition: #70dfff; }
+#hp { float: right; color: var(--condition); font-weight: 850; }
+#hpFill { position: absolute; inset: auto 0 0; height: 4px; background: var(--condition); transform-origin: left; transition: transform .15s; }
+#hList { margin-top: 28px; }
+#hLap.atRisk { color: #fff; background: #c72e39; }
+#repair:empty, #hud:has(#repair:not(:empty)) :is(#count,#toast) { display: none; }
+#repair {
+  top: 32%; left: 50%; transform: translate(-50%,-25%); text-align: center;
+  font-size: clamp(78px,10vw,144px); line-height: 1; font-weight: 900; text-shadow: 0 5px 20px #140716b3;
+}
+#repair::before {
+  content: 'Repairing'; display: block; padding: 7px 16px; color: white; background: #c72e39;
+  font-size: 15px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; transform: skewX(-9deg);
+}
+#routes { display: grid; grid-template-columns: repeat(3, max-content); }
+@media (max-width: 375px) {
+  #routes { grid-template-columns: repeat(2, max-content); }
+  #day .stop span { font-size: 10px; }
+  #day .stop:not(.up) span { top: 80px; }
+}
+@media (min-width: 761px) {
+  .modes button { padding-inline: 1.05em; font-size: clamp(14px, 1.56vw, 26px); }
+}
+@media (max-width: 760px) {
+  #day .stop { width: 11%; }
+  #day .stop span { font-size: clamp(11px, 2.55vw, 14px); }
+  #day .stop span small { font-size: 11px; }
+  #health { width: 104px; font-size: 11px; }
+}
+@media (max-width: 760px) and (max-height: 560px) {
+  .modes button { font-size: 2.1vw; padding-inline: .68em; }
+  .modes button:not(:first-child) svg { display: none; }
+}
+@media (max-width: 520px) and (max-height: 560px) {
+  .modes button { font-size: 14px; min-height: 38px; }
+  .modes button:first-child { grid-column: 1/-1; }
 }

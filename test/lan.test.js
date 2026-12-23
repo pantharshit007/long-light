@@ -112,7 +112,7 @@ test('two sockets join, ready, load, see the same race, leave and rematch', { ti
   assert.equal((await c.read('room')).players[0].name, 'Nova');
 });
 
-test('LAN holds, releases and expires stale boost input', () => {
+test('LAN preserves boost on release and expires stale input', () => {
   const race = makeRace(), [c] = race.cars;
   race.time = 1;
   c.v = 40;
@@ -122,11 +122,32 @@ test('LAN holds, releases and expires stale boost input', () => {
   const remaining = c.boost;
   race.input(c.id, { boost: false });
   race.step();
-  assert.equal(c.level, 0);
-  assert.equal(c.boost, remaining);
+  assert.equal(c.level, 1);
+  assert.ok(c.boost < remaining);
   race.input(c.id, { boost: true });
   race.step();
   assert.equal(c.level, 3);
   for (let i = 0; i < 80; i++) race.step();
   assert.equal(c.boosting, false);
+});
+
+test('host owns the repair clock, ignores manual recovery and shares barrel state', () => {
+  const race = makeRace(), [c] = race.cars;
+  race.time = 1;
+  const p = race.hazards.items.find(i => i.kind === 'barrel');
+  c.reset(p.f, p.lat);
+  c.v = 70;
+  c.health = 1;
+  race.step();
+  const frame = race.frame();
+  assert.equal(frame.cars[0].repair, 3);
+  assert.equal(frame.cars[0].health, 0);
+  assert.ok(frame.broken[race.hazards.items.indexOf(p)]);
+  race.input(c.id, { type: 'recover' });
+  for (let i = 0; i < 359; i++) race.step();
+  assert.equal(c.v, 0);
+  assert.equal(c.health, 0);
+  race.step();
+  assert.equal(c.health, 100);
+  assert.ok(c.shield > 0 && race.time >= 4);
 });

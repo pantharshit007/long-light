@@ -40,7 +40,7 @@ export class Input {
     if (this.isTouch) { steer = steer || T.steer; if (!T.brake && !brk) thr = 1; if (T.brake) brk = 1; }
     const g = this.gamepad(); if (g) { const b = i => g.buttons[i]?.value || 0, x = g.axes[0] || 0, a = Math.abs(x) < 0.12 ? 0 : Math.sign(x) * Math.pow((Math.abs(x) - 0.12) / 0.88, 1.4); if (Math.abs(a) > Math.abs(steer)) steer = a; if (b(14)) steer = -1; if (b(15)) steer = 1; thr = Math.max(thr, b(7), b(0) * (b(7) ? 0 : 1)); brk = Math.max(brk, b(6)); drift ||= b(5) > 0.5 || b(1) > 0.5; boost ||= b(2) > 0.5 || b(4) > 0.5; back ||= b(3) > 0.5; }
     drift ||= brk > 0.5; // one control brakes in a straight line and drifts with the wheel turned
-    // Count presses between frames separately. Only a held button supplies power.
+    // Preserve quick taps even when the button is up before the next frame.
     out.boostPresses = Math.min(2, this.presses);
     this.presses = 0;
     out.steer = steer; out.throttle = thr; out.brake = brk; out.drift = drift; out.boost = boost; this.back = back; return out;

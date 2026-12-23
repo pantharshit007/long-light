@@ -1,6 +1,6 @@
 # Long Light
 
-An arcade racer about one day of driving. Four roads at four hours, from dawn to midnight.
+An arcade racer about one day of driving. Six roads from dawn to midnight, including the salt flats at Sol Basin and the bridges of Haku Sound.
 The game uses WebGL 2 and Three.js. All models, textures, effects and music are generated in code.
 
 [Play in your browser](https://pantharshit007.github.io/long-light/) or open `dist/index.html` directly after building for offline play.
@@ -10,7 +10,7 @@ The game uses WebGL 2 and Three.js. All models, textures, effects and music are 
 1. One driver downloads **LAN race → Download host** or uses `dist/long-light.cjs` from this project. On a computer with Node.js 20 or newer, run `node long-light.cjs` in the file's folder. This single file includes the game and server.
 2. Open the printed Wi-Fi address in a browser. Enter a driver name, leave the room code blank and choose **Create room**.
 3. Friends on the same network scan the room QR code or open the displayed link, enter their own names and choose **Join room**. They only need a browser with WebGL 2. A room code also works from the same host's start screen.
-4. Pick a car and paint. The room host chooses one of four tracks and one to three laps. Changing the race resets readiness. When all guests are ready, the host can start a race for 2–8 people.
+4. Pick a car and paint. The room host chooses one of six tracks and one to three laps. Changing the race resets readiness. When all guests are ready, the host can start a race for 2–8 people.
 5. Keep the command running. Use **Back to room** for a rematch and Ctrl+C in the terminal to shut down.
 
 Use a trusted private network. The server listens on all IPv4 interfaces on port 8787 by default. Set `PORT` to change it. If the QR code shows a VPN or virtual network, select **Change address** until it shows the host's Wi-Fi address. The loopback address 127.0.0.1 works only on the host machine. Allow the app on the private network if prompted. Guest Wi-Fi with client isolation can prevent connections.
@@ -23,7 +23,7 @@ The computer runs the race clock, collisions, boost pickups and finish order. Th
 | --- | --- | --- |
 | Steer, accelerate, brake | Arrows or WASD | Stick, triggers |
 | Drift | Down or S while steering | Left trigger, RB or B |
-| Hold to boost | Space, Shift or E | X or LB |
+| Tap to boost | Space, Shift or E | X or LB |
 | Music on or off | M | — |
 | Camera, look back | C, Q | View, Y |
 | Back on the road, menu | R, Esc | —, Menu |
@@ -34,12 +34,19 @@ Steering help in Settings leans the car into bends and eases it off walls.
 ## Finding speed
 
 - Accelerate in the last half-second before Go for a faster launch and a 20% refill.
-- Tap the brake while turning for a slide, hold for a tighter turn. Release the brake and hold boost to straighten up and accelerate out of a slide.
+- Tap the brake while turning for a slide, hold for a tighter turn. Release the brake and tap boost to straighten up and accelerate out of a slide.
 - Drift, slipstream, jump and make close, clean passes to charge boost. A clean pass adds 16%.
 - Rivals target the same canisters. Blue adds 12% and returns after 1.5 seconds. Gold fills the bar and returns after 14 seconds.
-- Start with two of four boost blocks. Hold to accelerate, then release to stop spending charge. A blue striped block shows the target for a perfect boost when you start with more than 25% charge.
-- When the fill reaches the striped block, release and press again within 0.35 seconds. Keep holding to maintain ice-blue perfect boost. A quick second press outside the block gives a shorter red burst. On a full bar, tap and immediately hold for a violet full blast.
+- Start with two of four boost blocks. Tap once to boost until the charge runs out. Brake in a straight line to cancel early. A blue striped block shows the target for a perfect boost when you start with more than 25% charge.
+- When the fill reaches the striped block, tap again for ice-blue perfect boost. A quick second press outside the block gives a shorter red burst. On a full bar, double tap for a violet full blast.
 - Choose Easy, Normal, Hard or Expert rivals in the garage. Expert rivals carry more speed through corners and keep pushing even when far ahead.
+
+## Race rules
+
+- Single race lasts three laps. The full day tour combines the original four courses. Time trial lets you chase your best lap.
+- In solo Elimination, the last car drops out every 20 seconds. Stay ahead of the cut seven times to win.
+- Wall strikes, car collisions and fast barrel hits damage the car in proportion to impact speed. At zero health the car stops for three seconds while the race continues. Repairs restore full health and give you 1.5 seconds of protection to rejoin the pack. Manual recovery cannot skip repairs.
+- Take the turquoise ramps at speed for a barrel roll. Landing earns an extra 25% boost. Orange barrels slow you down when smashed and return after 12 seconds.
 
 ## Publishing
 

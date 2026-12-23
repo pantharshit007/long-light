@@ -1,6 +1,6 @@
 import { smooth, clamp, lerp } from './util.js';
 
-/* Four roads, four hours. Each course is data plus two functions: the shape of the
+/* Each course is data plus two functions: the shape of the
    land and the colour of its ground. Points are [x, z, y]; the road closes on itself. */
 
 export const COURSES = [
@@ -146,4 +146,77 @@ export const COURSES = [
       rough = .78;`,
   },
 ];
-export const courseById = id => COURSES.find(c => c.id === id);
+
+// Extra circuits share scenery with a tour stop, but have independent routes and terrain.
+export const ALL_COURSES = [
+  ...COURSES,
+  {
+    id: 'sol', base: 'noon', hour: '16:20', time: 16 + 1 / 3, name: 'Sol Basin', word: 'Afternoon', seed: 71,
+    blurb: 'Twin crests on the salt flats, then a long climb to the rim.',
+    accent: '#ffc578', ink: '#421b22',
+    pts: [
+      [-350, 320, 19], [-180, 320, 19], [0, 320, 19], [180, 320, 19], [340, 310, 21],
+      [470, 250, 26], [535, 130, 34], [520, 0, 42], [430, -100, 50], [390, -230, 58],
+      [295, -340, 66], [150, -390, 72], [0, -370, 76], [-110, -285, 77], [-115, -165, 72],
+      [-20, -90, 65], [110, -65, 59], [185, 20, 54], [130, 115, 48], [0, 125, 42],
+      [-135, 70, 36], [-250, -50, 32], [-305, -195, 31], [-405, -260, 30], [-510, -190, 28],
+      [-555, -40, 25], [-555, 110, 22], [-490, 255, 20],
+    ],
+    jumps: [[1.15, 2.6, 22], [2.6, 3, 24], [20.8, 2, 22]],
+    width: 8.6, shoulder: 3, barrier: 'rail', water: null, bridges: [],
+    sun: { az: 253, el: 19, color: '#ffd09f', power: 5.3 },
+    sky: { zenith: '#384e91', mid: '#a59cc4', horizon: '#ffcf99', glow: '#ff904a', k: [5, 1.6], cloud: 0.22, cloudLit: '#ffdfbc', cloudShade: '#937598', cloudScale: 0.45 },
+    hemi: ['#bfbeed', '#c88058', 1.45], fog: [0.00086, 18, 0.03, 0.0006], shafts: 0.32, exposure: 1.12,
+    grade: { lift: '#361835', liftAmt: 0.04, gain: '#fff5e6', sat: 1.06, contrast: 1.06 },
+    weather: { type: 'dust', count: 320 },
+    height(x, z, d, ry, n) {
+      const rim = smooth(0, 480, 240 - z + 45 * n(x * 0.006, z * 0.006));
+      const ridge = n.ridge(x * 0.002, z * 0.002, 4);
+      return 17 + rim * (45 + 30 * n.fbm(x * 0.005, z * 0.005, 4))
+        + ridge * 135 * smooth(490, 950, Math.hypot(x, z));
+    },
+    ground: `
+      float grain = nz(p.xz*.08).g, m = nz(p.xz*.009).r;
+      float strata = sin(p.y*.55 + m*5.)*.5+.5;
+      vec3 cliff = mix(vec3(.22,.06,.055), vec3(.55,.21,.11), strata*.7+grain*.3);
+      vec3 sand = mix(vec3(.49,.23,.12), vec3(.75,.46,.25), m);
+      vec3 c = mix(cliff, sand, smoothstep(.73,.94,n.y));
+      c = mix(vec3(.64,.59,.56)*(.8+grain*.3), c, smoothstep(17.,22.,p.y+m*3.));
+      rough = .94;`,
+  },
+  {
+    id: 'haku', base: 'dawn', hour: '08:30', time: 8.5, name: 'Haku Sound', word: 'Morning', seed: 89,
+    blurb: 'Cross the sound twice between wooded switchbacks.',
+    accent: '#84e6ec', ink: '#113243',
+    pts: [
+      [-310, 280, 30], [-165, 280, 27], [0, 280, 27], [165, 280, 27], [310, 315, 31],
+      [435, 350, 38], [520, 275, 44], [490, 160, 51], [360, 125, 58], [240, 80, 65],
+      [215, -30, 71], [305, -95, 77], [435, -90, 81], [510, -175, 83], [460, -295, 77],
+      [340, -355, 69], [235, -300, 60], [175, -195, 51], [90, -145, 43], [0, -130, 39],
+      [-105, -145, 39], [-200, -210, 43], [-260, -320, 49], [-380, -365, 56], [-485, -285, 62],
+      [-465, -165, 68], [-355, -100, 71], [-235, -60, 68], [-200, 40, 62], [-290, 105, 55],
+      [-415, 85, 48], [-510, 145, 41], [-460, 250, 34],
+    ],
+    jumps: [[11.65, 1.8, 21], [26.3, 2.1, 20]],
+    width: 7.6, shoulder: 2.4, barrier: 'lacquer', water: 14, bridges: [[1.2, 2.8], [17.6, 20.4]],
+    sun: { az: 133, el: 29, color: '#fff4d6', power: 4.2 },
+    sky: { zenith: '#2364a7', mid: '#79c5e4', horizon: '#fff3d9', glow: '#ffdeac', k: [4, 1.4], cloud: 0.55, cloudLit: '#fffdf3', cloudShade: '#8eacc7', cloudScale: 0.72 },
+    hemi: ['#bde3ff', '#71957b', 1.4], fog: [0.00105, 21, 0.065, 0.002], shafts: 0.26, exposure: 1.07,
+    grade: { lift: '#123550', liftAmt: 0.035, gain: '#f6ffff', sat: 1.08, contrast: 1.04 },
+    weather: { type: 'petal', count: 240 },
+    height(x, z, d, ry, n) {
+      const shore = Math.abs(x) + 22 * n(z * 0.008, 4);
+      const hills = 50 + 28 * n.fbm(x * 0.005, z * 0.005, 4)
+        + 165 * n.ridge(x * 0.002, z * 0.002, 5) * smooth(400, 870, Math.hypot(x, z));
+      return lerp(2, hills, smooth(88, 205, shore));
+    },
+    ground: `
+      float grain = nz(p.xz*.07).g, m = nz(p.xz*.012).r;
+      vec3 moss = mix(vec3(.045,.13,.075), vec3(.22,.36,.12), m*.8+grain*.25);
+      vec3 rock = mix(vec3(.12,.16,.18), vec3(.36,.39,.38), grain);
+      vec3 c = mix(rock, moss, smoothstep(.64,.85,n.y));
+      c = mix(vec3(.47,.42,.33), c, smoothstep(14.,18.,p.y+grain));
+      rough = .91;`,
+  },
+];
+export const courseById = id => ALL_COURSES.find(c => c.id === id);

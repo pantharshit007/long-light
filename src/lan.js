@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import qrcode from 'qrcode-generator';
 import { CARS, LIVERIES } from './car.js';
-import { COURSES, courseById } from './courses.js';
+import { ALL_COURSES as COURSES, courseById } from './courses.js';
 import { motion, state } from './net.js';
 import { setStartLights } from './road.js';
 import { $, store, fmtTime } from './ui.js';
@@ -259,10 +259,12 @@ export class Lan {
     const u = clamp((now - this.arrived) / 1000 / Math.max(1 / 60, m.time - this.prev.time));
     g.raceT = Math.max(0, lerp(this.prev.time, m.time, u));
     const list = g.world.pickups.list;
+    m.broken.forEach((gone, i) => g.world.hazards.items[i].gone = +gone);
     m.gone.forEach((v, i) => list[i].gone = v);
     g.cars.forEach((c, i) => {
       const a = this.prev.cars[i], b = m.cars[i];
       for (const k of motion) c[k] = lerp(a[k], b[k], u);
+      if (!b.stuntRoll) c.stuntRoll = 0;
       for (const k of state) c[k] = b[k];
       c.left = b.left;
       c.input.brake = b.brake;

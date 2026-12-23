@@ -1,3 +1,4 @@
+import { courseById } from './courses.js';
 import { clamp, lerp } from './util.js';
 import { renderTrack } from './music.js';
 
@@ -48,7 +49,7 @@ export class Audio {
   pick() { this.tone({ f0: 330, f1: 495, d: 0.14, v: 0.1, w: 'triangle', sweep: 0.05 }); this.burst({ f0: 3000, f1: 1200, d: 0.06, v: 0.1, q: 1 }); }
   chime(up = true) { (up ? [69, 73, 76, 81] : [69, 66]).forEach((m, i) => this.tone({ f0: mtof(m), d: 0.5, v: 0.08, at: i * 0.07, w: 'triangle', rev: this.rev })); }
   /** level 0: the quiet menu version, 1: the race. The loops are rendered in the background and swap in when ready. */
-  play(id, level) { this.want = { id, level }; if (level < 1) this.level = 0; this.#need(); }
+  play(id, level) { this.want = { id: courseById(id)?.base || id, level }; if (level < 1) this.level = 0; this.#need(); }
   async #need() {
     if (!this.ctx || this.busy) return; this.busy = true; this.loops ||= new Map();
     for (;;) { // the version asked for first, then the race version of the same road so it is waiting at the start line

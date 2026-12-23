@@ -1,3 +1,4 @@
+import { Hazards } from '../src/hazards.js';
 import { Track } from '../src/track.js';
 import { courseById } from '../src/courses.js';
 import { CARS } from '../src/car.js';
@@ -16,6 +17,7 @@ export class Race {
   constructor({ course, laps, players }) {
     if (!tracks.has(course)) tracks.set(course, new Track(courseById(course)));
     const track = this.track = tracks.get(course);
+    this.hazards = new Hazards(track);
     this.pickups = createPickups(track, track.course.seed);
     this.finish = laps * track.N;
     this.time = -3.8;
@@ -56,10 +58,14 @@ export class Race {
     for (const c of this.cars) if (c.done != null && c.v > 0) c.step(STEP, false);
     const active = this.cars.filter(c => c.done == null && !c.left);
     for (const c of active) {
-      if (this.time - c.lastInput > 0.6) Object.assign(c.input, { throttle: 0, brake: 0, steer: 0, drift: false, boost: false, boostPresses: 0 });
+      if (this.time - c.lastInput > 0.6) {
+        c.level = 0;
+        Object.assign(c.input, { throttle: 0, brake: 0, steer: 0, drift: false, boost: false, boostPresses: 0 });
+      }
       if (prev < 0 && c.revT >= -0.5 && c.input.throttle > 0.5) launch(c);
       c.step(STEP, true);
     }
+    this.hazards.step(active, STEP);
     collide(active, (a, b, k) => {
       a.passLock = b.passLock = 1;
       for (const c of [a, b]) c.events.push(['hit', k]);
@@ -80,6 +86,7 @@ export class Race {
   frame() {
     return { type: 'frame', time: this.time, remaining: this.deadline - this.time,
       cars: this.cars.map(c => ({ ...snapshot(c), left: !!c.left })),
+      broken: this.hazards.items.map(p => p.gone > 0),
       gone: this.pickups.map(p => Math.ceil(p.gone * 10) / 10) };
   }
   results() {

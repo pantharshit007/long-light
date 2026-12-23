@@ -29,7 +29,7 @@ export function collectPickups(list, cars, onTake) {
     if (p.gone > 0) continue;
     let winner, best = Infinity;
     for (const c of cars) {
-      if (c.done != null || c.boost >= 1) continue;
+      if (c.ghosted || c.done != null || c.boost >= 1) continue;
       const lat = Math.abs(p.lat - c.r.lat);
       if (lat >= c.spec.hw + 0.95 || c.y - p.y >= 1.7) continue;
       const { N, ds } = c.track;
