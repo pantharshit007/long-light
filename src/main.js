@@ -137,7 +137,7 @@ class Game {
   bang(k) { this.shake = Math.max(this.shake, k); this.audio.hit(k); this.input.rumble(k, 140 + k * 200); }
   director(dt) {
     const ui = this.ui, me = this.me; this.phaseT += dt;
-    if (this.phase === 'intro' && this.phaseT > (this.quick ? 0.1 : 3.4)) { this.phase = 'count'; this.phaseT = 0; this.jump = true; ui.hud(true); this.introCam = false; this.audio.play(this.world.course.id, 1); }
+    if (this.phase === 'intro' && this.phaseT > 3.4) { this.phase = 'count'; this.phaseT = 0; this.jump = true; ui.hud(true); this.introCam = false; this.audio.play(this.world.course.id, 1); }
     else if (this.phase === 'count') {
       const n = Math.floor(this.phaseT / 0.95), up = me.input.throttle > 0.5;
       if (up && !this.revving) this.revT = this.phaseT;
@@ -308,10 +308,10 @@ class Game {
   adapt(real) { if (S.quality === 'high' || this.loading || document.hidden || real > 0.25) return; const f = this.frame; f.n++; f.t += real; if (f.n < 50) return; const ms = f.t / f.n * 1000; f.n = f.t = 0; if (this.warm) { this.warm--; return; } const s = this.scale; if (ms > 21.5 && s > 0.5) { f.fail = s; this.scale = Math.max(0.5, s - (ms > 32 ? 0.2 : 0.1)); } else if (ms < 13 && s < 1) this.scale = Math.min(1, s + 0.05); else if (ms < 17.6 && s < 1 && (f.ok = (f.ok || 0) + 1) > 8 && s + 0.05 < (f.fail ?? 2) - 0.01) { f.ok = 0; this.scale = s + 0.05; } if (this.scale !== s) this.post.size(this.pw, this.ph, this.scale, this.low ? 2 : 4); }
   async run() {
     try { await document.fonts.load('800 40px Archivo'); } catch { /* fall back to system type */ } const first = store.get('last', 'dusk'); await this.load(first); this.attract(); this.toTitle(); if (__LAN_HOST__) this.lan.open(); let last = performance.now();
-    const loop = now => { const real = Math.max(0, (now - last) / 1000); last = now; this.adapt(real); this.tick(real); this.draw(); if (!this.manual) requestAnimationFrame(loop); }; if (!this.manual) requestAnimationFrame(loop);
+    const loop = now => { const real = Math.max(0, (now - last) / 1000); last = now; this.adapt(real); this.tick(real); this.draw(); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   }
 }
 
-let game; const fail = m => { $('#cover').classList.remove('off'); $('#coverName').textContent = 'Can’t start'; $('#coverHour').textContent = ''; $('#coverMsg').textContent = m; };
-try { game = new Game(); game.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('The graphics context was lost. Reload the page to carry on.'); }); if (location.hash === '#test') { window.game = game; game.manual = true; window.LL = { S, CARS, LIVERIES, COURSES, ALL_COURSES, U, THREE }; } game.run().catch(e => { console.error(e); fail('Something went wrong while building the course. Reload to try again.'); }); }
+const fail = m => { $('#cover').classList.remove('off'); $('#coverName').textContent = 'Can’t start'; $('#coverHour').textContent = ''; $('#coverMsg').textContent = m; };
+try { const game = new Game(); game.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('The graphics context was lost. Reload the page to carry on.'); }); game.run().catch(e => { console.error(e); fail('Something went wrong while building the course. Reload to try again.'); }); }
 catch (e) { console.error(e); fail('Long Light needs WebGL 2. Turn on hardware acceleration in your browser, or try another browser.'); }

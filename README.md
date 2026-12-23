@@ -50,7 +50,7 @@ Steering help in Settings leans the car into bends and eases it off walls.
 
 ## Publishing
 
-Pushes to `main` run the tests, build both files and deploy `dist/` to GitHub Pages. The game runs directly in a browser. LAN rooms run on a player's computer using the [downloadable host](https://pantharshit007.github.io/long-light/long-light.cjs).
+Pushes to `main` build both files and deploy `dist/` to GitHub Pages. The game runs directly in a browser. LAN rooms run on a player's computer using the [downloadable host](https://pantharshit007.github.io/long-light/long-light.cjs).
 
 ## Development
 
@@ -58,11 +58,6 @@ Pushes to `main` run the tests, build both files and deploy `dist/` to GitHub Pa
     npm run build          # produces dist/index.html and dist/long-light.cjs
     npm run watch          # rebuilds both files on source changes
     npm run lan            # builds and runs the LAN host
-    npm test               # physics, AI, pickup and room tests
-    npm run test:browser   # Chromium, a real-time LAN lap, rematch and standalone checks
-
-For browser tests, install Chromium with `npx playwright-core install chromium` or set `CHROMIUM_PATH` to an existing Chromium executable.
-The `#test` fragment exposes `window.game` and turns off automatic rendering for scripted checks.
 
 The driving model and rival strategy live in `src/physics.js`, shared pickup rules in `src/charges.js` and pass and launch rewards in `src/race.js`.
 `src/main.js` coordinates the game. The LAN browser client is in `src/lan.js`, the WebSocket room logic in `server/server.js` and the authoritative simulation in `server/race.js`.

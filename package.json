@@ -6,14 +6,11 @@
   "scripts": {
     "build": "node build.mjs",
     "watch": "node build.mjs --watch",
-    "lan": "npm run build && node dist/long-light.cjs",
-    "test": "node --test",
-    "test:browser": "npm run build && node scripts/browser.mjs"
+    "lan": "npm run build && node dist/long-light.cjs"
   },
   "devDependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
     "esbuild": "^0.28.2",
-    "playwright-core": "^1.66.1",
     "three": "^0.188.0"
   },
   "dependencies": {
