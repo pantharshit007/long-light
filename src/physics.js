@@ -13,7 +13,7 @@ export const PACE = [
   { name: 'Expert', skill: 1.04, grip: 1.3, power: 1.075, rubber: 0 },
 ];
 export const BLOCK = 0.25;
-const REPAIR_TIME = 3;
+const REPAIR_TIME = 3, MAX_IMPACT_DAMAGE = 18;
 export const LEVELS = [{ vm: 1, acc: 1, use: 0 }, { vm: 1.15, acc: 1.45, use: 0.17 }, { vm: 1.23, acc: 1.8, use: 0.2 }, { vm: 1.24, acc: 1.9, use: 0.38 }, { vm: 1.3, acc: 2.3, use: 0.36 }];
 export class Racer {
   constructor(spec, track, opts = {}) {
@@ -27,13 +27,11 @@ export class Racer {
   get dist() { return this.progress * this.track.ds; }
   get ghosted() { return this.repair > 0 || this.shield > 0 || !!this.out; }
   damage(severity) {
-    if (this.ghosted || this.done != null || severity < 0.2) return;
+    if (this.ghosted || this.done != null || severity < 0.3) return;
     // A single impact can span many substeps. Charge only its strongest impulse.
-    const cost = Math.round(36 * clamp(severity) ** 1.6);
-    if (!this.impactTime) {
-      this.impactTime = 0.45;
-      this.impactCost = 0;
-    }
+    const cost = Math.round(MAX_IMPACT_DAMAGE * clamp(severity) ** 2);
+    if (!this.impactTime) this.impactCost = 0;
+    this.impactTime = 0.45;
     if (cost <= this.impactCost) return;
     this.health = Math.max(0, this.health - (cost - this.impactCost));
     this.impactCost = cost;
@@ -182,17 +180,12 @@ export class Racer {
 
 /** Push overlapping cars apart along the shallow side. */
 export function collide(cars, onHit) {
-  function impact(a, b, severity) {
-    a.damage(severity);
-    b.damage(severity);
-    onHit(a, b, severity);
-  }
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
     const a = cars[i], b = cars[j], dx = b.x - a.x, dz = b.z - a.z; if (a.ghosted || b.ghosted || dx * dx + dz * dz > 30 || Math.abs(a.y - b.y) > 1.6) continue;
     const yaw = a.yaw + wrapPi(b.yaw - a.yaw) / 2, fx = Math.sin(yaw), fz = Math.cos(yaw), lon = dx * fx + dz * fz, lat = -dx * fz + dz * fx, w = a.spec.hw + b.spec.hw + 0.04, l = (a.spec.L + b.spec.L) / 2 * 0.98, pw = w - Math.abs(lat), pl = l - Math.abs(lon);
     if (pw <= 0 || pl <= 0) continue; const ma = a.ai ? 1 : 1.25, mb = b.ai ? 1 : 1.25, ka = mb / (ma + mb), kb = ma / (ma + mb);
-    if (pw < pl * 0.6) { const sd = Math.sign(lat) || 1, nx = -fz * sd, nz = fx * sd, push = pw + 0.01; a.x -= nx * push * ka; a.z -= nz * push * ka; b.x += nx * push * kb; b.z += nz * push * kb; const va = (Math.sin(a.dir) * a.v + a.kx) * nx + (Math.cos(a.dir) * a.v + a.kz) * nz, vb = (Math.sin(b.dir) * b.v + b.kx) * nx + (Math.cos(b.dir) * b.v + b.kz) * nz, rel = va - vb; if (rel > 0) { const im = rel * 0.75 + 0.6; a.kx -= nx * im * ka; a.kz -= nz * im * ka; b.kx += nx * im * kb; b.kz += nz * im * kb; if (rel > 1.5) impact(a, b, clamp(rel / 14)); } }
-    else { const sd = Math.sign(lon) || 1, push = pl + 0.01; a.x -= fx * sd * push * ka; a.z -= fz * sd * push * ka; b.x += fx * sd * push * kb; b.z += fz * sd * push * kb; const [back, front] = sd > 0 ? [a, b] : [b, a], rel = back.v - front.v; if (rel > 0) { const im = rel * 0.62; back.v -= im * 0.72; front.v += im * 0.6; if (rel > 2) impact(a, b, clamp(rel / 16)); } }
+    if (pw < pl * 0.6) { const sd = Math.sign(lat) || 1, nx = -fz * sd, nz = fx * sd, push = pw + 0.01; a.x -= nx * push * ka; a.z -= nz * push * ka; b.x += nx * push * kb; b.z += nz * push * kb; const va = (Math.sin(a.dir) * a.v + a.kx) * nx + (Math.cos(a.dir) * a.v + a.kz) * nz, vb = (Math.sin(b.dir) * b.v + b.kx) * nx + (Math.cos(b.dir) * b.v + b.kz) * nz, rel = va - vb; if (rel > 0) { const im = rel * 0.75 + 0.6; a.kx -= nx * im * ka; a.kz -= nz * im * ka; b.kx += nx * im * kb; b.kz += nz * im * kb; if (rel > 1.5) onHit(a, b, clamp(rel / 14)); } }
+    else { const sd = Math.sign(lon) || 1, push = pl + 0.01; a.x -= fx * sd * push * ka; a.z -= fz * sd * push * ka; b.x += fx * sd * push * kb; b.z += fz * sd * push * kb; const [back, front] = sd > 0 ? [a, b] : [b, a], rel = back.v - front.v; if (rel > 0) { const im = rel * 0.62; back.v -= im * 0.72; front.v += im * 0.6; if (rel > 2) onHit(a, b, clamp(rel / 16)); } }
   }
 }
 export function slipstream(cars, dt) {
