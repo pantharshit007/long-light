@@ -3,6 +3,7 @@ import { clamp, mod, rng } from './util.js';
 /* Boost canisters. Blue ones come in rows of three beside the racing line and top the bar up a little;
    gold ones stand alone near the edge of the road and fill it. Blue respawns quickly for the chasing pack. */
 export const SMALL = 0.12, BACK = 14;
+export const PICKUP_RADIUS = 2; // Outer edge of the glowing road marker, in metres.
 
 /** Where the canisters stand: [{ f, lat, big }], the same every time for a given road. */
 export function layPickups(t, seed = 1) {
@@ -37,12 +38,14 @@ export function collectPickups(list, cars, onTake) {
     let winner, best = Infinity;
     for (const c of cars) {
       if (c.route !== (p.route || 0) || c.ghosted || c.done != null || c.boost >= 1) continue;
-      const lat = Math.abs(p.lat - c.r.lat);
-      if (lat >= c.spec.hw + 0.95 || c.y - p.y >= 1.7) continue;
-      const { N, ds } = c.road;
-      const d = Math.abs(p.f - c.f), gap = Math.min(d, N - d) * ds - c.spec.L / 2;
-      if (gap > 0.4) continue;
-      const score = gap + lat * 0.1;
+      const dx = p.x - c.x, dz = p.z - c.z;
+      if (dx * dx + dz * dz > 25 || Math.abs(c.y - p.y) > (p.big ? 3.2 : 2.55)) continue;
+      // Test the ring against the actual oriented car, including a sliding nose or tail.
+      const sin = Math.sin(c.yaw), cos = Math.cos(c.yaw);
+      const side = Math.max(0, Math.abs(dx * cos - dz * sin) - c.spec.hw);
+      const end = Math.max(0, Math.abs(dx * sin + dz * cos) - c.spec.L / 2);
+      const score = side * side + end * end;
+      if (score > PICKUP_RADIUS ** 2) continue;
       if (score < best) { winner = c; best = score; }
     }
     if (!winner) continue;

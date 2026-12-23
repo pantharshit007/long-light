@@ -1,5 +1,9 @@
 import { layPickups } from './charges.js';
-import { smooth, clamp, wrapPi } from './util.js';
+import { smooth, clamp, lerp, wrapPi } from './util.js';
+
+// The placement sample is the takeoff lip. The deck runs up to it from behind.
+export const RAMP_LENGTH = 9, RAMP_HALF_WIDTH = 2.15, BANK_SLOPE = 0.48;
+export const rampRise = (bank, lat) => 1.16 - bank * clamp(lat, -RAMP_HALF_WIDTH, RAMP_HALF_WIDTH) * BANK_SLOPE;
 
 function layout(t) {
   const pickups = layPickups(t, t.course.seed), items = [];
@@ -47,6 +51,52 @@ export class Hazards {
     for (const c of this.flights.keys()) c.stuntRoll = 0;
     this.flights.clear();
   }
+  rideRamp(c, p, gap) {
+    const before = (p.f - c.prevF) * this.track.ds;
+    if (before < 0 || Math.min(gap, before) > RAMP_LENGTH || before - gap > this.track.length / 2) return;
+    // Interpolate at the lip, so a fast car cutting across a corner still gets
+    // the jump if a wheel was on the deck when it crossed.
+    const crossed = gap <= 0 && before > gap;
+    const lat = (crossed ? lerp(c.prevLat, c.r.lat, before / (before - gap)) : c.r.lat) - p.lat;
+    const angle = c.yaw - c.r.yaw;
+    const reach = c.spec.hw * Math.abs(Math.cos(angle)) + c.spec.wb * 0.5 * Math.abs(Math.sin(angle));
+    if (gap > RAMP_LENGTH || Math.abs(lat) > RAMP_HALF_WIDTH + reach) {
+      // Carry the height off the side instead of snapping back to the asphalt.
+      if (c.grounded && before <= RAMP_LENGTH && Math.abs(c.prevLat - p.lat) <= RAMP_HALF_WIDTH + reach && c.prevY > c.y + 0.08) {
+        c.y = c.prevY;
+        c.grounded = false;
+        c.vy = c.air = 0;
+      }
+      return;
+    }
+    const u = clamp(1 - gap / RAMP_LENGTH), rise = rampRise(p.bank, lat);
+    const deck = c.r.y + 0.06 + u * rise;
+    // A crest can lift the wheels just before the ramp. Catch them as soon
+    // as the deck reaches them, while leaving higher flights untouched.
+    if (!c.grounded) {
+      if (c.y > deck || this.flights.has(c)) return;
+      c.grounded = true;
+      c.vy = c.air = 0;
+    }
+    c.y = deck;
+    c.pitch = -Math.atan(c.r.grade + rise / RAMP_LENGTH * smooth(0, 0.22, u));
+    c.roll = Math.atan(p.bank * BANK_SLOPE * u - c.r.slope);
+    if (!crossed) return;
+
+    const fast = c.v >= 24 && Math.cos(c.dir - p.yaw) >= 0.85;
+    if (fast && p.route) {
+      c.route = p.route;
+      c.road.sample(c.f, c.r, c.x, c.z);
+      c.vy = Math.max(20.5, 4 + c.v * 0.20);
+      c.events.push(['route', c.route]);
+    } else {
+      // A slow approach still rides over the lip, but stays on the lower road.
+      c.vy = p.grade * c.v + (fast ? clamp(10 + c.v * 0.07, 12, 16) : Math.max(0, c.v) * rise / RAMP_LENGTH);
+    }
+    c.grounded = false;
+    c.air = c.stuntRoll = 0;
+    if (fast) this.flights.set(c, { bank: p.bank, yaw: c.r.yaw });
+  }
   step(cars, dt) {
     // Drop onto the main road at the far lip. The two roads share progress,
     // so switching surfaces never advances the lap counter.
@@ -91,20 +141,11 @@ export class Hazards {
       if (p.gone) continue;
       let hit, nearest = Infinity;
       for (const c of cars) {
-        if (inactive(c) || c.route || !c.grounded) continue;
+        if (inactive(c) || c.route) continue;
         const gap = (p.f - c.f) * this.track.ds, offset = Math.abs(p.lat - c.r.lat);
         if (p.kind === 'ramp') {
-          if (gap < -2 || gap > 0 || offset > 2 || c.v < 24 || Math.cos(c.dir - p.yaw) < 0.85) continue;
-          if (p.route) {
-            c.route = p.route;
-            c.road.sample(c.f, c.r, c.x, c.z);
-            c.vy = Math.max(20.5, 4 + c.v * 0.20);
-            c.events.push(['route', c.route]);
-          } else c.vy = p.grade * c.v + clamp(10 + c.v * 0.07, 12, 16);
-          c.grounded = false;
-          c.air = c.stuntRoll = 0;
-          this.flights.set(c, { bank: p.bank, yaw: c.r.yaw });
-        } else if (Math.abs(gap) < c.spec.L / 2 + 0.48 && offset < c.spec.hw + 0.48 && Math.abs(c.v) > 2) {
+          this.rideRamp(c, p, gap);
+        } else if (c.grounded && Math.abs(gap) < c.spec.L / 2 + 0.48 && offset < c.spec.hw + 0.48 && Math.abs(c.v) > 2) {
           const d = gap * gap + offset * offset;
           if (d < nearest) { nearest = d; hit = c; }
         }

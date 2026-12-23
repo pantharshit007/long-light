@@ -3,7 +3,7 @@ import { U, PARS } from './atmos.js';
 import { propMat } from './road.js';
 import { cyl, merge, paint } from './util.js';
 
-import { createPickups, collectPickups } from './charges.js';
+import { createPickups, collectPickups, PICKUP_RADIUS } from './charges.js';
 export { layPickups, SMALL, BACK } from './charges.js';
 
 function canister(body, glow) {
@@ -24,7 +24,7 @@ export class Pickups {
     this.a = new Float32Array(n * 2 * 4); this.b = new Float32Array(n * 2 * 4); this.list.forEach((p, i) => { const c = new THREE.Color(p.big ? '#ffb02a' : '#3aa8ff'); for (const k of [0, 1]) { this.a.set([p.x, p.y + (k ? 0.13 : p.big ? 1.65 : 1.35), p.z, 1], (i * 2 + k) * 4); this.b.set([c.r, c.g, c.b, k], (i * 2 + k) * 4); } });
     g.setAttribute('aP', new THREE.InstancedBufferAttribute(this.a, 4).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aC', new THREE.InstancedBufferAttribute(this.b, 4)); g.instanceCount = n * 2;
     this.glow = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: U,
-      vertexShader: `attribute vec4 aP, aC; varying vec2 v; varying vec4 c; varying vec3 vW; void main(){ v = position.xy; c = vec4(aC.rgb*aP.w, aC.a); vec4 e = viewMatrix*vec4(aP.xyz, 1.); if (aC.a > .5) e = viewMatrix*vec4(aP.xyz + vec3(position.x, 0., position.y)*2., 1.); else e.xy += position.xy*vec2(2.3, 2.6); vW = aP.xyz; gl_Position = projectionMatrix*e; }`,
+      vertexShader: `attribute vec4 aP, aC; varying vec2 v; varying vec4 c; varying vec3 vW; void main(){ v = position.xy; c = vec4(aC.rgb*aP.w, aC.a); vec4 e = viewMatrix*vec4(aP.xyz, 1.); if (aC.a > .5) e = viewMatrix*vec4(aP.xyz + vec3(position.x, 0., position.y)*${PICKUP_RADIUS.toFixed(2)}, 1.); else e.xy += position.xy*vec2(2.3, 2.6); vW = aP.xyz; gl_Position = projectionMatrix*e; }`,
       fragmentShader: `varying vec2 v; varying vec4 c; varying vec3 vW; ${PARS} void main(){ float r = length(v); if (r > 1.) discard; float a = c.a > .5 ? smoothstep(1., .92, r)*(smoothstep(.72, .82, r)*.9 + .22) : pow(1. - r, 1.7)*.85; float f = exp(-distance(vW, cameraPosition)*.004); gl_FragColor = vec4(c.rgb*a*f*1.5, a*f*.75*step(.001, c.r + c.g + c.b)); }` }));
     this.glow.frustumCulled = false; this.glow.renderOrder = 6; this.group.add(this.glow); this.m4 = new THREE.Matrix4(); this.e = new THREE.Euler(); this.q = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.k = new THREE.Vector3(); this.update(0, 0);
   }

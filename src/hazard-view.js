@@ -1,24 +1,28 @@
 import * as THREE from 'three';
 import { box, cyl, merge, paint } from './util.js';
 import { propMat } from './road.js';
+import { RAMP_LENGTH, RAMP_HALF_WIDTH, rampRise } from './hazards.js';
 
-function ramp(bank) {
+function ramp(track, p) {
+  const { bank } = p;
   // Twist the deck from a level entry to a raised outer lip. The rails and
   // chevrons follow the same surface so the driver can read the bank at speed.
-  const deck = paint(new THREE.BoxGeometry(4.3, 0.2, 9, 6, 1, 12).translate(0, -0.1, 4.5),
+  const deck = paint(new THREE.BoxGeometry(2 * RAMP_HALF_WIDTH, 0.2, RAMP_LENGTH, 6, 1, 12).translate(0, -0.1, RAMP_LENGTH / 2),
     bank ? '#542047' : '#26364b');
   const edge = bank ? new THREE.Color(4, 0.15, 1.8) : '#26f4ee';
   const parts = [deck];
   for (const s of [-1, 1]) {
-    parts.push(box(0.19, 0.1, 9, edge, s * 2, 0.03, 4.5));
+    parts.push(paint(new THREE.BoxGeometry(0.19, 0.1, RAMP_LENGTH, 1, 1, 12)
+      .translate(s * (RAMP_HALF_WIDTH - 0.15), 0.03, RAMP_LENGTH / 2), edge));
     for (const z of [1.5, 4.3, 7.1]) parts.push(box(1.98, 0.045, 0.55, '#ebffff', s * 0.8, 0.04, z, s * 0.6));
   }
-  const shape = merge(parts), pos = shape.attributes.position;
+  const shape = merge(parts), pos = shape.attributes.position, q = {};
   for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    if (y < -0.1) continue; // Keep the base below the road.
-    const rise = 1.16 + bank * pos.getX(i) * 0.48;
-    pos.setY(i, y + 0.06 + pos.getZ(i) * rise / 9);
+    // Sample the same curved, banked road as the tyres. Local +X is road left.
+    const lat = -pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    track.pos(p.f + (z - RAMP_LENGTH) / track.ds, p.lat + lat, q);
+    const lift = y < -0.1 ? 0 : 0.06 + z / RAMP_LENGTH * rampRise(bank, lat);
+    pos.setXYZ(i, q.px, q.py + y + lift, q.pz);
   }
   shape.computeVertexNormals();
   shape.computeBoundingSphere();
@@ -36,11 +40,13 @@ export class HazardView {
   constructor(hazards) {
     this.group = new THREE.Group();
     this.items = hazards.items;
-    const ramps = [ramp(-1), ramp(0), ramp(1)], drum = barrel(), mat = propMat();
+    const drum = barrel(), mat = propMat();
     for (const p of this.items) {
-      const mesh = new THREE.Mesh(p.kind === 'ramp' ? ramps[p.bank + 1] : drum, mat);
-      mesh.position.set(p.x, p.y, p.z);
-      mesh.rotation.set(-Math.atan(p.grade), p.yaw, -Math.atan(p.slope), 'YXZ');
+      const mesh = new THREE.Mesh(p.kind === 'ramp' ? ramp(hazards.track, p) : drum, mat);
+      if (p.kind !== 'ramp') {
+        mesh.position.set(p.x, p.y, p.z);
+        mesh.rotation.set(-Math.atan(p.grade), p.yaw, -Math.atan(p.slope), 'YXZ');
+      }
       this.group.add(mesh);
     }
     this.update();

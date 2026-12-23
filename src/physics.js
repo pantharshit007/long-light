@@ -25,6 +25,12 @@ export class Racer {
     this.route = 0;
     const p = this.track.pos(f, lat, {}); Object.assign(this, { x: p.px, z: p.pz, y: p.py, vy: 0, dir: p.yaw, yaw: p.yaw, v: 0, kx: 0, kz: 0, steer: 0, slip: 0, drifting: 0, driftTime: 0, driftScore: 0, boost: 2 * BLOCK, boosting: false, air: 0, grounded: true, offroad: false, draft: 0, hit: 0, pitch: 0, roll: 0, squat: 0, spin: 0, stuck: 0, scrape: 0, wrong: 0, wheelspin: 0, groundV: 0, launch: 0, noDrift: 0, surge: 0, loose: 0, bend: 0, level: 0, lit: 0, litT: 0, held: false, health: 100, repair: 0, shield: 0, impactTime: 0, impactCost: 0, stuntRoll: 0, out: 0 });
     this.f = p.f; this.r = this.track.locate(this.x, this.z, this.f, {}); this.progress = f; this.lap = 0; this.passLock = 0; this.lastDist = this.dist;
+    this.rememberPosition();
+  }
+  rememberPosition() {
+    this.prevF = this.f;
+    this.prevLat = this.r.lat;
+    this.prevY = this.y;
   }
   get dist() { return this.progress * this.track.ds; }
   get ghosted() { return this.repair > 0 || this.shield > 0 || !!this.out; }
@@ -55,6 +61,7 @@ export class Racer {
     const p = this.road.pos(this.f, clamp(this.r.lat, -3, 3), {}); Object.assign(this, { x: p.px, z: p.pz, y: p.py + 0.6, vy: 0, dir: p.yaw, yaw: p.yaw, v: 12, kx: 0, kz: 0, slip: 0, drifting: 0, driftTime: 0, driftScore: 0, noDrift: 0, surge: 0, stuck: 0, grounded: false,
       air: 0, groundV: 0, steer: 0, roll: 0, pitch: 0, stuntRoll: 0, wrong: 0 });
     this.road.locate(this.x, this.z, this.f, this.r);
+    this.rememberPosition();
   }
   /** A clean exit after a real slide earns a short shove; ending on a wall earns nothing. */
   endDrift(clean) { this.drifting = 0; if (clean && this.driftTime > 0.6 && this.driftScore > 35) { this.surge = clamp(this.driftTime / 2) * 0.7; this.events.push(['driftEnd', this.driftScore, this.driftTime]); } }
@@ -161,6 +168,7 @@ export class Racer {
     }
     this.yaw = this.dir - this.slip; this.wheelspin = this.v < 14 && thr > 0.5 && live ? 1 - this.v / 14 : 0;
     /* move */
+    this.rememberPosition();
     this.kx *= Math.exp(-4.2 * dt); this.kz *= Math.exp(-4.2 * dt); const vx = Math.sin(this.dir) * this.v + this.kx, vz = Math.cos(this.dir) * this.v + this.kz; this.x += vx * dt; this.z += vz * dt;
     const pf = this.f; t.locate(this.x, this.z, pf, r, 5); this.f = r.f; let df = r.f - pf; if (df > t.N / 2) df -= t.N; if (df < -t.N / 2) df += t.N; this.progress += df;
     /* barriers */
