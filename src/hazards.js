@@ -155,7 +155,7 @@ export class Hazards {
         const severity = clamp((Math.abs(hit.v) - 30) / 65);
         hit.v *= 0.84;
         hit.events.push(['smash', i]);
-        if (severity) hit.damage(severity);
+        hit.recordImpact(severity, 'Barrel');
       }
     }
   }

@@ -51,7 +51,7 @@ At a shortcut sign, line up with the marked ramp at speed (about 100 km/h or 60 
 
 - Single race lasts three laps. The full day tour combines the original four courses. Time trial lets you chase your best lap.
 - In solo Elimination, the last car drops out every 20 seconds. Stay ahead of the cut seven times to win.
-- Contact with other cars costs no health. Hard wall strikes and fast barrel hits cost up to 18% health per impact. At zero health the car stops for three seconds while the race continues. Repairs restore full health and give you 1.5 seconds of protection to rejoin the pack. Manual recovery cannot skip repairs.
+- Both drivers are protected from damage during car contact and for one second afterward. Hard wall strikes and fast barrel hits otherwise cost up to 8% health per impact. At zero health the car stops for three seconds while the race continues. Repairs restore full health and give you 1.5 seconds of protection to rejoin the pack. Manual recovery cannot skip repairs.
 - Take turquoise ramps for a straight jump and normal airtime boost. Pink ramps have a raised outer edge that launches a barrel roll. Land it for an extra 25% boost. Orange barrels slow you down when smashed and return after 12 seconds.
 
 ## Publishing

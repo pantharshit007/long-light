@@ -13,7 +13,7 @@ export const PACE = [
   { name: 'Expert', skill: 1.04, grip: 1.3, power: 1.075, rubber: 0 },
 ];
 export const BLOCK = 0.25;
-const REPAIR_TIME = 3, MAX_IMPACT_DAMAGE = 18;
+const REPAIR_TIME = 3, CONTACT_GRACE = 1, MAX_IMPACT_DAMAGE = 8;
 export const LEVELS = [{ vm: 1, acc: 1, use: 0 }, { vm: 1.15, acc: 1.45, use: 0.17 }, { vm: 1.23, acc: 1.8, use: 0.2 }, { vm: 1.24, acc: 1.9, use: 0.38 }, { vm: 1.3, acc: 2.3, use: 0.36 }];
 export class Racer {
   constructor(spec, track, opts = {}) {
@@ -25,6 +25,8 @@ export class Racer {
     this.route = 0;
     const p = this.track.pos(f, lat, {}); Object.assign(this, { x: p.px, z: p.pz, y: p.py, vy: 0, dir: p.yaw, yaw: p.yaw, v: 0, kx: 0, kz: 0, steer: 0, slip: 0, drifting: 0, driftTime: 0, driftScore: 0, boost: 2 * BLOCK, boosting: false, air: 0, grounded: true, offroad: false, draft: 0, hit: 0, pitch: 0, roll: 0, squat: 0, spin: 0, stuck: 0, scrape: 0, wrong: 0, wheelspin: 0, groundV: 0, launch: 0, noDrift: 0, surge: 0, loose: 0, bend: 0, level: 0, lit: 0, litT: 0, held: false, health: 100, repair: 0, shield: 0, impactTime: 0, impactCost: 0, stuntRoll: 0, out: 0 });
     this.f = p.f; this.r = this.track.locate(this.x, this.z, this.f, {}); this.progress = f; this.lap = 0; this.passLock = 0; this.lastDist = this.dist;
+    this.contactTime = 0;
+    this.pendingImpact = null;
     this.rememberPosition();
   }
   rememberPosition() {
@@ -34,14 +36,24 @@ export class Racer {
   }
   get dist() { return this.progress * this.track.ds; }
   get ghosted() { return this.repair > 0 || this.shield > 0 || !!this.out; }
-  damage(severity) {
-    if (this.ghosted || this.done != null || severity < 0.3) return;
+  // Walls and barrels are checked before car contact in each physics step.
+  // Wait for the whole step before deciding whether a hit costs health.
+  recordImpact(severity, source) {
+    if (this.ghosted || this.done != null || this.contactTime > 0 || severity < 0.4) return;
+    if (!this.pendingImpact || severity > this.pendingImpact.severity) this.pendingImpact = { severity, source };
+  }
+  resolveImpact() {
+    const impact = this.pendingImpact;
+    this.pendingImpact = null;
+    if (!impact || this.contactTime > 0) return;
     // A single impact can span many substeps. Charge only its strongest impulse.
-    const cost = Math.round(MAX_IMPACT_DAMAGE * clamp(severity) ** 2);
+    const cost = Math.round(MAX_IMPACT_DAMAGE * clamp(impact.severity) ** 2);
     if (!this.impactTime) this.impactCost = 0;
-    this.impactTime = 0.45;
+    this.impactTime = 0.75;
     if (cost <= this.impactCost) return;
-    this.health = Math.max(0, this.health - (cost - this.impactCost));
+    const loss = Math.min(this.health, cost - this.impactCost);
+    this.health -= loss;
+    this.events.push(['damage', impact.source, loss]);
     this.impactCost = cost;
     if (this.health) return;
     this.repair = REPAIR_TIME;
@@ -104,6 +116,7 @@ export class Racer {
   step(dt, live, assist = 1) {
     const s = this.spec, t = this.road, I = this.input, r = this.r, on = live ? 1 : 0; let thr = I.throttle * on, brk = I.brake * on;
     if (this.out) return;
+    this.contactTime = Math.max(0, this.contactTime - dt);
     this.impactTime = Math.max(0, this.impactTime - dt);
     this.shield = Math.max(0, this.shield - dt);
     if (this.repair > 0) {
@@ -175,7 +188,7 @@ export class Racer {
     const lim = t.edge - s.hw - 0.05; this.scrape = damp(this.scrape, 0, 9, dt);
     if (Math.abs(r.lat) > lim) {
       const sd = Math.sign(r.lat), out = (vx * r.rx + vz * r.rz) * sd; this.x -= r.rx * (r.lat - sd * lim); this.z -= r.rz * (r.lat - sd * lim); r.lat = sd * lim;
-      if (out > 0) { const along = vx * r.tx + vz * r.tz, hit = clamp(out / 26); const soft = this.ai ? 1 : 0.55; this.kx = -r.rx * sd * out * 0.22; this.kz = -r.rz * sd * out * 0.22; this.v = Math.abs(along) * (1 - 0.42 * hit * soft) * fwd * (1 - 0.35 * dt); if (Math.abs(along) > 2) { const a = along >= 0 ? r.yaw : r.yaw + Math.PI; const aim = (fwd > 0 ? a : a + Math.PI) + sd * 0.035 * 1; this.dir += wrapPi(aim - this.dir) * clamp(0.25 + dt * 6); } else this.v *= 0.5; if (out > 5) { this.hit = Math.max(this.hit, hit); this.events.push(['wall', hit, sd]); if (live) this.damage(hit); if (this.repair) return; if (hit > 0.3 && this.drifting) { this.endDrift(false); this.noDrift = 0.3; } } this.scrape = Math.max(this.scrape, clamp(Math.abs(this.v) / 40)); }
+      if (out > 0) { const along = vx * r.tx + vz * r.tz, hit = clamp(out / 26); const soft = this.ai ? 1 : 0.55; this.kx = -r.rx * sd * out * 0.22; this.kz = -r.rz * sd * out * 0.22; this.v = Math.abs(along) * (1 - 0.42 * hit * soft) * fwd * (1 - 0.35 * dt); if (Math.abs(along) > 2) { const a = along >= 0 ? r.yaw : r.yaw + Math.PI; const aim = (fwd > 0 ? a : a + Math.PI) + sd * 0.035 * 1; this.dir += wrapPi(aim - this.dir) * clamp(0.25 + dt * 6); } else this.v *= 0.5; if (out > 5) { this.hit = Math.max(this.hit, hit); this.events.push(['wall', hit, sd]); if (live) this.recordImpact(hit, 'Wall'); if (hit > 0.3 && this.drifting) { this.endDrift(false); this.noDrift = 0.3; } } this.scrape = Math.max(this.scrape, clamp(Math.abs(this.v) / 40)); }
     }
     /* height: follow the road, leave it over crests */
     const overGap = this.route && this.f < t.lip;
@@ -195,10 +208,15 @@ export function collide(cars, onHit) {
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
     const a = cars[i], b = cars[j], dx = b.x - a.x, dz = b.z - a.z; if (a.ghosted || b.ghosted || dx * dx + dz * dz > 30 || Math.abs(a.y - b.y) > 1.6) continue;
     const yaw = a.yaw + wrapPi(b.yaw - a.yaw) / 2, fx = Math.sin(yaw), fz = Math.cos(yaw), lon = dx * fx + dz * fz, lat = -dx * fz + dz * fx, w = a.spec.hw + b.spec.hw + 0.04, l = (a.spec.L + b.spec.L) / 2 * 0.98, pw = w - Math.abs(lat), pl = l - Math.abs(lon);
-    if (pw <= 0 || pl <= 0) continue; const ma = a.ai ? 1 : 1.25, mb = b.ai ? 1 : 1.25, ka = mb / (ma + mb), kb = ma / (ma + mb);
+    if (pw <= 0 || pl <= 0) continue;
+    // Even a quiet nudge can slide a car into a barrier. Protect both drivers
+    // without ghosting them or disabling steering, pickups or ramp jumps.
+    a.contactTime = b.contactTime = CONTACT_GRACE;
+    const ma = a.ai ? 1 : 1.25, mb = b.ai ? 1 : 1.25, ka = mb / (ma + mb), kb = ma / (ma + mb);
     if (pw < pl * 0.6) { const sd = Math.sign(lat) || 1, nx = -fz * sd, nz = fx * sd, push = pw + 0.01; a.x -= nx * push * ka; a.z -= nz * push * ka; b.x += nx * push * kb; b.z += nz * push * kb; const va = (Math.sin(a.dir) * a.v + a.kx) * nx + (Math.cos(a.dir) * a.v + a.kz) * nz, vb = (Math.sin(b.dir) * b.v + b.kx) * nx + (Math.cos(b.dir) * b.v + b.kz) * nz, rel = va - vb; if (rel > 0) { const im = rel * 0.75 + 0.6; a.kx -= nx * im * ka; a.kz -= nz * im * ka; b.kx += nx * im * kb; b.kz += nz * im * kb; if (rel > 1.5) onHit(a, b, clamp(rel / 14)); } }
     else { const sd = Math.sign(lon) || 1, push = pl + 0.01; a.x -= fx * sd * push * ka; a.z -= fz * sd * push * ka; b.x += fx * sd * push * kb; b.z += fz * sd * push * kb; const [back, front] = sd > 0 ? [a, b] : [b, a], rel = back.v - front.v; if (rel > 0) { const im = rel * 0.62; back.v -= im * 0.72; front.v += im * 0.6; if (rel > 2) onHit(a, b, clamp(rel / 16)); } }
   }
+  for (const c of cars) if (c.pendingImpact) c.resolveImpact();
 }
 export function slipstream(cars, dt) {
   for (const a of cars) { if (a.ghosted) continue; let best = 0; const fx = Math.sin(a.dir), fz = Math.cos(a.dir); if (a.v > 34) for (const b of cars) { if (a === b || b.ghosted || a.route !== b.route) continue; const dx = b.x - a.x, dz = b.z - a.z, lon = dx * fx + dz * fz, lat = Math.abs(-dx * fz + dz * fx); if (lon > 4 && lon < 34 && lat < 2.4) best = Math.max(best, smooth(34, 10, lon) * smooth(2.4, 1.2, lat)); } a.draft = damp(a.draft, best, best > a.draft ? 1.6 : 2.6, dt); if (a.draft > 0.35) a.boost = Math.min(1, a.boost + a.draft * 0.045 * dt); }

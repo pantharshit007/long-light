@@ -118,7 +118,7 @@ class Game {
     if (racing && me && !me.ai) this.input.read(me.input);
     const steps = Math.max(1, Math.ceil(dt * 120)), h = dt / steps; for (let s = 0; s < steps; s++) { if (me) me.help = S.help ? 1 : 0; for (const c of cars) c.step(h, this.live, c.ai ? clamp(c.pace || 1, 0.93, 1.06) * (racing ? PACE[S.skill].power : 0.8) : 1);
       if (this.live) this.world.hazards.step(cars, h);
-      collide(cars, (a, b, k) => { a.passLock = b.passLock = 1; if (a === me || b === me) { this.bang(k * 0.8); } const m = a === me ? b : a; this.sparks((a.x + b.x) / 2, m.y + 0.5, (a.z + b.z) / 2, a, 4 + k * 14); });
+      collide(cars, (a, b, k) => { a.passLock = b.passLock = 1; if (a === me || b === me) { this.carBump(k); } const m = a === me ? b : a; this.sparks((a.x + b.x) / 2, m.y + 0.5, (a.z + b.z) / 2, a, 4 + k * 14); });
       if (this.live) this.world.pickups.collect(cars, (c, p) => this.collect(c, p));
     }
     slipstream(cars, dt);
@@ -134,6 +134,12 @@ class Game {
   }
   /** One short line above the boost bar. */
   say(text, s) { this.note = text; this.noteT = s; }
+  carBump(k) {
+    // Sustained door contact can produce an impulse every physics step.
+    if (this.time - (this.lastBump ?? -1) < 0.18) return;
+    this.lastBump = this.time;
+    this.bang(k * 0.35);
+  }
   bang(k) { this.shake = Math.max(this.shake, k); this.audio.hit(k); this.input.rumble(k, 140 + k * 200); }
   director(dt) {
     const ui = this.ui, me = this.me; this.phaseT += dt;
@@ -217,6 +223,7 @@ class Game {
       }
       if (e[0] === 'wreck') this.sparks(c.x, c.y + 0.6, c.z, c, 45);
       if (e[0] === 'wall') { const sd = e[2]; this.sparks(c.x + c.r.rx * sd * s.hw, c.y + 0.5, c.z + c.r.rz * sd * s.hw, c, 5 + e[1] * 22); if (you) this.bang(e[1]); } if (!you || this.mode !== 'race') continue; if (e[0] === 'repaired') { this.say('Repaired · Shield active', 1.5); this.audio.beep(true); }
+      if (e[0] === 'damage') this.say(`${e[1]}  −${e[2]}% health`, 1.2);
       if (e[0] === 'route') this.ui.toast(this.world.track.routes[e[1] - 1].name, 1500);
       if (e[0] === 'stunt') { this.say('Barrel roll  +25%', 1.4); this.audio.chime(true); this.gotT = 0.35; }
       if (e[0] === 'launch') this.ui.toast('Perfect start');

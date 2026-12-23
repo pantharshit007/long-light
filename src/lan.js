@@ -274,7 +274,7 @@ export class Lan {
       c.f = c.r.f;
       for (const [name, v] of c.events) {
         if (name === 'can') g.collect(c, list[v]);
-        if (name === 'hit' && c === g.me) g.bang(v);
+        if (name === 'hit' && c === g.me) g.carBump(v);
       }
       if (!c.left) g.effects(c, i, dt);
       c.events.length = 0;
