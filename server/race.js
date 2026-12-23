@@ -1,0 +1,89 @@
+import { Track } from '../src/track.js';
+import { courseById } from '../src/courses.js';
+import { CARS } from '../src/car.js';
+import { Racer, collide, slipstream } from '../src/physics.js';
+import { createPickups, collectPickups } from '../src/charges.js';
+import { cleanPasses, launch } from '../src/race.js';
+import { snapshot } from '../src/net.js';
+import { clamp } from '../src/util.js';
+
+const tracks = new Map();
+const number = n => Number.isFinite(n) ? n : 0;
+export const STEP = 1 / 120;
+
+// Only inputs cross from clients to the host. All cars run on the same clock.
+export class Race {
+  constructor({ course, laps, players }) {
+    if (!tracks.has(course)) tracks.set(course, new Track(courseById(course)));
+    const track = this.track = tracks.get(course);
+    this.pickups = createPickups(track, track.course.seed);
+    this.finish = laps * track.N;
+    this.time = -3.8;
+    this.deadline = 300 * laps;
+    this.cars = players.map(({ id, name, car, help }, i) => {
+      const c = new Racer(CARS[car], track, { name });
+      c.id = id;
+      c.help = help;
+      c.reset(-(9 + Math.floor(i / 2) * 9) / track.ds, (i % 2 ? 1 : -1) * track.W * 0.42);
+      c.lastInput = this.time;
+      return c;
+    });
+  }
+  input(id, data) {
+    const c = this.cars.find(c => c.id === id);
+    if (!c || c.done != null) return;
+    const input = c.input;
+    if (data.type === 'recover') {
+      if (this.time >= 0 && this.time >= (c.nextRecovery || 0)) { c.recover(); c.nextRecovery = this.time + 1; }
+      return;
+    }
+    c.lastInput = this.time;
+    if (this.time < 0 && input.throttle <= 0.5 && data.throttle > 0.5) c.revT = this.time;
+    input.throttle = clamp(number(data.throttle));
+    input.brake = clamp(number(data.brake));
+    input.steer = clamp(number(data.steer), -1, 1);
+    input.drift = data.drift === true;
+    const down = data.boost === true;
+    const presses = data.boostPresses === 2 ? 2 : data.boostPresses === 1 || (down && !input.boost) ? 1 : 0;
+    if (this.time >= 0) input.boostPresses = Math.min(2, (input.boostPresses || 0) + presses);
+    input.boost = down;
+  }
+  step() {
+    const prev = this.time;
+    this.time += STEP;
+    if (this.time < 0) return;
+    // Coast beyond the finish, out of contact with cars still racing.
+    for (const c of this.cars) if (c.done != null && c.v > 0) c.step(STEP, false);
+    const active = this.cars.filter(c => c.done == null && !c.left);
+    for (const c of active) {
+      if (this.time - c.lastInput > 0.6) Object.assign(c.input, { throttle: 0, brake: 0, steer: 0, drift: false, boost: false, boostPresses: 0 });
+      if (prev < 0 && c.revT >= -0.5 && c.input.throttle > 0.5) launch(c);
+      c.step(STEP, true);
+    }
+    collide(active, (a, b, k) => {
+      a.passLock = b.passLock = 1;
+      for (const c of [a, b]) c.events.push(['hit', k]);
+    });
+    slipstream(active, STEP);
+    cleanPasses(active, STEP);
+    for (const p of this.pickups) p.gone = Math.max(0, p.gone - STEP);
+    collectPickups(this.pickups, active, (c, p) => c.events.push(['can', p.id]));
+    for (const c of active) {
+      if (c.progress < this.finish) continue;
+      c.done = this.time - (c.progress - this.finish) * this.track.ds / Math.max(5, c.v);
+      this.deadline = Math.min(this.deadline, this.time + 30);
+    }
+  }
+  get over() {
+    return this.time >= this.deadline || this.cars.every(c => c.done != null || c.left);
+  }
+  frame() {
+    return { type: 'frame', time: this.time, remaining: this.deadline - this.time,
+      cars: this.cars.map(c => ({ ...snapshot(c), left: !!c.left })),
+      gone: this.pickups.map(p => Math.ceil(p.gone * 10) / 10) };
+  }
+  results() {
+    return [...this.cars].sort((a, b) => (a.done ?? Infinity) - (b.done ?? Infinity) || b.progress - a.progress)
+      .map(({ id, name, done }) => ({ id, name, done }));
+  }
+}

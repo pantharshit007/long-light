@@ -1,0 +1,46 @@
+import { clamp, mod, rng } from './util.js';
+
+/* Boost canisters. Blue ones come in rows of three beside the racing line and top the bar up a little;
+   gold ones stand alone near the edge of the road and fill it. Blue respawns quickly for the chasing pack. */
+export const SMALL = 0.12, BACK = 14;
+
+/** Where the canisters stand: [{ f, lat, big }], the same every time for a given road. */
+export function layPickups(t, seed = 1) {
+  const r = rng(seed * 31 + 7), n = Math.round(t.length / 440), out = []; let side = r() < 0.5 ? -1 : 1;
+  for (let i = 0; i < n; i++) {
+    const big = i % 4 === 2; let best = 0, score = 1e9; // slide each stop to the straightest bit of road nearby
+    for (let o = -30; o <= 30; o += 3) { const c = Math.round((i + 0.6) * t.N / n) + o; let k = 0; for (let j = -8; j <= 22; j += 3) k = Math.max(k, Math.abs(t.k[mod(c + j, t.N)])); if (k + Math.abs(o) * 1e-5 < score) { score = k + Math.abs(o) * 1e-5; best = c; } }
+    if (big) { const l = t.line[mod(best, t.N)]; out.push({ f: mod(best, t.N), lat: (l > 0 ? -1 : 1) * (t.W - 1.3), big }); }
+    else { for (let j = 0; j < 3; j++) { const f = mod(best + j * 8, t.N); out.push({ f, lat: clamp(t.line[f] + side * 2.7, -t.W + 1.4, t.W - 1.4), big }); } side = -side; }
+  }
+  return out;
+}
+
+export function createPickups(track, seed) {
+  return layPickups(track, seed).map((p, id) => {
+    const q = track.pos(p.f, p.lat, {});
+    return { ...p, id, x: q.px, y: q.py, z: q.pz, gone: 0, s: 1, spin: p.f };
+  });
+}
+
+// Run after each physics substep. Resolve close calls by contact, independent of grid order.
+export function collectPickups(list, cars, onTake) {
+  for (const p of list) {
+    if (p.gone > 0) continue;
+    let winner, best = Infinity;
+    for (const c of cars) {
+      if (c.done != null || c.boost >= 1) continue;
+      const lat = Math.abs(p.lat - c.r.lat);
+      if (lat >= c.spec.hw + 0.95 || c.y - p.y >= 1.7) continue;
+      const { N, ds } = c.track;
+      const d = Math.abs(p.f - c.f), gap = Math.min(d, N - d) * ds - c.spec.L / 2;
+      if (gap > 0.4) continue;
+      const score = gap + lat * 0.1;
+      if (score < best) { winner = c; best = score; }
+    }
+    if (!winner) continue;
+    p.gone = p.big ? BACK : 1.5;
+    winner.boost = p.big ? 1 : Math.min(1, winner.boost + SMALL);
+    onTake(winner, p);
+  }
+}

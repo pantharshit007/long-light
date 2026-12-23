@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Long Light</title>
+<meta name="claude:search" content="Long Light is a 3D arcade racing game in the browser. Drive four original cars on four roads from dawn to midnight, drift with the brake key, collect canisters and time your boosts. Low-poly landscapes, warm light, original music. LAN rooms for 2–8 drivers, single race, time trial and a four-race day; keyboard, gamepad or touch.">
+<meta name="description" content="An arcade racer about one day of driving: four roads, four hours, from dawn to midnight.">
+<style>/*CSS*/</style>
+</head>
+<body data-screen="boot">
+<canvas id="view" aria-label="Game view"></canvas>
+<div id="flash"></div>
+
+<main id="ui">
+  <section id="title" class="screen">
+    <div class="location">
+      <svg viewBox="0 0 64 40" aria-hidden="true"><path fill="currentColor" d="M9 23a23 23 0 0 1 46 0H9Zm-7 3h60v3H2zm8 6h44v2.5H10zm10 5h24v2H20z"/></svg>
+      <span id="tPlace"></span><time id="tHour"></time>
+    </div>
+    <h1 class="mark" data-text="Long Light"><span>Long Light</span></h1>
+    <nav class="modes" aria-label="Race modes">
+      <button data-go="tour">Race the full day<svg viewBox="0 0 28 24" fill="currentColor" aria-hidden="true"><path d="M1 3h7l7 9-7 9H1l7-9zM13 3h7l7 9-7 9h-7l7-9z"/></svg></button>
+      <button data-go="race"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V3m0 1c6-5 10 4 17-1v11c-7 5-11-4-17 1"/><path fill="currentColor" stroke="none" d="M4 4q2-1 4-1v5.5q-2 0-4 1zm4 4.5 4.5 1V15l-4.5-1zm4.5-4.6L17 5v5.5l-4.5-1zM17 10q2 0 4-1.5V14q-2 1.5-4 1.5z"/></svg>Single race</button>
+      <button data-go="trial"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8.5"/><path d="M9 2h6m-3 0v3m6 3 2-2m-8 8 3-4"/></svg>Time trial</button>
+      <button data-go="lan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>LAN race</button>
+      <claude-share hidden><button>Share</button></claude-share>
+    </nav>
+    <button class="utility" data-go="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg><span>Settings</span></button>
+    <div id="titleNote">
+      <span class="driveKeys"><kbd>WASD</kbd> Drive</span>
+      <span class="driveKeys"><kbd>↓</kbd> + steer to drift</span>
+      <span class="driveKeys"><kbd>Space</kbd> Hold to boost</span>
+      <span class="touchKeys">Slide to steer · Tap Drift in bends · Hold Boost on straights</span>
+      <span id="tourBest"></span>
+    </div>
+  </section>
+
+  <section id="lan" class="screen veil">
+    <button class="back" data-go="leave">Back</button>
+    <div class="paddock">
+      <div id="lanIntro">
+        <h2>LAN race</h2>
+        <p>2–8 drivers on the same Wi-Fi</p>
+        <div id="hostGuide" hidden>
+          <h3>Host on a computer</h3>
+          <p>Download the host, then run this command in the download folder with Node.js 20 or newer.</p>
+          <code>node long-light.cjs</code>
+          <p>Open the address it prints, create a room and keep the command running while you race.</p>
+          <button class="go" id="downloadHost">Download host</button>
+          <h3>Joining a friend?</h3>
+          <p>Scan their room QR code or open their link in your browser. Only the host needs a download.</p>
+        </div>
+        <form id="lanForm" hidden>
+          <label>Driver name<input id="driver" type="text" required maxlength="14" autocomplete="nickname" placeholder="Your name"></label>
+          <label>Room code<input id="roomCode" type="text" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="Leave blank to host"></label>
+          <button id="connect" class="go" type="submit">Create room</button>
+        </form>
+      </div>
+      <div id="room" hidden>
+        <div class="invite">
+          <div id="qr"></div>
+          <div><h2 id="code"></h2><p>Scan to join or open</p><a id="inviteLink" target="_blank" rel="noopener"></a>
+          <button id="network" hidden>Change address</button></div>
+        </div>
+        <div class="gridSetup">
+          <div>
+            <h3 id="route"></h3>
+            <div class="row" id="routes"></div>
+            <div class="row" id="laps"></div>
+            <h3>Your car</h3>
+            <div class="row" id="garage"></div>
+            <div class="row swatches" id="colours"></div>
+          </div>
+          <div>
+            <h3 id="gridTitle"></h3>
+            <ol id="grid"></ol>
+            <p id="wait"></p>
+            <button class="go" id="ready"></button>
+          </div>
+        </div>
+      </div>
+      <p id="lanError" role="status"></p>
+    </div>
+  </section>
+
+  <section id="course" class="screen">
+    <button class="back" data-go="back">Back</button>
+    <div class="courseHead">
+      <p class="kicker" id="cMode"></p>
+      <h2 id="cName"></h2>
+      <p id="cBlurb"></p>
+      <p class="facts" id="cFacts"></p>
+    </div>
+    <div class="day" id="day"><svg viewBox="0 0 1000 220" preserveAspectRatio="none" aria-hidden="true"><path id="dayNight" class="below"/><path id="dayCurve" class="curve"/><line x1="0" x2="1000" y1="110" y2="110" class="hz"/></svg><i id="sun"></i></div>
+    <button class="go" data-go="toCar">Choose a car</button>
+  </section>
+
+  <section id="car" class="screen">
+    <button class="back" data-go="back">Back</button>
+    <div class="carHead">
+      <p class="kicker" id="kKind"></p>
+      <h2 id="kName"></h2>
+      <p id="kBlurb"></p>
+      <dl id="kStats"></dl>
+    </div>
+    <div class="carPick">
+      <div class="row" id="kCars" role="group" aria-label="Car"></div>
+      <div class="row swatches" id="kPaint" role="group" aria-label="Paint"></div>
+      <div class="row" id="kSkill" role="group" aria-label="Rivals"><span>Rivals</span></div>
+    </div>
+    <button class="go" data-go="start">Start race</button>
+  </section>
+
+  <section id="pause" class="screen veil">
+    <h2>Paused</h2>
+    <nav class="menu">
+      <button data-go="resume">Resume</button>
+      <button data-go="restart">Restart</button>
+      <button data-go="photo">Take a photo</button>
+      <button data-go="settings">Settings</button>
+      <button data-go="quit">Quit to title</button>
+    </nav>
+  </section>
+
+  <section id="results" class="screen veil">
+    <h2 id="rTitle"></h2>
+    <p id="rSub"></p>
+    <table id="rTable"></table>
+    <nav class="menu inline"><button data-go="next" id="rNext">Next</button><button data-go="restart" id="rAgain">Race again</button><button data-go="quit">Title</button></nav>
+  </section>
+
+  <section id="settings" class="screen veil">
+    <h2>Settings</h2>
+    <div class="fields" id="fields"></div>
+    <div class="keys"><h3>Controls</h3><dl>
+      <div><dt>Steer, accelerate, brake</dt><dd>Arrow keys or WASD</dd></div>
+      <div><dt>Drift</dt><dd>Down or S while steering</dd></div>
+      <div><dt>Boost</dt><dd>Hold Space, Shift or E. Release to save charge.</dd></div>
+      <div><dt>Perfect boost</dt><dd>Release in the striped block and quickly hold again.</dd></div>
+      <div><dt>Full blast</dt><dd>On a full bar, tap then immediately hold boost</dd></div>
+      <div><dt>Clean pass</dt><dd>Pass close without contact to charge boost</dd></div>
+      <div><dt>Camera, look back</dt><dd>C, Q</dd></div>
+      <div><dt>Music on or off</dt><dd>M</dd></div>
+      <div><dt>Back on the road</dt><dd>R</dd></div>
+      <div><dt>Gamepad</dt><dd>Triggers, left one drifts, hold X to boost</dd></div>
+    </dl></div>
+    <nav class="menu inline"><button data-go="closeSettings">Done</button></nav>
+    <p class="note">Version /*VERSION*/</p>
+  </section>
+
+  <section id="photo" class="screen">
+    <figure id="print" hidden><img alt="Your photo"><figcaption>Right-click the picture, or press and hold it, to save it.</figcaption></figure>
+    <p>Drag to orbit, scroll or pinch to zoom.</p>
+    <nav class="menu inline"><button data-go="snap">Save picture</button><button data-go="endPhoto">Done</button></nav>
+  </section>
+</main>
+
+<div id="hud" aria-hidden="true">
+  <div class="place"><b id="hPos">1</b><span id="hOf"></span><em id="hLap"></em></div>
+  <ol id="hList"></ol>
+  <div class="clock"><b id="hTime"></b><span id="hBest"></span></div>
+  <div id="toast"></div><div id="drivers"></div>
+  <div id="count"></div>
+  <div id="nitro"><div id="drift"><b></b><span></span></div><div class="charge">
+    <svg viewBox="0 0 24 22" fill="currentColor" aria-hidden="true"><path d="M0 2h6l7 9-7 9H0l7-9zm10 0h6l7 9-7 9h-6l7-9z"/></svg>
+    <div class="boost" id="boost"><i id="hBoost"></i><u id="hMark"></u></div><strong id="hCharge"></strong></div></div>
+  <div id="map"><canvas width="300" height="300"></canvas><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="speed"><b id="hSpeed">0</b><span id="hUnit"></span><div class="rev"><i id="hRev"></i></div></div>
+</div>
+<div id="touch"><div data-t="steer"><i></i></div><button data-t="brake">Drift</button><button data-t="boost">Boost</button></div>
+<button id="musicBtn" aria-label="Music" aria-pressed="true" title="Music on or off (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5 20 2v13.2a3.3 3.3 0 1 1-2.4-3.2V7.1L11.4 8.5v9.3A3.3 3.3 0 1 1 9 14.6z"/><path class="slash" d="M3 2.5 21.5 21"/></svg></button>
+<button id="pauseBtn" aria-label="Pause"><i></i><i></i></button>
+
+<div id="cover"><div class="horizon"></div><p id="coverHour"></p><h2 id="coverName"></h2><div class="bar"><i id="coverBar"></i></div><p id="coverMsg"></p></div>
+<script type="module">/*JS*/</script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+import { smooth, clamp, lerp } from './util.js';
+
+/* Four roads, four hours. Each course is data plus two functions: the shape of the
+   land and the colour of its ground. Points are [x, z, y]; the road closes on itself. */
+
+export const COURSES = [
+  {
+    id: 'dawn', hour: '05:40', time: 5.67, name: 'Kumo Ridge', word: 'Dawn', seed: 11,
+    blurb: 'Blossom, lake mist and quick changes of direction.',
+    accent: '#ffb3c1', ink: '#3b2140',
+    pts: [
+      [-300, 360, 24], [-180, 372, 24], [-40, 360, 25], [90, 330, 28], [180, 262, 33], [280, 250, 38], [372, 300, 42], [470, 270, 47],
+      [500, 160, 54], [440, 70, 61], [330, 60, 66], [250, 10, 70], [290, -90, 77], [390, -140, 83], [410, -250, 88],
+      [320, -330, 88], [200, -310, 83], [130, -220, 76], [40, -190, 71], [-50, -250, 67], [-140, -330, 62], [-260, -340, 56],
+      [-350, -270, 50], [-330, -170, 45], [-230, -110, 41], [-210, -20, 37], [-300, 40, 34], [-420, 50, 31], [-490, 130, 28], [-480, 250, 25], [-410, 335, 24],
+    ],
+    jumps: [[1.9, 1.9, 19], [19.2, 2.2, 20]],
+    width: 7.2, shoulder: 2.4, barrier: 'lacquer', water: 14, bridges: [],
+    sun: { az: 118, el: 9, color: '#ffc39a', power: 5 },
+    sky: { zenith: '#4a6fb5', mid: '#c3a7cf', horizon: '#ffcdb4', glow: '#ff9a66', k: [5, 1.5], cloud: 0.5, cloudLit: '#ffd9cf', cloudShade: '#a18bb8', cloudScale: 0.55 },
+    hemi: ['#b9bfe8', '#8a6f78', 1.25], fog: [0.00125, 22, 0.05, 0.0028], shafts: 0.55, exposure: 1.32,
+    grade: { lift: '#2b1a3c', liftAmt: 0.05, gain: '#fff3ee', sat: 1.08, contrast: 1.04 },
+    weather: { type: 'petal', count: 420 },
+    height(x, z, d, ry, n) {
+      const lakeD = Math.hypot((x - 60) / 1.35, z - 110);
+      let h = 30 + n.fbm(x * 0.0032, z * 0.0032, 4) * 34 + (-z) * 0.055 + n.ridge(x * 0.0016 + 3, z * 0.0016, 5) * 95 * smooth(260, 900, Math.hypot(x, z));
+      h = lerp(h, 4, 1 - smooth(70, 215, lakeD));
+      return lerp(ry + (h - ry) * 0.75, h, smooth(20, 140, d));
+    },
+    ground: `
+      float m = nz(p.xz*.011).r, s = nz(p.xz*.09).g;
+      vec3 grass = mix(vec3(.10,.17,.055), vec3(.23,.27,.08), m*.9+s*.35);
+      grass = mix(grass, vec3(.42,.22,.24), smoothstep(.56,.78, nz(p.xz*.02+.3).a)*.6);
+      float tea = smoothstep(.50,.55,nz(p.xz*.0041+.23).a)*smoothstep(.80,.88,n.y); // tea terraces follow the contours
+      float tr = p.y*2.6 + nz(p.xz*.02).r*2.; vec3 rowc = mix(vec3(.06,.12,.035), vec3(.24,.34,.07), smoothstep(-.5,.7,sin(tr*3.14))); grass = mix(grass, mix(rowc, vec3(.15,.22,.055), clamp(fwidth(tr)*1.6,0.,1.)), tea*.9);
+      vec3 rock = mix(vec3(.18,.16,.17), vec3(.36,.32,.32), nz(vec2(p.x+p.z,p.y*2.)*.03).r);
+      vec3 c = mix(rock, grass, smoothstep(.62,.8,n.y+ (s-.5)*.16));
+      c = mix(vec3(.24,.2,.16), c, smoothstep(14.2,16.5,p.y+s));
+      rough = .95;`,
+  },
+  {
+    id: 'noon', hour: '12:15', time: 12.25, name: 'Redwall', word: 'Noon', seed: 23,
+    blurb: 'Flat out between canyon walls. Crests will lift you.',
+    accent: '#ffd23f', ink: '#4a1508',
+    pts: [
+      [-420, 330, 20], [-280, 350, 20], [-120, 350, 21], [40, 340, 24], [190, 350, 33], [330, 330, 30], [450, 270, 30], [530, 160, 36],
+      [520, 30, 44], [440, -50, 50], [320, -60, 58], [210, -10, 52], [110, 70, 46], [0, 90, 44], [-80, 30, 48], [-70, -80, 56],
+      [20, -160, 62], [150, -190, 60], [280, -230, 64], [340, -330, 68], [260, -420, 68], [110, -430, 62], [-60, -400, 60], [-220, -350, 52],
+      [-360, -370, 44], [-490, -330, 38], [-540, -210, 33], [-480, -100, 30], [-370, -30, 30], [-330, 70, 27], [-410, 150, 24], [-520, 200, 21], [-540, 290, 20],
+    ],
+    jumps: [[2.2, 3, 21], [17, 3, 21], [22, 3.4, 22], [24.7, 2.8, 20]],
+    width: 8, shoulder: 3, barrier: 'rail', water: null, bridges: [],
+    sun: { az: 212, el: 46, color: '#fff1d6', power: 4.6 },
+    sky: { zenith: '#1262b8', mid: '#4fa3dc', horizon: '#cfe4e6', glow: '#fff0c8', k: [4.2, 1.3], cloud: 0.4, cloudLit: '#ffffff', cloudShade: '#8fa9c4', cloudScale: 0.8 },
+    hemi: ['#a8d0f2', '#b8683c', 1.35], fog: [0.0007, 10, 0.02, 0.0005], shafts: 0.12, exposure: 1.0,
+    grade: { lift: '#3a1a10', liftAmt: 0.03, gain: '#fffaf0', sat: 1.12, contrast: 1.06 },
+    weather: { type: 'dust', count: 260 },
+    height(x, z, d, ry, n) {
+      const open = smooth(-0.15, 0.45, n(x * 0.0042 + 9, z * 0.0042));
+      const wall = 22 + open * 60 + n(x * 0.02, z * 0.02) * 9;
+      const base = lerp(ry, 26 + n.fbm(x * 0.004, z * 0.004, 3) * 10, smooth(30, 160, d));
+      const plate = n(x * 0.0036 + 40, z * 0.0036 - 12), top = 34 + 46 * smooth(-0.35, 0.5, plate);
+      let u = smooth(wall, wall + 26, d + n.fbm(x * 0.045, z * 0.045, 3) * 10) * smooth(-0.42, -0.2, plate + (1 - open) * 0.25);
+      const st = u * 4, f = st - Math.floor(st); u = (Math.floor(st) + smooth(0.55, 1, f)) / 4 * 0.86 + u * 0.14;
+      return base + top * u + n.fbm(x * 0.03, z * 0.03, 3) * 1.8;
+    },
+    ground: `
+      float s = nz(p.xz*.08).g, m = nz(p.xz*.012).r;
+      float yy = p.y + nz(p.xz*.006).r*9. + s*.8;
+      float band = nz(vec2(yy*.021,.37)).r*.6 + nz(vec2(yy*.09,.71)).g*.4;
+      vec3 rock = mix(vec3(.30,.075,.03), vec3(.62,.25,.10), smoothstep(.3,.7,band));
+      rock = mix(rock, vec3(.78,.50,.30), smoothstep(.62,.74,nz(vec2(yy*.034,.13)).a)*.7);
+      rock *= .72+.5*nz(vec2(p.x+p.z,p.y*.35)*.05).r;
+      vec3 sand = mix(vec3(.50,.21,.095), vec3(.70,.37,.18), m*.7+s*.4);
+      sand = mix(sand, vec3(.30,.27,.12), smoothstep(.6,.72,nz(p.xz*.035).a)*.5);
+      vec3 c = mix(rock, sand, smoothstep(.74,.9,n.y+(s-.5)*.1));
+      rough = .97;`,
+  },
+  {
+    id: 'dusk', hour: '19:50', time: 19.83, name: 'Costa Lume', word: 'Dusk', seed: 37,
+    blurb: 'Along the sea wall, over the cove, up through the pines.',
+    accent: '#ff8a3c', ink: '#2a1030',
+    pts: [
+      [-380, 335, 9], [-250, 350, 9], [-110, 340, 10], [20, 318, 13], [120, 325, 17], [215, 352, 20], [310, 352, 22], [400, 310, 25], [490, 240, 30],
+      [520, 130, 37], [460, 40, 45], [350, 50, 53], [250, 110, 59], [150, 80, 65], [130, -20, 71], [210, -100, 78], [320, -130, 84], [380, -230, 88],
+      [310, -330, 88], [180, -330, 83], [70, -270, 76], [-30, -200, 69], [-140, -200, 62], [-230, -280, 55], [-350, -300, 48], [-450, -230, 41],
+      [-450, -120, 34], [-350, -60, 28], [-280, 20, 23], [-330, 110, 18], [-450, 140, 14], [-530, 210, 11], [-500, 305, 9],
+    ],
+    jumps: [[1.6, 2, 19], [20.3, 2.6, 21]],
+    width: 7.2, shoulder: 2, barrier: 'stone', water: 0, bridges: [[4.15, 6.4]],
+    sun: { az: 28, el: 7.5, color: '#ffa65a', power: 6.4 },
+    sky: { zenith: '#34508f', mid: '#d08a8c', horizon: '#ffb263', glow: '#ff6a1f', k: [6.5, 1.7], cloud: 0.55, cloudLit: '#ffb07a', cloudShade: '#6f5684', cloudScale: 0.6 },
+    hemi: ['#a3a9e0', '#a86c48', 1.75], fog: [0.00095, 4, 0.03, 0.001], shafts: 0.55, exposure: 1.36,
+    grade: { lift: '#1c1440', liftAmt: 0.055, gain: '#fff4e4', sat: 1.1, contrast: 1.06 },
+    weather: { type: 'mote', count: 220 },
+    height(x, z, d, ry, n) {
+      const coast = 392 + n(x * 0.006, 3.1) * 26 - 150 * Math.exp(-(((x - 235) / 62) ** 2)) + 26 * Math.exp(-(((x - 520) / 70) ** 2));
+      const inl = coast - z;
+      let h = inl < 0 ? Math.max(-26, inl * 0.32 - 1.5) : 1.5 + 15 * smooth(0, 26, inl) + inl * 0.085 + n.fbm(x * 0.0045, z * 0.0045, 4) * 26 * smooth(0, 180, inl);
+      h += n.ridge(x * 0.0015, z * 0.0015 + 7, 5) * 150 * smooth(520, 1300, inl + Math.abs(x) * 0.25);
+      const east = smooth(560, 760, x) + smooth(600, 800, -x) * 0.6;
+      h = lerp(h, Math.min(h, -16), clamp(east) * smooth(500, 100, inl));
+      return h;
+    },
+    ground: `
+      float s = nz(p.xz*.09).g, m = nz(p.xz*.011).r;
+      vec3 grass = mix(vec3(.20,.19,.055), vec3(.46,.35,.12), m*.8+s*.4);
+      grass = mix(grass, vec3(.30,.18,.34), smoothstep(.6,.75,nz(p.xz*.025+.2).a)*.55);
+      float fld = smoothstep(.50,.54,nz(p.xz*.0043+.61).a)*smoothstep(.86,.93,n.y); // vineyards
+      vec2 cid = floor(p.xz/95.); float ang = fract(sin(dot(cid, vec2(12.9,78.2)))*43758.5)*3.14; float row = dot(p.xz, vec2(cos(ang), sin(ang)))*1.9;
+      float px = fwidth(row); vec3 vine = mix(vec3(.44,.30,.17), vec3(.17,.23,.05), smoothstep(-.25,.35,sin(row)+(s-.5)*.9)); grass = mix(grass, mix(vine, vec3(.28,.26,.10), clamp(px*.55,0.,1.)), fld*.9);
+      vec3 rock = mix(vec3(.34,.24,.17), vec3(.70,.55,.40), nz(vec2(p.x+p.z,p.y*2.6)*.028).r*.8+s*.25);
+      vec3 c = mix(rock, grass, smoothstep(.72,.88,n.y+(s-.5)*.14));
+      c = mix(vec3(.74,.60,.42), c, smoothstep(1.4,3.6,p.y+s*1.4));
+      c *= mix(.45,1.,smoothstep(-.2,.9,p.y));
+      rough = .93;`,
+  },
+  {
+    id: 'night', hour: '23:58', time: 23.97, name: 'Vetr Pass', word: 'Midnight', seed: 58,
+    blurb: 'Hairpins on packed snow, with the aurora for company.',
+    accent: '#7df5c8', ink: '#04121f',
+    pts: [
+      [-330, 340, 30], [-200, 350, 30], [-60, 350, 31], [80, 335, 35], [190, 280, 41], [300, 280, 47], [410, 310, 53], [500, 250, 59],
+      [490, 140, 66], [390, 100, 73], [280, 130, 79], [170, 100, 86], [180, 0, 94], [290, -30, 101], [400, -60, 107], [450, -160, 112],
+      [390, -260, 114], [270, -260, 112], [170, -190, 107], [70, -240, 101], [30, -340, 95], [-90, -380, 88], [-190, -310, 81], [-180, -200, 74],
+      [-80, -120, 68], [-90, -20, 62], [-200, 0, 56], [-300, -70, 51], [-410, -60, 45], [-470, 40, 40], [-420, 140, 36], [-470, 230, 32], [-440, 315, 30],
+    ],
+    jumps: [[1.9, 2.2, 20], [13, 2, 20]],
+    width: 7.4, shoulder: 2.2, barrier: 'snow', water: 16, bridges: [], gallery: [[13.2, 14.9], [22.6, 23.6]],
+    sun: { az: 300, el: 34, color: '#9dbcff', power: 1.05 }, moon: true, lamps: true,
+    sky: { zenith: '#030b20', mid: '#0a2446', horizon: '#1e4a66', glow: '#2f6f8a', k: [3.2, 1.2], cloud: 0.16, cloudLit: '#29506e', cloudShade: '#0c1c33', cloudScale: 0.6, stars: 1, aurora: 1 },
+    hemi: ['#3f7f9c', '#26405c', 1.15], fog: [0.0013, 28, 0.03, 0.0012], shafts: 0.0, exposure: 1.3,
+    grade: { lift: '#041a33', liftAmt: 0.05, gain: '#eefaff', sat: 1.1, contrast: 1.03 },
+    weather: { type: 'snow', count: 1500 },
+    height(x, z, d, ry, n) {
+      const lakeD = Math.hypot((x + 170) / 1.2, z - 170);
+      let h = 40 + n.fbm(x * 0.0035, z * 0.0035, 4) * 40 + (-z) * 0.09 + n.ridge(x * 0.0019 + 1, z * 0.0019 + 4, 6) * 190 * smooth(230, 900, Math.hypot(x, z));
+      h = lerp(h, 6, 1 - smooth(55, 165, lakeD));
+      return lerp(ry + (h - ry) * 0.8, h, smooth(20, 120, d));
+    },
+    ground: `
+      float s = nz(p.xz*.07).g, m = nz(p.xz*.01).r;
+      vec3 snow = mix(vec3(.62,.72,.84), vec3(.86,.91,.97), m*.6+s*.5);
+      vec3 rock = mix(vec3(.07,.08,.10), vec3(.19,.20,.24), nz(vec2(p.x+p.z,p.y*2.)*.035).r);
+      vec3 c = mix(rock, snow, smoothstep(.60,.74,n.y+(s-.5)*.22+(m-.5)*.1));
+      rough = .78;`,
+  },
+];
+export const courseById = id => COURSES.find(c => c.id === id);

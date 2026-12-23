@@ -1,0 +1,68 @@
+import { clamp, lerp } from './util.js';
+import { renderTrack } from './music.js';
+
+/* Everything you hear is synthesised here: engines, tyres, wind, hits, and the score in music.js. */
+const mtof = m => 440 * 2 ** ((m - 69) / 12);
+const GEARS = [0, 0.15, 0.3, 0.46, 0.63, 0.81, 1.35];
+const VOICE = { kite: [1, 0.42, 1.0], corso: [0.86, 0.55, 0.85], falco: [1.22, 0.3, 1.15], bruto: [0.62, 0.8, 0.7] };
+
+export class Audio {
+  constructor() { this.vol = { music: 0.6, sfx: 0.8 }; this.gear = 1; }
+  start() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return; let c; try { c = this.ctx = new C({ latencyHint: 'interactive' }); } catch { return; } this.build(c);
+  }
+  build(c) {
+    const g = (v, to) => { const n = c.createGain(); n.gain.value = v; if (to) n.connect(to); return n; }, comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.18; comp.connect(c.destination); this.g = g;
+    this.master = g(0.9, comp); this.sfx = g(this.vol.sfx, this.master); this.car = g(0, this.sfx); this.music = g(this.vol.music, this.master);
+    const nb = this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const ir = c.createBuffer(2, c.sampleRate * 2.4, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const q = ir.getChannelData(ch); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / q.length, 3.2); } const rv = c.createConvolver(); rv.buffer = ir; const rg = g(0.45, this.sfx); rv.connect(rg); this.rev = rv;
+    const loop = (f, type, q, to) => { const s = c.createBufferSource(); s.buffer = nb; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const a = g(0, to); s.connect(b); b.connect(a); s.start(0, Math.random()); return { f: b.frequency, a: a.gain, src: s }; }; this.loop = loop;
+    /* engine: two rich oscillators a hair apart, a sub, intake noise, through soft clipping */
+    const N = 24, re = new Float32Array(N), im = new Float32Array(N), odd = [0, 1, 0.75, 0.52, 0.72, 0.36, 0.42, 0.2, 0.26, 0.17, 0.2, 0.11, 0.14]; for (let i = 1; i < N; i++) { const a = (odd[i] ?? 0.9 / i) * (i > 12 ? 0.6 : 1), p = i * i * 1.7; re[i] = a * Math.sin(p); im[i] = a * Math.cos(p); } const wave = c.createPeriodicWave(re, im), shp = c.createWaveShaper(), cv = new Float32Array(513); for (let i = 0; i < 513; i++) cv[i] = Math.tanh((i / 256 - 1) * 2.6); shp.curve = cv;
+    const osc = (type, to, v) => { const o = c.createOscillator(); if (type instanceof PeriodicWave) o.setPeriodicWave(type); else o.type = type; const a = g(v, to); o.connect(a); o.start(); return { o, f: o.frequency, a: a.gain }; }; this.osc = osc;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.9; const eg = g(0, this.car); shp.connect(lp); lp.connect(eg); this.eng = { a: osc(wave, shp, 0.32), b: osc(wave, shp, 0.24), sub: osc('triangle', shp, 0.35), lp: lp.frequency, g: eg.gain, intake: loop(900, 'bandpass', 1.2, shp), whine: osc('sine', eg, 0) };
+    this.wind = loop(500, 'lowpass', 0.4, this.car); this.tyre = loop(1150, 'bandpass', 3.2, this.car); this.squeal = osc('sawtooth', null, 0); const sq = c.createBiquadFilter(); sq.type = 'bandpass'; sq.frequency.value = 1500; sq.Q.value = 5; this.squeal.o.disconnect(); this.sqG = g(0, this.car); this.squeal.o.connect(sq); sq.connect(this.sqG); this.dirt = loop(260, 'lowpass', 0.7, this.car); this.jet = loop(1700, 'bandpass', 0.7, this.car); this.scrape = loop(2700, 'bandpass', 2.5, this.car);
+    this.rivals = [0, 1, 2].map(() => { const p = c.createStereoPanner ? c.createStereoPanner() : g(1); p.connect(this.car); const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; f.connect(p); const o = osc(wave, f, 0); return { ...o, pan: p.pan, lp: f.frequency }; }); if (this.want) this.#need();
+  }
+  setVol(k, v) { this.vol[k] = v; if (this.ctx) this[k].gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
+  hush(on) { if (this.ctx) this.car.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, 0.12); }
+  /** Follow the player's car every frame. */
+  drive(p, rivals, inside, dt) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, k = 0.03, S = (a, v, tc = k) => a.setTargetAtTime(v, t, tc), [pitch, sub, bright] = VOICE[p.spec.id], u = clamp(Math.abs(p.v) / p.spec.vmax, 0, 1.3), thr = p.input.throttle; let ng = 1; while (ng < 6 && u > GEARS[ng]) ng++; if (ng !== this.gear) { if (ng > this.gear && thr) { this.shiftT = 0.11; if (ng > 2) this.pop(0.1); } this.gear = ng; } this.shiftT = Math.max(0, (this.shiftT || 0) - dt);
+    const lo = GEARS[this.gear - 1], hi = GEARS[this.gear], rpm = this.rpm = lerp(this.rpm ?? 0.3, clamp((u - lo * 0.55) / (hi - lo * 0.55), 0.16, 1) * (this.shiftT > 0 ? 0.8 : 1) + p.wheelspin * 0.4 + (p.grounded ? 0 : 0.12), 1 - Math.exp(-14 * dt)); const f = (46 + rpm * 128) * pitch; S(this.eng.a.f, f, 0.015); S(this.eng.b.f, f * 1.006 + 0.7, 0.015); S(this.eng.sub.f, f * 0.5, 0.015); S(this.eng.sub.a, 0.35 * sub); S(this.eng.lp, (320 + rpm * 1500 + thr * 1700 + (p.boosting ? 1200 : 0)) * bright * (inside ? 1.3 : 1)); S(this.eng.g, (0.055 + thr * 0.065 + rpm * 0.045) * (this.shiftT > 0 ? 0.35 : 1), 0.02); S(this.eng.intake.a, thr * 0.14 * rpm); S(this.eng.intake.f, 500 + rpm * 1500); S(this.eng.whine.f, 900 + u * 2600); S(this.eng.whine.a, u * 0.018);
+    S(this.wind.f, 200 + u * u * 1700); S(this.wind.a, u * u * 0.1); const sl = p.grounded ? clamp(Math.abs(p.slip) * 2.1 - 0.22) * clamp(p.v / 16) : 0, snow = p.track.course.id === 'night', ws = p.wheelspin * 0.5, hard = p.input.brake && p.v > 14 && p.grounded ? 0.35 : 0; const tv = Math.max(sl, ws, hard); S(this.tyre.a, tv * (snow ? 0.22 : 0.1)); S(this.tyre.f, snow ? 520 : 950 + tv * 450 + p.v * 5); S(this.sqG.gain, snow ? 0 : tv * 0.075); S(this.squeal.f, 560 + p.v * 3.2 + Math.sin(t * 23) * 18 + Math.sin(t * 61) * 12, 0.01); S(this.dirt.a, p.offroad ? 0.4 * clamp(Math.abs(p.v) / 25) : snow ? 0.05 * u : 0); S(this.jet.a, p.boosting ? 0.17 : 0, 0.05); S(this.jet.f, 900 + u * 1500); S(this.scrape.a, p.scrape * 0.2);
+    this.rivals.forEach((v, i) => { const r = rivals[i]; if (!r) { S(v.a, 0); return; } const c = r.car, ru = clamp(c.v / c.spec.vmax); S(v.f, (60 + 120 * ((ru * 5.3) % 1 * 0.5 + 0.4)) * VOICE[c.spec.id][0] * (1 + clamp(-r.closing, -45, 45) / 340 * -1), 0.04); S(v.a, 0.3 * Math.pow(clamp(1 - r.d / 70), 2)); S(v.lp, 500 + 1800 * clamp(1 - r.d / 40)); if (v.pan) S(v.pan, clamp(r.pan * 0.8, -0.9, 0.9)); });
+  }
+  burst(o) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime + (o.at || 0), s = c.createBufferSource(); s.buffer = this.noise; const f = c.createBiquadFilter(); f.type = o.type || 'bandpass'; f.Q.value = o.q ?? 1; f.frequency.setValueAtTime(o.f0, t); f.frequency.exponentialRampToValueAtTime(o.f1 || o.f0, t + o.d); const a = this.g(0, o.to || this.sfx); a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(o.v, t + (o.a || 0.004)); a.gain.exponentialRampToValueAtTime(0.0001, t + o.d); s.connect(f); f.connect(a); s.start(t, Math.random()); s.stop(t + o.d + 0.05); }
+  tone(o) { if (!this.ctx) return; const c = this.ctx, t = (o.t ?? c.currentTime) + (o.at || 0), s = c.createOscillator(); s.type = o.w || 'sine'; s.frequency.setValueAtTime(o.f0, t); if (o.f1) s.frequency.exponentialRampToValueAtTime(o.f1, t + (o.sweep || o.d)); if (o.det) s.detune.value = o.det; const a = this.g(0, null); a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(o.v, t + (o.a || 0.004)); if (o.hold) a.gain.setValueAtTime(o.v, t + o.hold); a.gain.exponentialRampToValueAtTime(0.0001, t + o.d); let end = s; if (o.lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = o.q || 1; f.frequency.setValueAtTime(o.lp, t); if (o.lp1) f.frequency.exponentialRampToValueAtTime(o.lp1, t + o.d * 0.8); s.connect(f); end = f; } end.connect(a); a.connect(o.to || this.sfx); if (o.rev) a.connect(o.rev); if (o.rev2) a.connect(o.rev2); s.start(t); s.stop(t + o.d + 0.05); }
+  hit(k) { this.burst({ f0: 900 + k * 1600, f1: 160, d: 0.16 + k * 0.3, v: 0.25 + k * 0.5, q: 0.6 }); this.tone({ f0: 130, f1: 38, d: 0.2 + k * 0.2, v: 0.35 + k * 0.5 }); if (k > 0.3) { this.burst({ f0: 4200, f1: 1800, d: 0.35, v: k * 0.22, q: 5 }); this.tone({ f0: 612, f1: 540, d: 0.25, v: k * 0.06, w: 'square' }); } }
+  land(k) { this.tone({ f0: 95, f1: 36, d: 0.22, v: 0.3 + k * 0.4 }); this.burst({ f0: 500, f1: 180, d: 0.18, v: 0.25, type: 'lowpass' }); }
+  boost(l = 1) { const k = l > 1 ? 1.25 : 1; this.burst({ f0: 260, f1: 5200, d: 0.55 * k, v: 0.34 * k, q: 0.9, a: 0.05 }); this.tone({ f0: 80, f1: 230 * k, d: 0.4 * k, v: 0.25, w: 'triangle' }); if (l === 2) [76, 83].forEach((m, i) => this.tone({ f0: mtof(m), d: 0.45, v: 0.07, at: i * 0.06, w: 'triangle', rev: this.rev })); if (l === 4) { this.tone({ f0: 70, f1: 30, d: 0.7, v: 0.5 }); this.burst({ f0: 900, f1: 120, d: 0.8, v: 0.3, q: 0.5, at: 0.04 }); } }
+  /** Canister: a short glassy step that climbs along a row; the gold one adds the chord. */
+  can(big, n = 0) { (big ? [69, 76, 81, 85] : [[73, 80], [76, 83], [80, 85]][n]).forEach((m, i) => this.tone({ f0: mtof(m), d: big ? 0.55 : 0.28, v: 0.085, at: i * 0.045, w: 'triangle', rev: this.rev })); this.burst({ f0: 5200, f1: 2400, d: 0.12, v: 0.09, q: 1.5 }); }
+  pop(v) { this.burst({ f0: 420, f1: 150, d: 0.07, v: v * 2.2, q: 0.8 }); }
+  pass() { this.burst({ f0: 1800, f1: 320, d: 0.42, v: 0.13, q: 0.7, a: 0.07 }); }
+  beep(go) { if (go) { for (const m of [74, 78, 81]) this.tone({ f0: mtof(m), d: 0.9, v: 0.12, w: 'triangle', hold: 0.35 }); } else this.tone({ f0: mtof(62), d: 0.3, v: 0.22, w: 'triangle', hold: 0.1 }); }
+  move() { this.burst({ f0: 2600, f1: 1900, d: 0.035, v: 0.09, q: 2 }); this.tone({ f0: 520, d: 0.05, v: 0.035, w: 'triangle' }); }
+  pick() { this.tone({ f0: 330, f1: 495, d: 0.14, v: 0.1, w: 'triangle', sweep: 0.05 }); this.burst({ f0: 3000, f1: 1200, d: 0.06, v: 0.1, q: 1 }); }
+  chime(up = true) { (up ? [69, 73, 76, 81] : [69, 66]).forEach((m, i) => this.tone({ f0: mtof(m), d: 0.5, v: 0.08, at: i * 0.07, w: 'triangle', rev: this.rev })); }
+  /** level 0: the quiet menu version, 1: the race. The loops are rendered in the background and swap in when ready. */
+  play(id, level) { this.want = { id, level }; if (level < 1) this.level = 0; this.#need(); }
+  async #need() {
+    if (!this.ctx || this.busy) return; this.busy = true; this.loops ||= new Map();
+    for (;;) { // the version asked for first, then the race version of the same road so it is waiting at the start line
+      const { id, level } = this.want, main = id + (level ? ':race' : ':menu'), key = !this.loops.has(main) ? main : !this.loops.has(id + ':race') ? id + ':race' : null; this.#swap(); if (!key) break;
+      let b = null; try { b = await renderTrack(id, key.endsWith('menu'), matchMedia('(pointer: coarse)').matches ? 32000 : 44100, () => this.want.id === id); } catch (e) { console.warn('music', e); break; }
+      if (b) { this.loops.set(key, b); for (const k of this.loops.keys()) if (this.loops.size > 4 && !k.startsWith(this.want.id)) this.loops.delete(k); }
+    }
+    this.busy = false;
+  }
+  #swap() {
+    const { id, level } = this.want, key = id + (level ? ':race' : ':menu'), b = this.loops.get(key); if (!b || this.on?.key === key) return; const c = this.ctx, t = c.currentTime + 0.03, out = this.on;
+    const g = this.g(0, this.music), s = c.createBufferSource(); s.buffer = b; s.loop = true; s.connect(g); s.start(t); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.85, t + (level ? 0.05 : 1.2)); if (out) { out.g.gain.cancelScheduledValues(t); out.g.gain.setTargetAtTime(0, t, level ? 0.05 : 0.35); out.s.stop(t + 2); } this.on = { key, s, g }; this.level = this.lv ?? 0;
+  }
+  /** On the last lap the whole track lifts: a semitone up and that much faster. */
+  set level(v) { this.lv = v; if (this.on) this.on.s.playbackRate.setTargetAtTime(v > 1 && this.on.key.endsWith('race') ? 1.0595 : 1, this.ctx.currentTime, 0.25); }
+  get level() { return this.lv; }
+}
