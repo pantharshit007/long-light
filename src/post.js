@@ -51,8 +51,8 @@ export class Post {
       void main(){
         vec2 c = vUv - vec2(.5, .53); float l = length(c*vec2(1.15, 1.)); float m = smoothstep(.16, .85, l); vec3 col;
         float j = texture2D(tNoise, gl_FragCoord.xy/256. + fract(uTime*7.13)*vec2(1., .7)).g;
-        if (blur > .002) { col = vec3(0.); vec2 d = c*m*blur/9.; for (int i = 0; i < 9; i++) col += texture2D(t, vUv - d*(float(i) + j)).rgb; col /= 9.; } else col = texture2D(t, vUv).rgb;
-        if (ca > .001) { vec2 o = c*m*ca*.012; col.r = mix(col.r, texture2D(t, vUv - o).r, .7); col.b = mix(col.b, texture2D(t, vUv + o).b, .7); }
+        if (blur > .002) { col = vec3(0.); vec2 d = c*m*blur/9.; float k = min(ca*.5, .4); /* lean red to one end of the smear and blue to the other */ for (int i = 0; i < 9; i++) { float q = (float(i) - 4.)*.25*k; col += texture2D(t, vUv - d*(float(i) + j)).rgb*vec3(1. - q, 1., 1. + q); } col /= 9.; } else col = texture2D(t, vUv).rgb;
+        if (ca > .001 && blur <= .002) { vec2 o = c*m*ca*.012; col.r = mix(col.r, texture2D(t, vUv - o).r, .7); col.b = mix(col.b, texture2D(t, vUv + o).b, .7); }
         if (uFx.x + uFx.y > 0.) { float z = eye(vUv);
           // Shade only the light that comes from all around: bright, sunlit and glowing pixels keep theirs.
           if (uFx.x > 0. && z < 190.) { float ao = near4(tAO, pxA, z, true).r, y = dot(col, vec3(.2126, .7152, .0722)); ao = mix(ao, 1., max(smoothstep(.5, 2.6, y)*.75, smoothstep(50., 190., z))); col *= mix(vec3(1.), mix(vec3(ao), vec3(1.), (1. - ao)*col/(col + .6)*.35), uFx.x); }

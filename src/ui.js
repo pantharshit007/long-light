@@ -84,10 +84,10 @@ export class UI {
     }
     this.dots ||= [...document.querySelectorAll('#map i')]; }
   /** The track is drawn once; only the dots move, as transforms, so the map costs nothing per frame. */
-  map(cars, me, ghost) {
+  map(cars, me, ghost, foe) {
     const q = this.m, D = this.dots; if (!q) return; let n = 0;
     const dot = (o, cls, bg) => { const d = D[n++]; if (d.className !== cls) d.className = cls; if (d.bg !== bg) d.style.background = d.bg = bg; d.style.transform = `translate(${(50 + (o.x - q.cx) * q.s / 3).toFixed(2)}cqw, ${(50 + (o.z - q.cz) * q.s / 3).toFixed(2)}cqw)`; };
-    if (ghost) dot(ghost, 'gh', ''); for (const o of cars) if (o !== me && !o.out && !o.left) dot(o, 'on', o.livery?.c[0] || '#fff'); dot(me, 'me', ''); while (n < D.length) { if (D[n].className) D[n].className = ''; n++; }
+    if (ghost) dot(ghost, 'gh', ''); for (const o of cars) if (o !== me && !o.out && !o.left) dot(o, o === foe ? 'on foe' : 'on', o.livery?.c[0] || '#fff'); dot(me, 'me', ''); while (n < D.length) { if (D[n].className) D[n].className = ''; n++; }
   }
 }
 export { $, fmtTime, store };

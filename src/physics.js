@@ -10,8 +10,8 @@ const PLAYER_GRIP = 1.3;
 export const PACE = [
   { name: 'Easy', skill: 0.86, grip: 1.02, power: 0.95, rubber: 0.75 },
   { name: 'Normal', skill: 0.95, grip: 1.2, power: 1.025, rubber: 0.65 },
-  { name: 'Hard', skill: 1, grip: 1.24, power: 1.045, rubber: 0.35 },
-  { name: 'Expert', skill: 1.04, grip: 1.3, power: 1.075, rubber: 0 },
+  { name: 'Hard', skill: 1.01, grip: 1.3, power: 1.07, rubber: 0.4 },
+  { name: 'Expert', skill: 1.04, grip: 1.36, power: 1.1, rubber: 0 },
 ];
 export const BLOCK = 0.25;
 const REPAIR_TIME = 3, CONTACT_GRACE = 1, MAX_IMPACT_DAMAGE = 8;

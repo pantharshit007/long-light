@@ -14,11 +14,11 @@ const CLIMATE = { dawn: ['rain', 'frost'], noon: ['sand', 'rain'], dusk: ['rain'
 
 export const GOALS = {
   clean: { need: 1, text: () => 'Finish without damage' },
-  drift: { need: 4, text: n => `Drift for ${n} seconds in one slide` },
-  pass: { need: 3, text: n => `Make ${n} clean passes` },
-  perfect: { need: 3, text: n => `Land ${n} perfect boosts` },
-  route: { need: 3, text: n => `Take ${n} shortcuts` },
-  slide: { need: 4, text: n => `Drift through ${n} slippery patches` },
+  drift: { need: 4, hud: 'Longest slide', text: n => `Drift for ${n} seconds in one slide` },
+  pass: { need: 3, hud: 'Clean passes', text: n => `Make ${n} clean passes` },
+  perfect: { need: 3, hud: 'Perfect boosts', text: n => `Land ${n} perfect boosts` },
+  route: { need: 3, hud: 'Shortcuts', text: n => `Take ${n} shortcuts` },
+  slide: { need: 4, hud: 'Patches drifted', text: n => `Drift through ${n} slippery patches` },
   rival: { need: 1, text: (n, rival) => `Finish ahead of ${rival}` },
 };
 
@@ -69,7 +69,7 @@ function weathered(c, sky) {
     ...c, sun: { ...c.sun, power: c.sun.power * 0.5, color: mix(c.sun.color, '#dfe6f2', 0.45) },
     sky: { ...s, ...tint('#66738c', 0.5), cloud: 0.92, cloudLit: mix(s.cloudLit, '#aab4c6', 0.55), cloudShade: mix(s.cloudShade, '#4d566b', 0.6) },
     hemi: [mix(c.hemi[0], '#aebbd2', 0.5), mix(c.hemi[1], '#6d7078', 0.35), c.hemi[2] * 1.2], fog: [far * 1.55, base, fall, dens * 1.5], shafts: c.shafts * 0.35,
-    weather: { type: 'rain', count: 1500 },
+    weather: { type: 'rain', count: 2400 },
   };
   if (sky === 'frost') return {
     ...c, sun: { ...c.sun, color: mix(c.sun.color, '#eef4ff', 0.35) }, sky: { ...s, ...tint('#cfe2f5', c.moon ? 0.08 : 0.26) },
@@ -93,7 +93,7 @@ export function courseFor(course, day) {
 
 /* ---------- three suns a road ---------- */
 export const SUNS = { win: 'Win a race', lap: 'Beat the target lap', goal: 'Complete a goal' };
-const TARGET = { dawn: [57.7, 52.9], noon: [64.2, 60.2], dusk: [58.4, 53.7], night: [65.6, 60.1], sol: [55.3, 51.7], haku: [63.5, 59.1], keys: [62.6, 57.3] }, SLOWER = { clear: 1, rain: 1.02, frost: 1.035, sand: 1.02 };
+const TARGET = { dawn: [52, 49.5], noon: [62, 59], dusk: [54.5, 51.5], night: [58, 54.5], sol: [54.5, 51.5], haku: [60, 57], keys: [59.5, 56] }, SLOWER = { clear: 1, rain: 1.02, frost: 1.035, sand: 1.02 };
 /** Lap times to beat: one for the sun, and a harder one shown only after it. */
 export const targets = (id, d) => TARGET[id].map(t => Math.round(t * SLOWER[d.sky] * 10) / 10);
 export const sunCount = suns => Object.values(suns).reduce((n, s) => n + Object.keys(SUNS).filter(k => s[k]).length, 0);

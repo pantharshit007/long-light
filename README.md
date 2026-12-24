@@ -44,8 +44,8 @@ A day sets:
 - **Direction.** Any road can run in reverse.
 - **Weather.** Rain leaves standing water, frost puts ice in the bends that melts as the race goes on, and blown sand covers one side of the road. Slippery patches cut your grip but pay extra charge if you drift through them. Rivals see them coming too.
 - **Canisters, ramps and barrels**, which move around the road.
-- **A rival to watch.** Ines is quickest on a dry road and careful on a slippery one. Tomo barely lifts in the wet. Wren takes every shortcut. Bela covers the inside line. Oskar brakes late and runs wide on the last lap. Yuki saves boost for the last lap. Dario is fast off the line and fades.
-- **A goal**, such as three clean passes or a race without damage.
+- **A rival to watch**, with a name tag on the road and a ring on the map. Ines is quickest on a dry road and careful on a slippery one. Tomo barely lifts in the wet. Wren takes every shortcut. Bela covers the inside line. Oskar brakes late and runs wide on the last lap. Yuki saves boost for the last lap. Dario is fast off the line and fades.
+- **A goal**, such as three clean passes or a race without damage. Your progress shows under the clock.
 
 Each road has three suns: win a race, beat the target lap and complete a goal. Suns open four extra paints. Every car and road is open from the start. Lap records and ghosts are kept separately for each direction and kind of weather.
 

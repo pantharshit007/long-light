@@ -54,13 +54,14 @@ export class Surface {
   /** Ice melts as the race goes on. Everything else stays as it fell. */
   age(time) { this.scale = this.kind?.id === 2 ? clamp(1 - Math.max(0, time) / 260, 0.35, 1) : 1; }
   /** The fastest a driver can go now and still slow down in time for every patch they can see. `feel` is how
-      much they trust the tyres: above 1 is brave. */
+      much they trust the tyres: above 1 is brave. On ice the steering into the bend starts early enough to carry
+      more speed than the grip alone suggests. */
   limit(c, feel) {
     const t = this.track, reach = Math.max(20, c.v * c.v / 45); let v2 = 1e6;
     for (let d = 0; d <= reach; d += 6) {
       const i = mod(Math.round(c.f + d / t.ds), t.N); if (this.amt[i] < 0.1) continue;
       const g = Math.min(1, feel * Math.min(this.grip(i, t.line[i]), d < 25 ? this.grip(i, c.r.lat) : 1)); if (g > 0.99) continue;
-      v2 = Math.min(v2, 27 * g / Math.max(1e-4, Math.abs(t.lineK[i])) + 44 * d);
+      v2 = Math.min(v2, 27 * (this.kind.id === 2 ? lerp(g, 1, 0.35) : g) / Math.max(1e-4, Math.abs(t.lineK[i])) + 44 * d);
     }
     return Math.sqrt(v2);
   }

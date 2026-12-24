@@ -301,13 +301,13 @@ export class Lan {
   labels() {
     const g = this.game;
     if (!this.racing) return;
-    g.cars.forEach((c, i) => {
-      const p = this.point.set(c.x, c.y + 2.35, c.z);
-      const distance = p.distanceTo(g.camera.position);
-      p.project(g.camera);
-      const tag = this.tags[i];
-      tag.hidden = c === g.me || c.left || c.done != null || distance > 85 || p.z > 1 || p.z < -1 || Math.abs(p.x) > 1;
-      if (!tag.hidden) tag.style.transform = `translate(${(p.x + 1) * stage.w / 2}px,${(1 - p.y) * stage.h / 2}px) translate(-50%,-100%)`;
-    });
+    g.cars.forEach((c, i) => this.place(this.tags[i], c, 85));
+  }
+  /** Hold a name tag over a car, up to `reach` metres away. */
+  place(tag, c, reach) {
+    const g = this.game, p = this.point.set(c.x, c.y + 2.35, c.z), distance = p.distanceTo(g.camera.position);
+    p.project(g.camera);
+    tag.hidden = c === g.me || c.left || !!c.out || c.done != null || distance > reach || p.z > 1 || p.z < -1 || Math.abs(p.x) > 1;
+    if (!tag.hidden) tag.style.transform = `translate(${(p.x + 1) * stage.w / 2}px,${(1 - p.y) * stage.h / 2}px) translate(-50%,-100%)`;
   }
 }
