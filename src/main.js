@@ -70,7 +70,7 @@ class Game {
       case 'restart': this.startRace(); break;
       case 'again': if (this.loading) break; if (this.seed !== 0) { this.seed = shuffle(); await this.load(this.world.course.id); } this.startRace(); break;
       case 'quit': if (this.lan.room) return this.lan.leave(); this.audio.hush(true); this.attract(); this.toTitle(); break;
-      case 'next': if (this.lan.room) return this.lan.backToRoom(); if (this.tour) { this.tour.i++; await this.load(COURSES[this.tour.i].id); this.startRace(); } else { if (this.loading) break; if (this.seed) this.seed = shuffle(); const i = ALL_COURSES.findIndex(c => c.id === this.world.course.id); await this.load(ALL_COURSES[(i + 1) % ALL_COURSES.length].id); this.startRace(); } break;
+      case 'next': if (this.lan.room) return this.lan.backToRoom(); if (this.loading) break; if (this.tour) { this.tour.i++; await this.load(COURSES[this.tour.i].id); this.startRace(); } else { if (this.seed) this.seed = shuffle(); const i = ALL_COURSES.findIndex(c => c.id === this.world.course.id); await this.load(ALL_COURSES[(i + 1) % ALL_COURSES.length].id); this.startRace(); } break;
       case 'settings': this.prevScreen = ui.screen; ui.settings(S, (k, v) => { S[k] = v; if (k === 'sfx') this.audio.setVol(k, v); if (k === 'music') this.setMusic(v > 0, false); if (k === 'full') v ? stage.fill() : stage.unfill(); if (k === 'quality') { this.scale = 1; this.shed = false; this.scaler.reset(); this.resize(); this.world.shade(this.tier); } this.save(); }); ui.show('settings'); break;
       case 'closeSettings': ui.show(this.prevScreen || 'title'); break;
       case 'photo': ui.show('photo'); this.ph3 = { a: this.me.yaw + 2.5, e: 0.22, d: 7 }; break;
@@ -81,7 +81,7 @@ class Game {
   toTitle() { const b = store.get('tour', null); this.ui.title(this.world.course, b ? `Best full day · ${b.pts} pts · ${ORD(b.pos)}` : ''); this.ui.show('title'); this.audio.play(this.world.course.id, 0); }
   toCourse() { this.ui.show('course'); const id = this.world.course.id, v = store.get('versus', {})[this.day.rival] || [0, 0], suns = store.get('suns', {})[id] || {}, [gold, long] = targets(id, this.day);
     this.ui.course(this.world.course, this.kind, this.world.track.length, S.units, store.get('best.' + recordKey(id, this.day), null)?.lap);
-    this.ui.forecast({ on: this.seed == null ? 'today' : this.seed ? 'roll' : 'classic', sky: this.day.sky, title: describe(this.day), tip: SKIES[this.day.sky].tip, rival: this.kind === 'trial' ? '' : `Watch ${this.day.rival}. ${RIVALS[this.day.rival].note}` + (v[0] + v[1] ? ` You: ${v[0]} won, ${v[1]} lost.` : ''), goal: this.kind === 'trial' || this.kind === 'elimination' ? '' : goalText(this.day), suns, target: suns.lap && !suns.long ? `Long Light lap ${fmtTime(long)}` : `Target lap ${fmtTime(gold)}`, tour: this.kind === 'tour' });
+    this.ui.forecast({ on: this.seed == null ? 'today' : this.seed ? 'roll' : 'classic', sky: this.day.sky, title: describe(this.day), tip: SKIES[this.day.sky].tip, rival: this.kind === 'trial' ? '' : `Watch ${this.day.rival}. ${RIVALS[this.day.rival].note}` + (v[0] + v[1] ? ` You: ${v[0]} won, ${v[1]} lost.` : ''), goal: this.kind === 'trial' || this.kind === 'elimination' ? '' : goalText(this.day), suns, target: this.kind === 'elimination' ? '' : suns.lap && !suns.long ? `Long Light lap ${fmtTime(long)}` : `Target lap ${fmtTime(gold)}`, tour: this.kind === 'tour' });
   }
   /* ---------- the day, suns and goals ---------- */
   dayOf(id) { return makeDay(this.seed ?? today(), courseById(id)); }
@@ -99,7 +99,7 @@ class Game {
     if (c.drifting) { T.drift = Math.max(T.drift, c.driftTime); if (c.slick > 0.5) { const p = Math.floor(c.progress / this.world.track.N) * 99 + this.world.track.surface.patch(c.f); if (p !== T.last) { T.last = p; T.slide++; } } }
     if (T[key] >= GOALS[key].need) this.goalDone();
   }
-  goalDone() { this.tally.done = true; const fresh = this.award('goal'); this.ui.toast('Goal complete' + (fresh || ''), 2200); this.audio.chime(true); }
+  goalDone() { this.tally.done = true; const fresh = this.award('goal'); if (this.phase !== 'race') return; /* the results say so */ this.ui.toast('Goal complete' + (fresh || ''), 2200, true); this.audio.chime(true); }
   goalLine() { const T = this.tally, g = GOALS[this.day.goal]; return 'Goal: ' + goalText(this.day) + (T?.done ? ' · done' : g.need > 1 && T?.[this.day.goal] >= 1 ? ` · ${Math.min(g.need, Math.floor(T[this.day.goal]))} of ${g.need}` : ''); }
   /** The goal in a few words, for the race display. */
   goalNow() {
@@ -150,7 +150,7 @@ class Game {
   sim(dt) {
     const cars = this.cars, me = this.me; if (this.mode === 'show' || this.mode === 'standings') return; const racing = this.mode === 'race';
     if (this.lan.racing) return this.lan.tick(dt);
-    if (racing) { this.director(dt); if (this.kind !== 'trial') this.world.track.surface.age(this.raceT); } const amount = racing ? PACE[S.skill].rubber : 0;
+    const running = this.running = racing && this.phase === 'race'; if (racing) { this.director(dt); if (this.kind !== 'trial') this.world.track.surface.age(this.raceT); } const amount = racing ? PACE[S.skill].rubber : 0;
     for (const c of cars) { if (c.ai && !c.out) { const gap = racing && me ? c.dist - me.dist : 0, k = racing ? rubber(gap, amount) : 0.9; c.pace = k; c.ai.drive(c, cars, dt, this.live ? k : 1, this.world.pickups.list); if (!this.live) Object.assign(c.input, { throttle: 0, boost: false }); } }
     if (racing && me && !me.ai) this.input.read(me.input);
     const steps = Math.max(1, Math.ceil(dt * 120)), h = dt / steps; for (let s = 0; s < steps; s++) { if (me) me.help = S.help ? 1 : 0; for (const c of cars) c.step(h, this.live, c.ai ? clamp(c.pace || 1, 0.93, 1.06) * (racing ? PACE[S.skill].power : 0.8) : 1);
@@ -159,8 +159,8 @@ class Game {
       if (this.live) this.world.pickups.collect(cars, (c, p) => this.collect(c, p));
     }
     slipstream(cars, dt);
-    if (racing && this.live) { cleanPasses(cars, dt); if (this.phase === 'race') this.goalTick(); this.progress(); }
-    for (let i = 0; i < cars.length; i++) this.effects(cars[i], i, dt); for (const c of cars) c.events.length = 0;
+    if (racing && this.live) { cleanPasses(cars, dt); this.progress(); }
+    for (let i = 0; i < cars.length; i++) this.effects(cars[i], i, dt); if (running) this.goalTick(); /* after this frame's passes and boosts are counted, the finishing frame's too */ for (const c of cars) c.events.length = 0;
   }
   collect(me, p) {
     if (me === this.me) {
@@ -224,7 +224,8 @@ class Game {
   progress() {
     if (this.kind === 'elimination') return this.knockout();
     const N = this.world.track.N, me = this.me, trial = this.kind === 'trial', order = this.order = [...this.cars].sort((a, b) => (a.done ?? 1e9) - (b.done ?? 1e9) || b.progress - a.progress); this.pos = order.indexOf(me) + 1;
-    for (const c of this.cars) { const lap = Math.floor(c.progress / N); if (lap > (c.best ?? 0) || (c.best == null && c.progress >= 0)) { const first = c.best == null; c.best = Math.max(0, lap); if (c === me) this.crossed(first, lap); if (!trial && lap >= LAPS && c.done == null) { const over = (c.progress - LAPS * N) * this.world.track.ds / Math.max(c.v, 5); c.done = this.raceT - over; if (c === me) { this.phase = 'finish'; this.phaseT = 0; this.slow = 0.35; this.finalPos = order.indexOf(me) + 1; this.ui.hud(false); this.input.playing = false; this.ui.toast(this.finalPos === 1 ? 'You win' : `${ORD(this.finalPos)} place`, 3200); this.audio.chime(this.finalPos < 4); this.audio.play(this.world.course.id, 1); me.ai = new Driver(0.8, Math.random); me.input.drift = me.input.direct = false; this.shot = null; } } } }
+    for (const c of this.cars) { const lap = Math.floor(c.progress / N); if (lap > (c.best ?? 0) || (c.best == null && c.progress >= 0)) { const first = c.best == null; c.best = Math.max(0, lap); const sun = c === me && c.done == null && this.crossed(first, lap); // laps on autopilot after the finish do not count
+      if (!trial && lap >= LAPS && c.done == null) { const over = (c.progress - LAPS * N) * this.world.track.ds / Math.max(c.v, 5); c.done = this.raceT - over; if (c === me) { this.phase = 'finish'; this.phaseT = 0; this.slow = 0.35; this.finalPos = order.indexOf(me) + 1; this.ui.hud(false); this.input.playing = false; this.ui.toast((this.finalPos === 1 ? 'You win' : `${ORD(this.finalPos)} place`) + (sun ? '. Target lap beaten' + sun : ''), 3200, true); this.audio.chime(this.finalPos < 4); this.audio.play(this.world.course.id, 1); me.ai = new Driver(0.8, Math.random); me.input.drift = me.input.direct = false; this.shot = null; } } } }
     this.lapNo = clamp(Math.floor(me.progress / N) + 1, 1, trial ? 99 : LAPS); if (this.phase !== 'race') return;
     this.teach(); if (this.pos !== this.lastPos && this.raceT > 3) { if (this.pos < this.lastPos) this.audio.pass(); this.lastPos = this.pos; }
     if (trial && me.best != null) { const lt = this.raceT - this.lapStart; if (this.rec.length < 1500 && lt >= this.rec.length * 0.1) this.rec.push([+me.x.toFixed(2), +me.y.toFixed(2), +me.z.toFixed(2), +wrapPi(me.yaw).toFixed(3)]); }
@@ -235,9 +236,9 @@ class Game {
     if (this.taught < 1 && this.raceT > 4 && Math.abs(this.world.track.k[mod(Math.round(c.f + c.v * 1.4 / this.world.track.ds), this.world.track.N)]) > 0.009) say(1, `${touch ? 'Tap Drift' : pad ? 'Tap the left trigger' : 'Tap Down'} while steering to drift`); else if (this.taught === 1 && this.raceT > 10 && c.boost > 0.45 && !c.drifting) say(2, `${touch ? 'Tap Boost' : pad ? 'Tap X' : 'Tap Space'} to use your boost`); else if (this.taught === 2 && c.level === 1 && c.mark && c.boost > c.mark[1] + 0.12) say(3, 'Tap boost again in the striped block')
   }
   crossed(first, lap) {
-    const id = this.record; if (first) { this.lapStart = this.raceT; this.rec = []; return; } const t = this.raceT - this.lapStart; this.lapStart = this.raceT; this.laps.push(t); const [gold, long] = targets(this.world.course.id, this.day); const sun = t <= gold && this.award('lap'), say = (s, ms) => { if (!sun) this.ui.toast(s, ms); }; if (sun) { this.ui.toast('Target lap beaten' + sun, 2600); this.audio.chime(true); } if (t <= long) this.award('long'); const old = this.best.lap;
+    const id = this.record; if (first) { this.lapStart = this.raceT; this.rec = []; return; } const t = this.raceT - this.lapStart; this.lapStart = this.raceT; this.laps.push(t); const [gold, long] = targets(this.world.course.id, this.day); const sun = t <= gold && this.award('lap'), say = (s, ms) => { if (!sun) this.ui.toast(s, ms); }; if (sun) { this.ui.toast('Target lap beaten' + sun, 2600, true); this.audio.chime(true); } if (t <= long) this.award('long'); const old = this.best.lap;
     if (this.kind === 'trial' && (!this.ghostRun || t < this.ghostRun.t)) { this.ghostRun = { t, p: this.rec, car: S.car }; store.set('ghost.' + id, this.ghostRun); }
-    if (!old || t < old) { this.best = { ...this.best, lap: t }; store.set('best.' + id, this.best); say(old ? `Best lap, ${(old - t).toFixed(2)} faster` : `First lap ${fmtTime(t)}`, 2200); this.audio.chime(true); } else if (lap === LAPS - 1 && this.kind !== 'trial') { say('Final lap', 1800); this.audio.chime(true); } else say(fmtTime(t), 1600); this.rec = [];
+    if (!old || t < old) { this.best = { ...this.best, lap: t }; store.set('best.' + id, this.best); say(old ? `Best lap, ${(old - t).toFixed(2)} faster` : `First lap ${fmtTime(t)}`, 2200); this.audio.chime(true); } else if (lap === LAPS - 1 && this.kind !== 'trial') { say('Final lap', 1800); this.audio.chime(true); } else say(fmtTime(t), 1600); this.rec = []; return sun;
   }
   finishUp() {
     this.phase = 'done'; const N = this.world.track.N, c = this.world.course, ui = this.ui; const rows = this.order.map(k => ({ k, t: k.done ?? this.raceT + (LAPS * N - k.progress) * this.world.track.ds / 52 })).sort((a, b) => a.t - b.t), win = rows[0].t, pos = this.finalPos;
@@ -265,9 +266,9 @@ class Game {
       }
       if (e[0] === 'wreck') this.sparks(c.x, c.y + 0.6, c.z, c, 45);
       if (e[0] === 'wall') { const sd = e[2]; this.sparks(c.x + c.r.rx * sd * s.hw, c.y + 0.5, c.z + c.r.rz * sd * s.hw, c, 5 + e[1] * 22); if (you) this.bang(e[1]); } if (!you || this.mode !== 'race') continue; if (e[0] === 'repaired') { this.say('Repaired · Shield active', 1.5); this.audio.beep(true); }
-      if (e[0] === 'damage') this.tally.hurt++;
-      if (e[0] === 'pass' || e[0] === 'route') this.tally[e[0]]++;
-      if (e[0] === 'boost' && e[1] === 2) this.tally.perfect++;
+      if (e[0] === 'damage' && this.running) this.tally.hurt++;
+      if ((e[0] === 'pass' || e[0] === 'route') && this.running) this.tally[e[0]]++;
+      if (e[0] === 'boost' && e[1] === 2 && this.running) this.tally.perfect++;
       if (e[0] === 'damage') this.say(`${e[1]}  −${e[2]}% health`, 1.2);
       if (e[0] === 'route') this.ui.toast(this.world.track.routes[e[1] - 1].name, 1500);
       if (e[0] === 'stunt') { this.say('Barrel roll  +25%', 1.4); this.audio.chime(true); this.gotT = 0.35; }
