@@ -12,10 +12,11 @@ import { Lan } from './lan.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
 import { UI, $ } from './ui.js';
+import { stage } from './stage.js';
 import { clamp, lerp, damp, smooth, wrapPi, mod, rng, store, fmtTime, TAU } from './util.js';
 
 const NAMES = ['Ines', 'Tomo', 'Wren', 'Bela', 'Oskar', 'Yuki', 'Dario'], POINTS = [12, 9, 7, 5, 4, 3, 2, 1], LAPS = 3, ORD = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
-const S = Object.assign({ music: 0.55, sfx: 0.8, quality: 'auto', units: 'kmh', help: true, shake: true, musicOn: true, car: 0, paint: 0, skill: 1, cam: 0 }, store.get('settings', {}));
+const S = Object.assign({ music: 0.55, sfx: 0.8, quality: 'auto', units: 'kmh', help: true, shake: true, full: true, musicOn: true, car: 0, paint: 0, skill: 1, cam: 0 }, store.get('settings', {}));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), tmp = V(), tmp2 = V();
 
 /** One colour per boost level, used everywhere it shows: flames, light trails, the bar and the edges of the screen. */
@@ -36,7 +37,7 @@ class Game {
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.mode === 'race') this.pause(); this.audio.ctx?.suspend(); } else this.audio.ctx?.resume(); });
   }
   get low() { return S.quality === 'low' || (S.quality === 'auto' && (this.input.isTouch || (navigator.hardwareConcurrency || 8) < 4)); }
-  resize() { const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, this.low ? 1.1 : 1.6), cap = Math.min(1, Math.sqrt((this.low ? 1.3e6 : 4.2e6) / (w * h * dpr * dpr))); this.renderer.setSize(Math.round(w * dpr * cap), Math.round(h * dpr * cap), false); this.camera.aspect = w / h; this.pw = Math.round(w * dpr * cap); this.ph = Math.round(h * dpr * cap); this.post.size(this.pw, this.ph, this.scale, this.low ? 2 : 4); }
+  resize() { stage.measure(); const { w, h } = stage, dpr = Math.min(devicePixelRatio || 1, this.low ? 1.1 : 1.6), cap = Math.min(1, Math.sqrt((this.low ? 1.3e6 : 4.2e6) / (w * h * dpr * dpr))); this.renderer.setSize(Math.round(w * dpr * cap), Math.round(h * dpr * cap), false); this.camera.aspect = w / h; this.pw = Math.round(w * dpr * cap); this.ph = Math.round(h * dpr * cap); this.post.size(this.pw, this.ph, this.scale, this.low ? 2 : 4); }
   /* ---------- navigation ---------- */
   bind() {
     const ui = this.ui, I = this.input; ui.go = a => this.act(a); ui.onCourse = id => this.pickCourse(id); ui.onCar = i => { S.car = i; this.showroom(); }; ui.onPaint = i => { S.paint = i; this.showroom(); }; ui.onSkill = i => { S.skill = i; this.showroom(); };
@@ -45,14 +46,15 @@ class Game {
     I.on.pad = k => { this.audio.start(); if (k === 'start') return back(); if (this.mode === 'race' && ui.screen === 'none') { if (k === 'view') this.nextCam(); return; } if (k === 'ok') ui.press(); else if (k === 'no') back(); else if (k !== 'view') ui.nav(k); };
     $('#pauseBtn').onclick = e => { e.currentTarget.blur(); this.pause(); }; $('#musicBtn').onclick = e => { e.currentTarget.blur(); if (!S.music) S.music = 0.55; this.setMusic(!S.musicOn); }; this.setMusic(S.musicOn, false); addEventListener('pointerdown', () => this.audio.start(), { capture: true });
     let drag = null; const pts = new Map(); const V2 = this.canvas; V2.addEventListener('pointerdown', e => { pts.set(e.pointerId, e); drag = e; }); addEventListener('pointerup', e => { pts.delete(e.pointerId); drag = null; }); addEventListener('pointercancel', e => { pts.delete(e.pointerId); drag = null; });
-    addEventListener('pointermove', e => { if (!this.ph3 || !pts.has(e.pointerId)) return; const o = pts.get(e.pointerId); if (pts.size === 2) { const q = [...pts.values()].find(p => p.pointerId !== e.pointerId); this.ph3.d = clamp(this.ph3.d * Math.hypot(o.clientX - q.clientX, o.clientY - q.clientY) / Math.max(20, Math.hypot(e.clientX - q.clientX, e.clientY - q.clientY)), 2.6, 60); } else { this.ph3.a -= (e.clientX - o.clientX) * 0.006; this.ph3.e = clamp(this.ph3.e + (e.clientY - o.clientY) * 0.004, 0.03, 1.4); } pts.set(e.pointerId, e); }); addEventListener('wheel', e => { if (this.ph3) this.ph3.d = clamp(this.ph3.d * Math.exp(e.deltaY * 0.001), 2.6, 60); }, { passive: true });
+    addEventListener('pointermove', e => { if (!this.ph3 || !pts.has(e.pointerId)) return; const o = pts.get(e.pointerId); if (pts.size === 2) { const q = [...pts.values()].find(p => p.pointerId !== e.pointerId); this.ph3.d = clamp(this.ph3.d * Math.hypot(o.clientX - q.clientX, o.clientY - q.clientY) / Math.max(20, Math.hypot(e.clientX - q.clientX, e.clientY - q.clientY)), 2.6, 60); } else { const [x, y] = stage.at(e.clientX, e.clientY), [x0, y0] = stage.at(o.clientX, o.clientY); this.ph3.a -= (x - x0) * 0.006; this.ph3.e = clamp(this.ph3.e + (y - y0) * 0.004, 0.03, 1.4); } pts.set(e.pointerId, e); }); addEventListener('wheel', e => { if (this.ph3) this.ph3.d = clamp(this.ph3.d * Math.exp(e.deltaY * 0.001), 2.6, 60); }, { passive: true });
   }
+  fill() { if (S.full) stage.fill(); }
   save() { store.set('settings', S); }
   /** Music only: engines, tyres and hits keep playing. */
   setMusic(on, say = true) { S.musicOn = on; this.audio.setVol('music', on ? S.music : 0); $('#musicBtn').setAttribute('aria-pressed', on); if (say && this.mode === 'race' && this.ui.screen === 'none') this.ui.toast(on ? 'Music on' : 'Music off', 900); this.save(); }
   nextCam() { S.cam = (S.cam + 1) % 3; this.ui.toast(['Chase', 'Far', 'Bonnet'][S.cam], 700); this.save(); }
   async act(a) {
-    const ui = this.ui;
+    const ui = this.ui; if (['tour', 'race', 'trial', 'elimination', 'start', 'restart', 'resume'].includes(a)) this.fill();
     switch (a) {
       case 'lan': this.lan.open(); break;
       case 'leave': this.lan.leave(); break;
@@ -64,7 +66,7 @@ class Game {
       case 'restart': this.startRace(); break;
       case 'quit': if (this.lan.room) return this.lan.leave(); this.audio.hush(true); this.attract(); this.toTitle(); break;
       case 'next': if (this.lan.room) return this.lan.backToRoom(); if (this.tour) { this.tour.i++; await this.load(COURSES[this.tour.i].id); this.startRace(); } else { const i = ALL_COURSES.findIndex(c => c.id === this.world.course.id); await this.load(ALL_COURSES[(i + 1) % ALL_COURSES.length].id); this.startRace(); } break;
-      case 'settings': this.prevScreen = ui.screen; ui.settings(S, (k, v) => { S[k] = v; if (k === 'sfx') this.audio.setVol(k, v); if (k === 'music') this.setMusic(v > 0, false); if (k === 'quality') { this.scale = 1; this.resize(); } this.save(); }); ui.show('settings'); break;
+      case 'settings': this.prevScreen = ui.screen; ui.settings(S, (k, v) => { S[k] = v; if (k === 'sfx') this.audio.setVol(k, v); if (k === 'music') this.setMusic(v > 0, false); if (k === 'full') v ? stage.fill() : stage.unfill(); if (k === 'quality') { this.scale = 1; this.resize(); } this.save(); }); ui.show('settings'); break;
       case 'closeSettings': ui.show(this.prevScreen || 'title'); break;
       case 'photo': ui.show('photo'); this.ph3 = { a: this.me.yaw + 2.5, e: 0.22, d: 7 }; break;
       case 'endPhoto': if (!$('#print').hidden) { $('#print').hidden = true; break; } this.ph3 = null; ui.show('pause'); break;

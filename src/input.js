@@ -1,9 +1,10 @@
 import { clamp } from './util.js';
+import { stage } from './stage.js';
 
 const MAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'boost', ShiftLeft: 'boost', ShiftRight: 'boost', KeyE: 'boost', KeyQ: 'back' };
 export class Input {
   constructor() {
-    this.k = {}; this.pad = null; this.touch = { steer: 0, boost: false, brake: false }; this.isTouch = matchMedia('(pointer: coarse)').matches; this.on = {}; this.prev = {};
+    this.k = {}; this.pad = null; this.touch = { steer: 0, boost: false, brake: false }; this.isTouch = stage.touch; this.on = {}; this.prev = {};
     this.boostKeys = new Set();
     this.presses = 0;
     addEventListener('keydown', e => {
@@ -23,15 +24,19 @@ export class Input {
     });
     addEventListener('blur', () => {
       this.k = {}; this.boostKeys.clear(); this.presses = 0;
-      this.touch.boost = this.touch.brake = false;
+      this.touch.boost = this.touch.brake = false; this.endSteer?.();
       document.querySelectorAll('#touch .on').forEach(b => b.classList.remove('on'));
       this.on.blur?.();
     });
   }
   bindTouch(root) {
-    const T = this.touch, pad = root.querySelector('[data-t=steer]'), knob = pad.firstElementChild; let id = null, x0 = 0;
-    const end = e => { if (e.pointerId === id) { id = null; T.steer = 0; knob.style.transform = ''; } };
-    pad.addEventListener('pointerdown', e => { id = e.pointerId; x0 = e.clientX; try { pad.setPointerCapture(id); } catch { /* synthetic pointer */ } e.preventDefault(); }); pad.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const d = clamp((e.clientX - x0) / 56, -1, 1); T.steer = Math.sign(d) * Math.pow(Math.abs(d), 1.25); knob.style.transform = `translateX(${d * 44}px)`; }); pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
+    const T = this.touch, pad = root.querySelector('[data-t=steer]'), base = pad.firstElementChild, knob = base.firstElementChild; let id = null, x0 = 0;
+    const end = e => { if (!e || e.pointerId === id) { id = null; T.steer = 0; knob.style.transform = base.style.cssText = ''; pad.classList.remove('on'); } }; this.endSteer = end;
+    pad.addEventListener('pointerdown', e => { id = e.pointerId; const [x, y] = stage.at(e.clientX, e.clientY); x0 = x; base.style.cssText = `left:${x}px;top:${y}px`; pad.classList.add('on'); try { pad.setPointerCapture(id); } catch { /* synthetic pointer */ } e.preventDefault(); });
+    pad.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const d = clamp((stage.at(e.clientX, e.clientY)[0] - x0) / 56, -1, 1); T.steer = Math.sign(d) * Math.pow(Math.abs(d), 1.25); knob.style.transform = `translateX(${d * 42}px)`; });
+    pad.addEventListener('pointerup', end);
+    pad.addEventListener('pointercancel', end);
+    pad.addEventListener('lostpointercapture', end); // the HUD can hide under the thumb
     for (const k of ['boost', 'brake']) { const b = root.querySelector(`[data-t=${k}]`); const set = v => e => { if (k === 'boost' && v && !T[k] && !this.boostKeys.size) this.presses++; T[k] = v; b.classList.toggle('on', v); e.preventDefault(); }; b.addEventListener('pointerdown', set(true)); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, set(false)); }
   }
   /** Merge keyboard, gamepad and touch into one set of controls. */

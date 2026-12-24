@@ -5,6 +5,7 @@ import { ALL_COURSES as COURSES, courseById } from './courses.js';
 import { motion, state } from './net.js';
 import { setStartLights } from './road.js';
 import { $, store, fmtTime } from './ui.js';
+import { stage } from './stage.js';
 import { clamp, lerp } from './util.js';
 
 function label(tag, text) {
@@ -59,7 +60,7 @@ export class Lan {
       b.setAttribute('aria-label', b.title);
       LIVERIES[i].c.forEach((v, j) => b.style.setProperty('--' + 'abc'[j], v));
     });
-    $('#ready').onclick = () => this.send(this.host ? 'start' : 'ready');
+    $('#ready').onclick = () => { this.game.fill(); this.send(this.host ? 'start' : 'ready'); };
     $('#network').onclick = () => { this.addresses.push(this.addresses.shift()); this.invite(); };
   }
   error(text) { $('#lanError').textContent = text; }
@@ -99,7 +100,7 @@ export class Lan {
     this.socket = null;
     ws?.close();
     this.room = this.racing = this.pending = null;
-    document.body.classList.remove('inRoom');
+    document.body.classList.remove('inRoom'); stage.sync();
     $('#pause h2').textContent = 'Paused';
     $('#drivers').replaceChildren();
     const g = this.game;
@@ -163,7 +164,7 @@ export class Lan {
         this.addresses = m.addresses.length ? m.addresses : [location.hostname];
         const local = this.addresses.indexOf(location.hostname);
         if (local > 0) this.addresses.unshift(...this.addresses.splice(local, 1));
-        document.body.classList.add('inRoom');
+        document.body.classList.add('inRoom'); stage.sync();
         break;
       case 'room': {
         const first = !this.room;
@@ -302,7 +303,7 @@ export class Lan {
       p.project(g.camera);
       const tag = this.tags[i];
       tag.hidden = c === g.me || c.left || c.done != null || distance > 85 || p.z > 1 || p.z < -1 || Math.abs(p.x) > 1;
-      if (!tag.hidden) tag.style.transform = `translate(${(p.x + 1) * innerWidth / 2}px,${(1 - p.y) * innerHeight / 2}px) translate(-50%,-100%)`;
+      if (!tag.hidden) tag.style.transform = `translate(${(p.x + 1) * stage.w / 2}px,${(1 - p.y) * stage.h / 2}px) translate(-50%,-100%)`;
     });
   }
 }
