@@ -28,7 +28,8 @@ The computer runs the race clock, collisions, boost pickups and finish order. Th
 | Camera, look back | C, Q | View, Y |
 | Back on the road, menu | R, Esc | —, Menu |
 
-On touchscreens the car accelerates automatically. Slide your left thumb to steer. Use Drift and Boost on the right.
+On phones and tablets the game is always landscape. It goes full screen and locks sideways where the browser allows it. Where it can't, such as on iPhone or with rotation lock on, the picture turns itself, so just hold the phone sideways. Only the LAN join form stays upright, for typing. Turn full screen off in Settings.
+The car accelerates automatically. Put your left thumb anywhere on the left half and slide to steer. Use Drift and Boost on the right.
 Steering help in Settings leans the car into bends and eases it off walls.
 
 ## Finding speed
@@ -66,4 +67,4 @@ Pushes to `main` build both files and deploy `dist/` to GitHub Pages. The game r
     npm run lan            # builds and runs the LAN host
 
 The driving model and rival strategy live in `src/physics.js`, shared pickup rules in `src/charges.js` and pass and launch rewards in `src/race.js`.
-`src/main.js` coordinates the game. The LAN browser client is in `src/lan.js`, the WebSocket room logic in `server/server.js` and the authoritative simulation in `server/race.js`.
+`src/main.js` coordinates the game and `src/stage.js` keeps it landscape on touchscreens. Size UI in `cqw` and `cqh`, not `vw` and `vh`, so it stays right when the stage is turned. The LAN browser client is in `src/lan.js`, the WebSocket room logic in `server/server.js` and the authoritative simulation in `server/race.js`.

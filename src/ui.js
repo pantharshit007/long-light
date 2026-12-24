@@ -1,6 +1,7 @@
 import { COURSES, ALL_COURSES } from './courses.js';
 import { CARS, LIVERIES } from './car.js';
 import { clamp, fmtTime, store } from './util.js';
+import { stage } from './stage.js';
 
 const $ = s => document.querySelector(s), el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const x in a) x in e && x !== 'style' ? (e[x] = a[x]) : e.setAttribute(x, a[x]); e.append(...k); return e; };
 import { PACE, BLOCK } from './physics.js';
@@ -19,7 +20,7 @@ export class UI {
     this.skills = PACE.map(({ name: n }, i) => { const b = el('button', { type: 'button', textContent: n, 'aria-label': n + ' rivals' }); b.onclick = () => this.onSkill(i); $('#kSkill').append(b); return b; });
     $('#kStats').append(...['Top speed', 'Launch', 'Grip', 'Drift'].flatMap(n => [el('dt', { textContent: n }), el('dd', {}, el('i'))]));
   }
-  show(name) { this.screen = name; document.body.dataset.screen = name; if (name !== 'none') this.hud(false); document.activeElement?.blur?.(); this.mark(null); if (name !== 'none') $('#' + name).scrollTop = 0; }
+  show(name) { this.screen = name; document.body.dataset.screen = name; stage.sync(); if (name !== 'none') this.hud(false); document.activeElement?.blur?.(); this.mark(null); if (name !== 'none') $('#' + name).scrollTop = 0; }
   theme(c) { const r = document.documentElement.style; r.setProperty('--accent', c.accent); r.setProperty('--ink', c.ink); r.setProperty('--skew', { dawn: 52, noon: 14, dusk: -56, night: -34 }[c.base || c.id] + 'deg'); }
   /* ---- one-dimensional focus with a spatial feel, shared by keyboard and gamepad ---- */
   items() { const s = $('#' + this.screen); return s ? [...s.querySelectorAll('button, input')].filter(b => b.offsetParent !== null && !b.disabled && !b.classList.contains('locked')) : []; }
@@ -27,7 +28,7 @@ export class UI {
   nav(dir) {
     const L = this.items(); if (!L.length) return; const cur = L.find(b => b === document.activeElement || b.classList.contains('sel')); if (!cur) { this.mark(L.find(b => !b.classList.contains('back')) || L[0]); this.audio.move(); return; }
     if (cur.type === 'range' && (dir === 'left' || dir === 'right')) { dir === 'left' ? cur.stepDown() : cur.stepUp(); cur.dispatchEvent(new Event('input')); return; }
-    const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let best = null, bs = 1e9; for (const b of L) { if (b === cur) continue; const q = b.getBoundingClientRect(), dx = q.left + q.width / 2 - cx, dy = q.top + q.height / 2 - cy, [a, o] = { left: [-dx, dy], right: [dx, dy], up: [-dy, dx], down: [dy, dx] }[dir]; if (a < 6) continue; const s = a + Math.abs(o) * 2.2; if (s < bs) { bs = s; best = b; } } if (best) { this.mark(best); this.audio.move(); }
+    const mid = b => { const r = b.getBoundingClientRect(); return stage.at(r.left + r.width / 2, r.top + r.height / 2); }, [cx, cy] = mid(cur); let best = null, bs = 1e9; for (const b of L) { if (b === cur) continue; const [x, y] = mid(b), dx = x - cx, dy = y - cy, [a, o] = { left: [-dx, dy], right: [dx, dy], up: [-dy, dx], down: [dy, dx] }[dir]; if (a < 6) continue; const s = a + Math.abs(o) * 2.2; if (s < bs) { bs = s; best = b; } } if (best) { this.mark(best); this.audio.move(); }
   }
   press() { const c = document.activeElement?.closest?.('button') || $('.sel'); if (c) c.click(); else { const L = this.items().filter(b => !b.classList.contains('back')); this.mark(this.screen === 'course' || this.screen === 'car' ? $(`#${this.screen} .go`) : L[0]); } }
   /* ---- menus ---- */
@@ -46,7 +47,7 @@ export class UI {
   car(i, p, sk, trial) { const c = CARS[i]; $('#kName').textContent = c.name; $('#kKind').textContent = c.kind; $('#kBlurb').textContent = c.blurb; Object.values(c.stats).forEach((v, k) => { $('#kStats').querySelectorAll('i')[k].style.transform = `scaleX(${v})`; }); this.cars.forEach((b, k) => b.setAttribute('aria-pressed', k === i)); this.paints.forEach((b, k) => b.setAttribute('aria-pressed', k === p)); this.skills.forEach((b, k) => b.setAttribute('aria-pressed', k === sk)); $('#kSkill').style.display = trial ? 'none' : ''; $('#car .go').textContent = trial ? 'Start time trial' : 'Start race'; }
   settings(S, change) {
     const f = $('#fields'); f.textContent = ''; const seg = (name, key, opts) => { const row = el('div', { className: 'row' }), bs = opts.map(([v, n]) => { const b = el('button', { type: 'button', textContent: n }); b.setAttribute('aria-pressed', S[key] === v); b.onclick = () => { change(key, v); bs.forEach(x => x.setAttribute('aria-pressed', x === b)); }; return b; }); row.append(...bs); f.append(el('div', { className: 'f' }, name, row)); };
-    const rng = (name, key) => { const r = el('input', { type: 'range', min: 0, max: 1, step: 0.05 }); r.value = S[key]; r.oninput = () => change(key, +r.value); f.append(el('label', {}, name, r)); }; rng('Music', 'music'); rng('Car and effects', 'sfx'); seg('Picture', 'quality', [['auto', 'Auto'], ['high', 'High'], ['low', 'Low']]); seg('Speed in', 'units', [['kmh', 'km/h'], ['mph', 'mph']]); seg('Steering help', 'help', [[true, 'On'], [false, 'Off']]); seg('Camera shake', 'shake', [[true, 'On'], [false, 'Off']]);
+    const rng = (name, key) => { const r = el('input', { type: 'range', min: 0, max: 1, step: 0.05 }); r.value = S[key]; r.oninput = () => change(key, +r.value); r.onpointermove = e => { if (!stage.turned || !e.buttons) return; const b = r.getBoundingClientRect(); r.value = (e.clientY - b.top) / b.height; r.oninput(); }; /* browsers only follow sideways drags, and a turned slider runs down the screen */ f.append(el('label', {}, name, r)); }; rng('Music', 'music'); rng('Car and effects', 'sfx'); if (stage.canFill) seg('Full screen', 'full', [[true, 'On'], [false, 'Off']]); seg('Picture', 'quality', [['auto', 'Auto'], ['high', 'High'], ['low', 'Low']]); seg('Speed in', 'units', [['kmh', 'km/h'], ['mph', 'mph']]); seg('Steering help', 'help', [[true, 'On'], [false, 'Off']]); seg('Camera shake', 'shake', [[true, 'On'], [false, 'Off']]);
   }
   results(title, sub, rows, next, again) { $('#rTitle').textContent = title; $('#rSub').textContent = sub; const t = $('#rTable'); t.textContent = ''; for (const r of rows) t.append(el('tr', { className: r.me ? 'me' : '' }, ...r.cells.map(x => el('td', { textContent: x })))); $('#rNext').textContent = next || ''; $('#rNext').style.display = next ? '' : 'none'; $('#rAgain').style.display = again ? '' : 'none'; }
   /* ---- loading ---- */
