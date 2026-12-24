@@ -15,7 +15,7 @@ function layout(t) {
   }
   let rampCount = 0;
   for (let i = 0; i < count; i++) {
-    const ramp = i % 3 === 0, center = (i + 0.65) * t.N / count;
+    const ramp = i % 3 === 0, center = ((i + 0.65 + (t.course.phase || 0)) * t.N / count) % t.N;
     let best, score = Infinity;
     for (let f = Math.round(center) - 65; f <= center + 65; f += 2) {
       if (f < 70 || f + 65 >= t.N || pickups.some(p => Math.abs(f - p.f) * t.ds < (ramp ? 105 : 46))) continue;

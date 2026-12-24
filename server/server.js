@@ -5,6 +5,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { Race, STEP } from './race.js';
 import { CARS, LIVERIES } from '../src/car.js';
 import { courseById } from '../src/courses.js';
+import { validSeed } from '../src/day.js';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const code = () => Array.from({ length: 4 }, () => alphabet[randomInt(alphabet.length)]).join('');
@@ -29,7 +30,7 @@ export function createHost(html) {
   function lobby(room) {
     room.phase = 'lobby';
     room.race = null;
-    broadcast(room, { type: 'room', code: room.code, course: room.course, laps: room.laps,
+    broadcast(room, { type: 'room', code: room.code, course: room.course, laps: room.laps, seed: room.seed,
       players: room.players.map(({ id, name, car, paint, ready }) => ({ id, name, car, paint, ready })) });
   }
   function reset(room, text) {
@@ -63,7 +64,7 @@ export function createHost(html) {
       if (m.type === 'create') {
         let key;
         do { key = code(); } while (rooms.has(key));
-        room = { code: key, players: [], course: 'dusk', laps: 1, phase: 'lobby' };
+        room = { code: key, players: [], course: 'dusk', laps: 1, seed: 0, phase: 'lobby' };
         rooms.set(key, room);
       } else {
         room = rooms.get(m.code);
@@ -95,8 +96,8 @@ export function createHost(html) {
       }
       return;
     }
-    if (m.type === 'setup' && host && courseById(m.course) && [1, 2, 3].includes(m.laps)) {
-      Object.assign(room, { course: m.course, laps: m.laps });
+    if (m.type === 'setup' && host && courseById(m.course) && [1, 2, 3].includes(m.laps) && validSeed(m.seed ?? 0)) {
+      Object.assign(room, { course: m.course, laps: m.laps, seed: m.seed ?? 0 });
       return reset(room);
     }
     if (m.type === 'car') {

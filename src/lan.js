@@ -7,6 +7,7 @@ import { setStartLights } from './road.js';
 import { $, store, fmtTime } from './ui.js';
 import { stage } from './stage.js';
 import { clamp, lerp } from './util.js';
+import { describe, makeDay, shuffle, today } from './day.js';
 
 function label(tag, text) {
   const e = document.createElement(tag);
@@ -51,8 +52,9 @@ export class Lan {
     };
     $('#roomCode').oninput();
     $('#lanForm').onsubmit = e => { e.preventDefault(); this.connect(); };
-    this.routes = choices('#routes', COURSES.map(c => c.word), i => this.send('setup', { course: COURSES[i].id, laps: this.room.laps }));
-    this.laps = choices('#laps', ['1 lap', '2 laps', '3 laps'], i => this.send('setup', { course: this.room.course, laps: i + 1 }));
+    this.routes = choices('#routes', COURSES.map(c => c.word), i => this.setup({ course: COURSES[i].id }));
+    this.laps = choices('#laps', ['1 lap', '2 laps', '3 laps'], i => this.setup({ laps: i + 1 }));
+    this.days = choices('#roomDay', ['Classic', 'Today', 'New day'], i => this.setup({ seed: [() => 0, () => today(), shuffle][i]() }));
     this.cars = choices('#garage', CARS.map(c => c.name), car => this.send('car', { car }));
     this.paints = choices('#colours', LIVERIES.map(() => ''), paint => this.send('car', { car: this.me.car, paint }));
     this.paints.forEach((b, i) => {
@@ -63,6 +65,7 @@ export class Lan {
     $('#ready').onclick = () => { this.game.fill(); this.send(this.host ? 'start' : 'ready'); };
     $('#network').onclick = () => { this.addresses.push(this.addresses.shift()); this.invite(); };
   }
+  setup(change) { const { course, laps, seed } = this.room; this.send('setup', { course, laps, seed, ...change }); }
   error(text) { $('#lanError').textContent = text; }
   open() {
     this.game.ui.show('lan');
@@ -121,20 +124,21 @@ export class Lan {
     this.drawRoom();
   }
   drawRoom() {
-    const { course, laps, players, code } = this.room;
+    const { course, laps, seed, players, code } = this.room;
     this.me = players.find(p => p.id === this.id);
     this.host = players[0] === this.me;
     $('#lanIntro').hidden = true;
     $('#room').hidden = false;
     $('#lan .back').textContent = 'Leave room';
     $('#code').textContent = code;
-    $('#route').textContent = courseById(course).name + ' · ' + laps + (laps === 1 ? ' lap' : ' laps');
-    $('#routes').hidden = $('#laps').hidden = !this.host;
+    $('#route').textContent = courseById(course).name + ' · ' + laps + (laps === 1 ? ' lap' : ' laps') + (seed ? ' · ' + describe(makeDay(seed, courseById(course))) : '');
+    $('#routes').hidden = $('#laps').hidden = $('#roomDay').hidden = !this.host;
+    mark(this.days, seed === 0 ? 0 : seed === today() ? 1 : 2);
     mark(this.routes, COURSES.indexOf(courseById(course)));
     mark(this.laps, laps - 1);
     mark(this.cars, this.me.car);
     mark(this.paints, this.me.paint);
-    this.paints.forEach((b, i) => b.disabled = players.some(o => o !== this.me && o.paint === i));
+    this.paints.forEach((b, i) => { b.hidden = i !== this.me.paint && this.game.locked(i); b.disabled = players.some(o => o !== this.me && o.paint === i); });
     $('#gridTitle').textContent = 'Starting grid  ' + players.length + '/8';
     $('#grid').replaceChildren(...players.map((p, i) => {
       const li = document.createElement('li'), paint = document.createElement('i');
@@ -207,7 +211,7 @@ export class Lan {
     const g = this.game, token = this.pending = {};
     $('#ready').disabled = true;
     $('#wait').textContent = 'Loading the course…';
-    await g.load(this.room.course);
+    const { course, seed } = this.room; await g.load(course, makeDay(seed, courseById(course)));
     if (this.pending !== token) { g.attract(); return; }
     this.frame = this.prev = null;
     g.kind = 'lan';
@@ -258,7 +262,7 @@ export class Lan {
     g.live = m.time >= 0;
     g.phase = g.live ? 'race' : 'count';
     const u = clamp((now - this.arrived) / 1000 / Math.max(1 / 60, m.time - this.prev.time));
-    g.raceT = Math.max(0, lerp(this.prev.time, m.time, u));
+    g.raceT = Math.max(0, lerp(this.prev.time, m.time, u)); g.world.track.surface.age(g.raceT);
     const list = g.world.pickups.list;
     m.broken.forEach((gone, i) => g.world.hazards.items[i].gone = +gone);
     m.gone.forEach((v, i) => list[i].gone = v);

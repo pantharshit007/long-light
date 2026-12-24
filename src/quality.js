@@ -1,9 +1,11 @@
 /** Picture settings per tier. Phones get their own: far sharper than low, since they are held close,
-    but with a lighter world than a desktop. `ratio` is pixels per CSS pixel, `cap` the most drawn in all. */
+    but with a lighter world than a desktop. `ratio` is pixels per CSS pixel, `cap` the most drawn in all.
+    `soft` is the widest shadow edge in texels, `ao` and `fog` are samples per pixel and `mirror` is the size of the
+    reflection against the picture. Zero turns each one off. */
 export const TIERS = {
-  low: { ratio: 1.1, cap: 1.3e6, samples: 2, trees: 0.55, weather: 0.5, shadow: 1024, span: 60, floor: 0.5 },
-  phone: { ratio: 2, cap: 1.5e6, samples: 2, trees: 0.8, weather: 0.7, shadow: 2048, span: 60, floor: 0.55 },
-  high: { ratio: 1.6, cap: 4.2e6, samples: 4, trees: 1, weather: 1, shadow: 2048, span: 85, floor: 0.5 },
+  low: { ratio: 1.1, cap: 1.3e6, samples: 2, trees: 0.55, weather: 0.5, shadow: 1024, span: 60, floor: 0.5, soft: 0, ao: 0, fog: 0, mirror: 0 },
+  phone: { ratio: 2, cap: 1.5e6, samples: 2, trees: 0.8, weather: 0.7, shadow: 2048, span: 60, floor: 0.55, soft: 0, ao: 0, fog: 0, mirror: 0 },
+  high: { ratio: 1.6, cap: 4.2e6, samples: 4, trees: 1, weather: 1, shadow: 2048, span: 85, floor: 0.5, soft: 5.5, ao: 10, fog: 16, mirror: 0.42 },
 };
 TIERS.phoneHigh = { ...TIERS.high, ratio: 2.5 };
 

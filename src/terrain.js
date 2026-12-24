@@ -109,7 +109,9 @@ function groundMaterial(c) {
     vPars: 'varying vec3 vN0;', vMain: `vN0 = normal;\n#ifdef USE_INSTANCING\nvN0 = normalize(mat3(instanceMatrix)*normal);\n#endif`,
     fPars: 'varying vec3 vN0;' + GROUND_FN(c) + BUMP,
     fColor: 'float gRough; vec3 gN = normalize(vN0); diffuseColor.rgb = groundCol(vWPos, gN, gRough);',
-    fRough: 'roughnessFactor = gRough;',
-    fNormal: 'normal = normalize((viewMatrix*vec4(bump(gN, vWPos, 2.2*(1. - smoothstep(80., 420., length(vWPos - cameraPosition)))), 0.)).xyz);',
+    fRough: `float gd = length(vWPos - cameraPosition); vec4 gr = grain(vWPos, gN, .31), gs = grain(vWPos, gN, .067); float gk = smoothstep(150., 12., gd);
+      diffuseColor.rgb *= mix(1., .72 + .38*gr.a, gk*.8)*mix(1., .88 + .16*gs.a, smoothstep(300., 40., gd));
+      roughnessFactor = clamp(gRough + (gr.b*.6 + gs.b*.4 - .56)*.7, .3, 1.); if (uWet > 0.) roughnessFactor *= mix(1., .5, uWet*gN.y*.6);`,
+    fNormal: 'normal = normalize((viewMatrix*vec4(bump(gN, vWPos, 2.2*(1. - smoothstep(80., 420., length(vWPos - cameraPosition)))) + (abs(gN.y) > .7 ? vec3(gr.r - .5, 0., gr.g - .5) : vec3(0., gr.g - .5, 0.))*.9*gk, 0.)).xyz);',
   });
 }

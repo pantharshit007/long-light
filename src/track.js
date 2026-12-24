@@ -1,4 +1,5 @@
 import { buildRoute } from './routes.js';
+import { Surface } from './surface.js';
 import { clamp, lerp, mod, smooth, wrapPi } from './util.js';
 
 const STEP = 2;
@@ -50,6 +51,7 @@ export class Track {
     this.bridgeSoft = this.bridge.slice(); this.#blur(this.bridgeSoft, 3, 2);
     this.#racingLine(); this.#speeds();
     this.routes = (course.routes || []).map((spec, i) => buildRoute(this, spec, i));
+    this.surface = new Surface(this, course.day);
   }
   #blur(a, r, passes) {
     const N = this.N;
@@ -82,6 +84,11 @@ export class Track {
   #speeds() {
     const N = this.N, LAT = 27, BRK = 26;
     for (let i = 0; i < N; i++) this.vmax[i] = Math.min(95, Math.sqrt(LAT / Math.max(1e-4, Math.abs(this.lineK[i]))));
+    // A car leaves the ground over a crest and cannot turn until it lands, so the bend after one starts at the crest.
+    for (const [u] of this.course.jumps || []) {
+      const c = Math.max(0, this.u.findIndex(v => v >= u)), n = Math.round(70 / this.ds); let slow = 95;
+      for (let o = n; o >= 0; o--) { const i = (c + o) % N; slow = Math.min(slow, this.vmax[i]); this.vmax[i] = slow; }
+    }
     for (let i = 2 * N; i >= 0; i--) { const a = i % N, b = (i + 1) % N; this.vmax[a] = Math.min(this.vmax[a], Math.sqrt(this.vmax[b] ** 2 + 2 * BRK * this.ds)); }
   }
   /** Nearest road position to (x,z), searched around `hint` (sample index). Writes into `out`. */

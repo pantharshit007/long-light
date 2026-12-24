@@ -1,6 +1,8 @@
 import { Hazards } from '../src/hazards.js';
 import { Track } from '../src/track.js';
 import { courseById } from '../src/courses.js';
+import { Surface } from '../src/surface.js';
+import { courseFor, makeDay } from '../src/day.js';
 import { CARS } from '../src/car.js';
 import { Racer, collide, slipstream } from '../src/physics.js';
 import { createPickups, collectPickups } from '../src/charges.js';
@@ -8,15 +10,21 @@ import { cleanPasses, launch } from '../src/race.js';
 import { snapshot } from '../src/net.js';
 import { clamp } from '../src/util.js';
 
-const tracks = new Map();
+const tracks = new Map(); // geometry only, shared between rooms. What lies on the road belongs to each race.
+function trackFor(id, day) {
+  const course = courseFor(courseById(id), day), key = id + (day.reverse ? '|r' : '|f');
+  if (!tracks.has(key)) tracks.set(key, new Track({ ...course, day: null }));
+  const track = Object.assign(Object.create(tracks.get(key)), { course });
+  track.surface = new Surface(track, day);
+  return track;
+}
 const number = n => Number.isFinite(n) ? n : 0;
 export const STEP = 1 / 120;
 
 // Only inputs cross from clients to the host. All cars run on the same clock.
 export class Race {
-  constructor({ course, laps, players }) {
-    if (!tracks.has(course)) tracks.set(course, new Track(courseById(course)));
-    const track = this.track = tracks.get(course);
+  constructor({ course, laps, players, seed = 0 }) {
+    const track = this.track = trackFor(course, makeDay(seed, courseById(course)));
     this.hazards = new Hazards(track);
     this.pickups = createPickups(track, track.course.seed);
     this.finish = laps * track.N;
@@ -55,6 +63,7 @@ export class Race {
     const prev = this.time;
     this.time += STEP;
     if (this.time < 0) return;
+    this.track.surface.age(this.time);
     // Coast beyond the finish, out of contact with cars still racing.
     for (const c of this.cars) if (c.done != null && c.v > 0) c.step(STEP, false);
     const active = this.cars.filter(c => c.done == null && !c.left);

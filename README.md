@@ -1,6 +1,7 @@
 # Long Light
 
 An arcade racer about one day of driving. Seven roads from dawn to midnight, including the island circuit at Marea Keys.
+No two days are the same: weather, direction, rivals and ramps change with the date.
 The game uses WebGL 2 and Three.js. All models, textures, effects and music are generated in code.
 
 [Play in your browser](https://pantharshit007.github.io/long-light/) or open `dist/index.html` directly after building for offline play.
@@ -10,7 +11,7 @@ The game uses WebGL 2 and Three.js. All models, textures, effects and music are 
 1. One driver downloads **LAN race → Download host** or uses `dist/long-light.cjs` from this project. On a computer with Node.js 20 or newer, run `node long-light.cjs` in the file's folder. This single file includes the game and server.
 2. Open the printed Wi-Fi address in a browser. Enter a driver name, leave the room code blank and choose **Create room**.
 3. Friends on the same network scan the room QR code or open the displayed link, enter their own names and choose **Join room**. They only need a browser with WebGL 2. A room code also works from the same host's start screen.
-4. Pick a car and paint. The room host chooses one of seven tracks and one to three laps. Changing the race resets readiness. When all guests are ready, the host can start a race for 2–8 people.
+4. Pick a car and paint. The room host chooses one of seven tracks, one to three laps and the day: Classic, Today or a new one. Changing the race resets readiness. When all guests are ready, the host can start a race for 2–8 people.
 5. Keep the command running. Use **Back to room** for a rematch and Ctrl+C in the terminal to shut down.
 
 Use a trusted private network. The server listens on all IPv4 interfaces on port 8787 by default. Set `PORT` to change it. If the QR code shows a VPN or virtual network, select **Change address** until it shows the host's Wi-Fi address. The loopback address 127.0.0.1 works only on the host machine. Allow the app on the private network if prompted. Guest Wi-Fi with client isolation can prevent connections.
@@ -31,6 +32,24 @@ The computer runs the race clock, collisions, boost pickups and finish order. Th
 On phones and tablets the game is always landscape. It goes full screen and locks sideways where the browser allows it. Where it can't, such as on iPhone or with rotation lock on, the picture turns itself, so just hold the phone sideways. Only the LAN join form stays upright, for typing. Turn full screen off in Settings.
 The car accelerates automatically. Turn the steering wheel with your left thumb. It comes to your thumb if you land beside it. Use Drift and Boost on the right.
 Steering help in Settings leans the car into bends and eases it off walls.
+
+**Picture** in Settings picks the graphics. High adds soft sun shadows, ambient occlusion, sunlit mist and planar reflections on water and wet roads. Auto uses them on computers with four or more cores, drops them if the frame rate falls, and keeps phones on a lighter set.
+
+## A different day
+
+Every race happens on a day, shown on the course screen. **Today** follows the calendar, so everyone on the same date gets the same one, even offline. **New day** deals another. **Classic** is the original dry road, and time trial starts there.
+
+A day sets:
+
+- **Direction.** Any road can run in reverse.
+- **Weather.** Rain leaves standing water, frost puts ice in the bends that melts as the race goes on, and blown sand covers one side of the road. Slippery patches cut your grip but pay extra charge if you drift through them. Rivals see them coming too.
+- **Canisters, ramps and barrels**, which move around the road.
+- **A rival to watch.** Ines is quickest on a dry road and careful on a slippery one. Tomo barely lifts in the wet. Wren takes every shortcut. Bela covers the inside line. Oskar brakes late and runs wide on the last lap. Yuki saves boost for the last lap. Dario is fast off the line and fades.
+- **A goal**, such as three clean passes or a race without damage.
+
+Each road has three suns: win a race, beat the target lap and complete a goal. Suns open four extra paints. Every car and road is open from the start. Lap records and ghosts are kept separately for each direction and kind of weather.
+
+After a race, **New day** changes the setup and **Same day** runs it again.
 
 ## Finding speed
 
@@ -67,4 +86,6 @@ Pushes to `main` build both files and deploy `dist/` to GitHub Pages. The game r
     npm run lan            # builds and runs the LAN host
 
 The driving model and rival strategy live in `src/physics.js`, shared pickup rules in `src/charges.js` and pass and launch rewards in `src/race.js`.
+`src/day.js` turns one seed into a day, `src/surface.js` lays out what is on the road for the tyres, the rivals and the picture alike, and `src/rivals.js` holds each driver's habits. The LAN host and the browser build the same day from the same seed, so only the seed is sent.
+Graphics settings per device are in `src/quality.js`. Ambient occlusion and mist are in `src/post.js`, shadows in `src/shadows.js`, reflections in `src/mirror.js` and the shared roughness map in `src/atmos.js`.
 `src/main.js` coordinates the game and `src/stage.js` keeps it landscape on touchscreens. Size UI in `cqw` and `cqh`, not `vw` and `vh`, so it stays right when the stage is turned. The LAN browser client is in `src/lan.js`, the WebSocket room logic in `server/server.js` and the authoritative simulation in `server/race.js`.

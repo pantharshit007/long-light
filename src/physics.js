@@ -1,4 +1,5 @@
 import { clamp, lerp, damp, wrapPi, mod, smooth } from './util.js';
+import { habit } from './rivals.js';
 
 /* Arcade handling. The car has a direction of travel and a direction it is facing; grip keeps them
    together, a drift pulls them apart on purpose and turns harder than grip ever could. */
@@ -23,7 +24,7 @@ export class Racer {
   get road() { return this.route ? this.track.routes[this.route - 1] : this.track; }
   reset(f, lat) {
     this.route = 0;
-    const p = this.track.pos(f, lat, {}); Object.assign(this, { x: p.px, z: p.pz, y: p.py, vy: 0, dir: p.yaw, yaw: p.yaw, v: 0, kx: 0, kz: 0, steer: 0, slip: 0, drifting: 0, driftTime: 0, driftScore: 0, boost: 2 * BLOCK, boosting: false, air: 0, grounded: true, offroad: false, draft: 0, hit: 0, pitch: 0, roll: 0, squat: 0, spin: 0, stuck: 0, scrape: 0, wrong: 0, wheelspin: 0, groundV: 0, launch: 0, noDrift: 0, surge: 0, loose: 0, bend: 0, level: 0, lit: 0, litT: 0, held: false, health: 100, repair: 0, shield: 0, impactTime: 0, impactCost: 0, stuntRoll: 0, out: 0 });
+    const p = this.track.pos(f, lat, {}); Object.assign(this, { x: p.px, z: p.pz, y: p.py, vy: 0, dir: p.yaw, yaw: p.yaw, v: 0, kx: 0, kz: 0, steer: 0, slip: 0, drifting: 0, driftTime: 0, driftScore: 0, boost: 2 * BLOCK, boosting: false, air: 0, grounded: true, offroad: false, draft: 0, hit: 0, pitch: 0, roll: 0, squat: 0, spin: 0, stuck: 0, scrape: 0, wrong: 0, wheelspin: 0, groundV: 0, launch: 0, noDrift: 0, surge: 0, loose: 0, bend: 0, level: 0, lit: 0, litT: 0, held: false, health: 100, repair: 0, shield: 0, impactTime: 0, impactCost: 0, stuntRoll: 0, out: 0, slick: 0 });
     this.f = p.f; this.r = this.track.locate(this.x, this.z, this.f, {}); this.progress = f; this.lap = 0; this.passLock = 0; this.lastDist = this.dist;
     this.contactTime = 0;
     this.pendingImpact = null;
@@ -150,10 +151,13 @@ export class Racer {
     const B = LEVELS[this.level]; if (this.boosting) this.boost = Math.max(0, this.boost - dt * B.use);
     const off = Math.max(0, Math.abs(r.lat) - t.W + 0.4); this.offroad = off > 0.5 && this.grounded;
     let vm = s.vmax * assist * (1 + this.draft * 0.06) * B.vm * (this.surge > 0 ? 1.05 : 1), acc = s.acc * B.acc * (1 + this.draft * 0.12) * (this.launch > 0 ? 1.7 : 1) * (this.surge > 0 ? 1.5 : 1);
+    // What is on the road here: water, ice or sand. Upper roads are swept clean.
+    const sf = this.route || !this.grounded ? null : t.surface, slick = this.slick = sf?.kind ? sf.at(r.f, r.lat) : 0, hold = slick ? 1 - (1 - sf.kind.grip) * slick : 1;
+    if (slick) { vm *= 1 - sf.kind.drag * slick; if (!this.boosting) acc *= lerp(1, hold, 0.5); }
     if (this.offroad) { vm *= this.boosting ? 0.86 : 0.62; acc *= 0.8; }
     if (this.grounded) {
       if (this.v < vm) this.v += thr * acc * Math.max(0.05, 1 - Math.pow(Math.max(0, this.v) / vm, 1.9)) * dt; else this.v = damp(this.v, vm, this.offroad ? 1.7 : 0.8, dt);
-      if (brk > 0) { if (this.v > 0.5) this.v = Math.max(0, this.v - brk * 40 * dt); else this.v = Math.max(-11, this.v - brk * 13 * dt); }
+      if (brk > 0) { if (this.v > 0.5) this.v = Math.max(0, this.v - brk * 40 * hold * dt); else this.v = Math.max(-11, this.v - brk * 13 * dt); }
       if (!thr && !brk) this.v = damp(this.v, 0, live ? 0.22 : 0.9, dt); if (!thr && !brk && Math.abs(this.v) < 0.4) this.v = 0;
       this.v -= clamp(r.grade, -0.15, 0.15) * G * 0.32 * dt * (spd > 1 ? 1 : 0) * Math.sign(Math.cos(this.dir - r.yaw));
     }
@@ -169,15 +173,15 @@ export class Racer {
     if (this.drifting) {
       /* The road ahead carries most of the turn, so a neutral wheel roughly follows the bend. Steering in
          tightens the line and opens the angle; steering out widens it and, if held, swings the tail across. */
-      const d = this.drifting, u = clamp(this.steer * d, -1, 1), lim = s.slide * (this.offroad ? 0.7 : 1) * (I.drift ? 1.08 : 1) / Math.max(this.v, 16), a = t.sample(r.f + this.v * 0.22 / t.ds, ahead);
+      const d = this.drifting, u = clamp(this.steer * d, -1, 1), lim = s.slide * (this.offroad ? 0.7 : 1) * lerp(1, hold, 0.3) * (I.drift ? 1.08 : 1) / Math.max(this.v, 16), a = t.sample(r.f + this.v * 0.22 / t.ds, ahead);
       const road = clamp(a.k * this.v + clamp(wrapPi(this.dir - a.yaw) * 1.1, -0.5, 0.5) * (1 - Math.abs(u)), -lim * 0.8, lim * 0.8), bend = this.bend = smooth(0.002, 0.007, Math.max(Math.abs(a.k), a.k * d > -0.002 ? t.sample(r.f + this.v * 0.75 / t.ds, later).k * d : 0));
       this.dir -= d * clamp(road * d * 0.75 + lim * ((I.drift ? 0.16 : 0.08) * Math.max(bend, u) + (u > 0 ? (I.drift ? 0.62 : 0.4) : 0.74) * u), -lim, lim * 1.2) * dt * ctl;
-      const hold = 0.36 * (Math.abs(I.steer) < 0.15 ? bend : 1), ang = (u > 0 ? lerp(hold, 0.64, u) : lerp(hold, -0.24, -u)) * lerp(0.75, 1, smooth(15, 42, this.v));
+      const keep = 0.36 * (Math.abs(I.steer) < 0.15 ? bend : 1), ang = (u > 0 ? lerp(keep, 0.64, u) : lerp(keep, -0.24, -u)) * lerp(0.75, 1, smooth(15, 42, this.v));
       this.slip = damp(this.slip, d * ang, u < -0.2 ? 6 : 7, dt); this.driftTime += dt; this.v -= this.v * (0.03 + (I.drift ? 0.13 : 0.08) * Math.abs(this.slip)) * dt;
       if (this.slip * d < -0.02 && u < -0.3) { if (I.drift) this.drifting = -d; else this.endDrift(true); } else if (this.driftTime > 0.8 && Math.abs(this.slip) < 0.06 && Math.abs(I.steer) < 0.15) this.endDrift(true);
-      const gain = Math.abs(this.slip) * this.v * dt; this.driftScore += gain * 6; this.boost = Math.min(1, this.boost + gain * 0.0118 * (this.boosting ? 0.35 : 1));
+      const gain = Math.abs(this.slip) * this.v * dt; this.driftScore += gain * 6; this.boost = Math.min(1, this.boost + gain * 0.0118 * (this.boosting ? 0.35 : 1) * (slick ? lerp(1, sf.kind.reward, slick) : 1));
     } else {
-      const lat = s.lat * (this.offroad ? 0.62 : 1) * (this.ai ? this.grip : PLAYER_GRIP), low = smooth(0, 7, spd), w = Math.min(2.1, lat / Math.max(spd, 6)) * low; this.dir -= this.steer * w * fwd * dt * ctl; if (!this.ai && this.help && fwd > 0) this.guide(w, dt * ctl); this.slip = damp(this.slip, this.steer * 0.085 * smooth(10, 40, spd), this.grounded ? 6.5 : 1, dt);
+      const lat = s.lat * hold * (this.offroad ? 0.62 : 1) * (this.ai ? this.grip : PLAYER_GRIP), low = smooth(0, 7, spd), w = Math.min(2.1, lat / Math.max(spd, 6)) * low; this.dir -= this.steer * w * fwd * dt * ctl; if (!this.ai && this.help && fwd > 0) this.guide(w, dt * ctl); this.slip = damp(this.slip, this.steer * 0.085 * smooth(10, 40, spd), this.grounded ? 6.5 : 1, dt);
       if (Math.abs(this.steer) > 0.6 && spd > 48) this.v -= Math.abs(this.steer) * 2.6 * dt;
     }
     this.yaw = this.dir - this.slip; this.wheelspin = this.v < 14 && thr > 0.5 && live ? 1 - this.v / 14 : 0;
@@ -225,7 +229,7 @@ export function slipstream(cars, dt) {
 
 const q = {};
 export class Driver {
-  constructor(skill, r) { this.skill = skill; this.bias = (r() - 0.5) * 2.4; this.nerve = 0.95 + r() * 0.1; this.ph = r() * 9; this.off = 0; this.t = 0; }
+  constructor(skill, r) { this.skill = skill; this.bias = (r() - 0.5) * 2.4; this.nerve = 0.95 + r() * 0.1; this.ph = r() * 9; this.off = 0; this.t = 0; this.trait = null; this.sky = 'clear'; this.laps = 3; }
   /** Aim just inside the pickup radius. Leave room to straighten before the next bend. */
   pickupLane(c, cars, pickups, lane, bend) {
     if (!pickups || c.boost > 0.94 || !c.grounded || c.offroad || c.v < 10 || Math.abs(bend) > 0.006) return lane;
@@ -252,27 +256,48 @@ export class Driver {
     }
     return lerp(lane, aim, smooth(reach, reach * 0.58, nearest));
   }
+  /** Sit on the inside of the coming bend while someone is close behind. */
+  cover(c, cars, k) {
+    if (Math.abs(k) < 0.004) return 0;
+    for (const o of cars) { const gap = c.dist - o.dist; if (o !== c && !o.ghosted && o.route === c.route && gap > 3 && gap < 16) return Math.sign(k) * 1.5; }
+    return 0;
+  }
   drive(c, cars, dt, target, pickups) {
-    const t = c.road, I = c.input; this.t += dt; const ahead = 5 + c.v * 0.42; t.sample(c.f + ahead / t.ds, q);
+    const t = c.road, I = c.input, H = habit(this, c, this.laps); this.t += dt; const ahead = 5 + c.v * 0.42; t.sample(c.f + ahead / t.ds, q);
     /* pick a side to pass on */
     let want = 0; const fx = Math.sin(c.dir), fz = Math.cos(c.dir); let lift = 1;
     for (const o of cars) { if (o === c || o.ghosted || o.route !== c.route) continue; const dx = o.x - c.x, dz = o.z - c.z, lon = dx * fx + dz * fz, lat = -dx * fz + dz * fx; if (lon > -4.5 && lon < 8 + Math.max(0, c.v - o.v) * 1.6 && Math.abs(lat) < 2.9) { const room = o.r.lat > 0 ? -1 : 1; if (lon > 3.6) { want += room * 3.4; if (lon < 9 && Math.abs(lat) < 1.6 && c.v > o.v) lift = Math.min(lift, 0.6); } else want -= Math.sign(lat || 1) * 1.8; } }
-    this.off = damp(this.off, clamp(want, -4.5, 4.5), 1.8, dt); const wob = Math.sin(this.t * 0.6 + this.ph) * 0.5, line = clamp(q.line * 0.92 + this.bias * (1 - Math.min(1, Math.abs(q.k) * 45)) + this.off + wob, -t.W + 1.4, t.W - 1.4);
+    this.off = damp(this.off, clamp(want, -4.5, 4.5), 1.8, dt); const wob = Math.sin(this.t * 0.6 + this.ph) * 0.5, cover = H?.covers ? this.cover(c, cars, q.k) : 0;
+    const line = clamp(q.line * 0.92 + cover + this.bias * (1 - Math.min(1, Math.abs(q.k) * 45)) + this.off + wob, -t.W + 1.4, t.W - 1.4);
     let lane = want || Math.abs(this.off) > 0.6 ? line : this.pickupLane(c, cars, pickups, line, q.k);
     // Split the field between roads, alternating preferred forks each lap.
     if (!c.route && !want) for (const fork of t.routes) {
       const gap = (fork.start - c.f) * t.ds;
       if (gap < 0 || gap > 190) continue;
-      const take = (Math.floor(this.ph * 10) + fork.id + Math.floor(c.progress / t.N)) % 2 === 0;
+      const take = H?.forks || (Math.floor(this.ph * 10) + fork.id + Math.floor(c.progress / t.N)) % 2 === 0;
       const aim = take ? fork.lat * 0.82 : 0;
       lane = lerp(lane, aim, smooth(190, 70, gap));
     }
+    // Step around a patch on a straight when there is dry road beside it. In a bend, slow down for it instead.
+    const sf = c.route ? null : c.track.surface;
+    if (sf?.kind && Math.abs(q.k) < 0.007) {
+      const i = Math.round(c.f + (10 + c.v * 0.7) / t.ds) % t.N, half = sf.half[i] * sf.scale + 1.6, off = lane - sf.mid[i];
+      if (sf.amt[i] > 0.2 && Math.abs(off) < half) {
+        const sides = [sf.mid[i] + half, sf.mid[i] - half].filter(x => Math.abs(x) < t.W - 1.2).sort((a, b) => Math.abs(a - c.r.lat) - Math.abs(b - c.r.lat));
+        this.dodge = sides[0] ?? null;
+      } else if (sf.amt[i] < 0.05) this.dodge = null;
+    } else this.dodge = null;
+    this.sway = damp(this.sway || 0, this.dodge != null ? 1 : 0, 2.2, dt); if (this.dodge != null) this.aim = this.dodge;
+    if (this.sway > 0.02) lane = lerp(lane, this.aim, this.sway);
     const tx = q.x + q.rx * lane, tz = q.z + q.rz * lane, err = wrapPi(Math.atan2(tx - c.x, tz - c.z) - c.dir);
-    I.steer = clamp(-err * 5.2, -1, 1); t.sample(c.f + c.v * 0.16 / t.ds, q); const cap = q.vmax * this.skill * this.nerve * Math.sqrt(c.spec.lat * c.grip / 28) * target; I.brake = c.v > cap + 1.2 ? clamp((c.v - cap) / 7) : 0; I.throttle = I.brake ? 0 : c.v > cap ? 0.25 : lift; I.drift = false;
+    I.steer = clamp(-err * 5.2, -1, 1); t.sample(c.f + c.v * 0.16 / t.ds, q); let cap = q.vmax * (this.skill + (H?.skill || 0)) * this.nerve * Math.sqrt(c.spec.lat * c.grip / 28) * target;
+    if (sf?.kind) cap = Math.min(cap, sf.limit(c, H?.slick || 1) * this.skill * this.nerve * Math.sqrt(c.spec.lat * c.grip / 28) * target);
+    if (H?.err) cap *= 1.09;
+    const slack = 1.2 + (H?.late || 0); I.brake = c.v > cap + slack ? clamp((c.v - cap) / 7) : 0; I.throttle = I.brake ? 0 : c.v > cap ? 0.25 : lift; I.drift = false;
     // Tap once on a straight and time a second tap for the target block.
     t.sample(c.f + (20 + c.v * 0.85) / t.ds, q);
     const clear = !I.brake && lift === 1 && c.grounded && !c.offroad &&
-      c.v > 22 && c.v + 4 < cap && q.vmax > Math.max(60, c.v + 3) && Math.abs(I.steer) < 0.6;
+      c.v > 22 && c.v + 4 < cap && q.vmax > Math.max(60, c.v + 3) && Math.abs(I.steer) < 0.6 && !(H?.hoard && c.boost < 0.8);
     const shift = c.level === 1 && (c.perfect || (c.lit >= 0.995 && c.litT < 0.4 && q.vmax > 86));
     I.boost = !c.held && (c.level ? shift && !I.brake && !c.offroad : clear && c.boost > 0.2);
   }

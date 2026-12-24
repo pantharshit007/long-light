@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeNoise, rng } from './util.js';
+import { softenShadows } from './shadows.js';
 
 /* One set of light, sky and haze uniforms shared by every material in the world, so the
    road, the trees and the horizon always agree about what time of day it is. */
@@ -24,6 +25,19 @@ function noiseTexture() {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
+/** Tiling close-up detail for every surface: a map of small bumps (rg), roughness (b) and grime in the gaps (a). */
+function grainTexture() {
+  const S = 256, h = new Float32Array(S * S), low = new Float32Array(S * S), d = new Uint8Array(S * S * 4), a = makeNoise(17), r = rng(8), cells = 36, pts = Array.from({ length: cells * cells }, () => [r(), r(), 0.45 + r() * 0.55]);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const cx = x / S * cells, cy = y / S * cells, ix = Math.floor(cx), iy = Math.floor(cy); let m = 9, tall = 0;
+    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const p = pts[((iy + oy + cells) % cells) * cells + ((ix + ox + cells) % cells)], q = Math.hypot(ix + ox + p[0] - cx, iy + oy + p[1] - cy); if (q < m) { m = q; tall = p[2]; } }
+    const i = y * S + x; low[i] = a(x / S * 5, y / S * 5, 5) * 0.6 + a(x / S * 13, y / S * 13, 13) * 0.4;
+    h[i] = Math.max(0, 1 - m * m * 2.4) * tall + a(x / S * 60, y / S * 60, 60) * 0.12 + low[i] * 0.25;
+  }
+  const at = (x, y) => h[((y + S) % S) * S + ((x + S) % S)], byte = v => 255 * Math.min(1, Math.max(0, v));
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = y * S + x; d[i * 4] = byte(0.5 + (at(x - 1, y) - at(x + 1, y)) * 0.6); d[i * 4 + 1] = byte(0.5 + (at(x, y - 1) - at(x, y + 1)) * 0.6); d[i * 4 + 2] = byte(0.62 - h[i] * 0.34 + low[i] * 0.45); d[i * 4 + 3] = byte(0.35 + h[i] * 0.75); }
+  const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+}
 const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
 
 export const U = {
@@ -32,9 +46,10 @@ export const U = {
   uSkyK: { value: new THREE.Vector2(5, 1.5) }, uFogP: { value: new THREE.Vector4() }, uCloudShadow: { value: 0.5 },
   tBake: { value: white }, uBakeP: { value: new THREE.Vector3(0, 0, 1) },
   uCloud: { value: 0.5 }, uCloudScale: { value: 0.6 }, uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() },
-  uStars: { value: 0 }, uAurora: { value: 0 }, uMoon: { value: 0 }, uWet: { value: 0 },
+  uStars: { value: 0 }, uAurora: { value: 0 }, uMoon: { value: 0 }, uWet: { value: 0 }, uThaw: { value: 1 }, uMist: { value: 0 },
+  tGrain: { value: null }, tMirror: { value: white }, uMirror: { value: new THREE.Vector2() }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorP: { value: new THREE.Vector4(0, 1, 0, 0) },
 };
-export const initAtmos = () => { U.tNoise.value = noiseTexture(); };
+export const initAtmos = () => { U.tNoise.value = noiseTexture(); U.tGrain.value = grainTexture(); softenShadows(); };
 
 export function setCourseLight(c) {
   const el = THREE.MathUtils.degToRad(c.sun.el), az = THREE.MathUtils.degToRad(c.sun.az), s = c.sky;
@@ -47,7 +62,7 @@ export function setCourseLight(c) {
 
 export const PARS = `
 uniform float uTime, uCloudShadow, uCloud, uCloudScale, uStars, uAurora, uMoon;
-uniform sampler2D tNoise, tBake;
+uniform sampler2D tNoise, tBake, tGrain, tMirror; uniform float uWet, uThaw; uniform vec2 uMirror; uniform mat4 uMirrorM; uniform vec4 uMirrorP;
 uniform vec3 uSunDir, uSunCol, uZenith, uMid, uHorizon, uGlow, uBakeP, uCloudLit, uCloudShade;
 uniform vec2 uSkyK; uniform vec4 uFogP;
 #define nz(p) texture2D(tNoise, p)
@@ -70,6 +85,14 @@ vec3 haze(vec3 col, vec3 wp){
 float cloudShade(vec3 wp){
   vec2 q = (wp.xz + uSunDir.xz/max(uSunDir.y, .25)*(180. - wp.y))*.0011 + uTime*vec2(.0022, .0011);
   return 1. - uCloudShadow*smoothstep(.5, .66, nz(q).r);
+}
+// Bumps, roughness and grime for a surface facing any way, taken from the side it faces most.
+vec4 grain(vec3 p, vec3 n, float k){ vec3 a = abs(n); return texture2D(tGrain, (a.y > max(a.x, a.z) ? p.xz : a.x > a.z ? p.zy : p.xy)*k); }
+// The mirrored world at a point on a wet surface. Smears towards the viewer as the surface gets rougher.
+vec4 mirrored(vec3 wp, vec2 tilt, float rough){
+  vec4 q = uMirrorM*vec4(wp, 1.); vec2 u = q.xy/q.w + tilt; float l = rough*5.; vec4 c = vec4(0.);
+  for (int i = 0; i < 4; i++) c += textureLod(tMirror, u + vec2(0., (float(i) - 1.5)*rough*.05), l);
+  vec2 e = smoothstep(vec2(0.), vec2(.04), u)*smoothstep(vec2(1.), vec2(.96), u); return vec4(c.rgb/max(c.a, 1e-3), c.a*.25*e.x*e.y*smoothstep(1.1, .3, abs(dot(vec4(wp, 1.), uMirrorP))));
 }
 vec2 baked(vec3 wp){
   vec2 q = (wp.xz - uBakeP.xy)*uBakeP.z;
@@ -99,6 +122,7 @@ export function atmos(mat, o = {}) {
     f = f.replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\n${PARS}\n${o.fPars || ''}`);
     if (o.map) f = f.replace('#include <map_fragment>', o.map);
     f = f.replace('#include <color_fragment>', '#include <color_fragment>\nvec2 bk = baked(vWPos);\n' + (o.fColor || ''));
+    f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (o.dryRoad ? '' : 'if (uWet > 0.) { diffuseColor.rgb *= mix(1., .74, uWet); roughnessFactor *= mix(1., .55, uWet); }'));
     if (o.fRough) f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + o.fRough);
     if (o.flatNormal) f = f.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
     if (o.fNormal) f = f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + o.fNormal);
@@ -204,6 +228,7 @@ export function makeWater(level, heightTex, bakeP) {
         float depth = mix(26., uLevel - texture2D(tHeight, q).r, in01);
         float fr = .025 + .975*pow(1. - max(dot(-rd, N), 0.), 5.);
         vec3 r = reflect(rd, N); r.y = abs(r.y) + .01; vec3 refl = skyFull(normalize(r), false);
+        if (uMirror.x > 0.) { vec4 mr = mirrored(vW, N.xz*vec2(.22, .45)*min(1., 30./dist + .12), .10); refl = mix(refl, mr.rgb, mr.a*uMirror.x); }
         vec3 deep = mix(uZenith*.16 + vec3(0., .018, .03), uHorizon*.10, .3), shal = mix(vec3(.05, .34, .33), uMid, .25)*(.25 + .75*(1. - uMoon*.85));
         vec3 body = mix(shal, deep, 1. - exp(-max(depth, 0.)*.16));
         vec2 b = baked(vec3(vW.x, uLevel, vW.z)); body *= mix(.6, 1., b.x);
