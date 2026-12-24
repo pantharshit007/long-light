@@ -132,7 +132,8 @@ export class Racer {
       }
       return;
     }
-    const spd = Math.abs(this.v), rate = this.drifting ? 13 : Math.abs(I.steer) > Math.abs(this.steer) || I.steer * this.steer < 0 ? 7.5 : 10; this.steer = damp(this.steer, I.steer, rate, dt);
+    /* a touch wheel is already smooth, so it skips most of the easing that on-off keys need */
+    const spd = Math.abs(this.v), rate = I.direct ? 18 : this.drifting ? 13 : Math.abs(I.steer) > Math.abs(this.steer) || I.steer * this.steer < 0 ? 7.5 : 10; this.steer = damp(this.steer, I.steer, rate, dt);
     this.launch = Math.max(0, this.launch - dt);
     /* the brake is also the drift control: with the wheel turned it slides the car instead of stopping it */
     if (I.drift && live && (this.drifting || (this.v > 13 && Math.abs(I.steer) > 0.15))) { brk = 0; thr = 1; } else if (this.drifting) thr = 1; else if (brk > 0.3) thr = 0;

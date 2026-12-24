@@ -412,18 +412,19 @@ body.hud #musicBtn { right: calc(max(var(--corner), var(--sr)) + 50px); }
 body.hud.touch #touch { display: block; position: absolute; inset: 0; touch-action: none; }
 #touch [data-t=steer] { position: absolute; inset: 0 50% 0 0; touch-action: none; }
 #touch [data-t=steer] i {
-  position: absolute; left: calc(max(16px, var(--sl)) + 88px); top: calc(100% - max(20px, var(--sb)) - 46px);
-  width: 164px; height: 72px; margin: -36px 0 0 -82px; border-radius: 36px; border: 2px solid #fff5;
-  background: #130c2366; opacity: .8; transition: opacity .2s;
+  --w: clamp(150px, 46cqh, 230px); position: absolute; left: max(18px, var(--sl)); bottom: max(16px, var(--sb));
+  width: var(--w); height: var(--w); border-radius: 50%; background: radial-gradient(#130c2300 55%, #130c2355 72%); opacity: .82;
+  transition: transform .22s var(--out), opacity .2s;
 }
-#touch [data-t=steer].on i { opacity: 1; border-color: #fff9; }
-#touch [data-t=steer] i::before, #touch [data-t=steer] i::after {
-  content: ''; position: absolute; top: 50%; left: 17px; width: 11px; height: 11px; margin-top: -6px;
-  border: solid #fffc; border-width: 0 0 3px 3px; transform: rotate(45deg);
-}
-#touch [data-t=steer] i::after { left: auto; right: 17px; transform: rotate(225deg); }
-#touch [data-t=steer] b { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px; border-radius: 50%; background: #fff6eacc; box-shadow: 0 2px 12px #0006; }
-#touch [data-t=steer].on b { background: var(--accent); }
+#touch [data-t=steer] b { display: block; width: 100%; height: 100%; transition: transform .22s var(--out); }
+#touch [data-t=steer].on i { opacity: 1; transition: opacity .1s; }
+#touch [data-t=steer].on b { transition: none; }
+#touch [data-t=steer] svg { display: block; width: 100%; height: 100%; }
+#touch .rim { fill: none; stroke: #1b1424e6; stroke-width: 12.5; } #touch .edge { fill: none; stroke: #fff7; stroke-width: 1; }
+#touch .spoke { fill: #1b1424e6; stroke: #fff4; stroke-width: .8; stroke-linejoin: round; }
+#touch .grip { fill: none; stroke: #4a3f58; stroke-width: 9; stroke-linecap: round; }
+#touch .noon { fill: none; stroke: var(--accent); stroke-width: 12; }
+#touch .hub { fill: #2a2036; stroke: #fff6; stroke-width: 1; } #touch .sun { fill: var(--accent); }
 #touch button {
   --d: clamp(80px, 24cqh, 112px); position: absolute; width: var(--d); height: var(--d); border-radius: 50%;
   border: 2px solid #fff8; background: color-mix(in srgb, var(--ink) 55%, transparent); box-shadow: inset 0 0 0 5px #1d142445;

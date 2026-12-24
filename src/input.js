@@ -1,7 +1,9 @@
-import { clamp } from './util.js';
+import { clamp, lerp, smooth, wrapPi } from './util.js';
 import { stage } from './stage.js';
 
 const MAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'boost', ShiftLeft: 'boost', ShiftRight: 'boost', KeyE: 'boost', KeyQ: 'back' };
+const LOCK = 80 * Math.PI / 180; // wheel angle for full steering
+
 export class Input {
   constructor() {
     this.k = {}; this.pad = null; this.touch = { steer: 0, boost: false, brake: false }; this.isTouch = stage.touch; this.on = {}; this.prev = {};
@@ -30,13 +32,30 @@ export class Input {
     });
   }
   bindTouch(root) {
-    const T = this.touch, pad = root.querySelector('[data-t=steer]'), base = pad.firstElementChild, knob = base.firstElementChild; let id = null, x0 = 0;
-    const end = e => { if (!e || e.pointerId === id) { id = null; T.steer = 0; knob.style.transform = base.style.cssText = ''; pad.classList.remove('on'); } }; this.endSteer = end;
-    pad.addEventListener('pointerdown', e => { id = e.pointerId; const [x, y] = stage.at(e.clientX, e.clientY); x0 = x; base.style.cssText = `left:${x}px;top:${y}px`; pad.classList.add('on'); try { pad.setPointerCapture(id); } catch { /* synthetic pointer */ } e.preventDefault(); });
-    pad.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const d = clamp((stage.at(e.clientX, e.clientY)[0] - x0) / 56, -1, 1); T.steer = Math.sign(d) * Math.pow(Math.abs(d), 1.25); knob.style.transform = `translateX(${d * 42}px)`; });
-    pad.addEventListener('pointerup', end);
-    pad.addEventListener('pointercancel', end);
-    pad.addEventListener('lostpointercapture', end); // the HUD can hide under the thumb
+    const T = this.touch, pad = root.querySelector('[data-t=steer]'), base = pad.firstElementChild, wheel = base.firstElementChild;
+    let id = null, cx = 0, cy = 0, R = 1, x = 0, y = 0, turn = 0;
+    const end = e => { if (!e || e.pointerId === id) { id = null; T.steer = 0; wheel.style.transform = base.style.transform = ''; pad.classList.remove('on'); } }; this.endSteer = end;
+    pad.addEventListener('pointerdown', e => {
+      id = e.pointerId; [x, y] = stage.at(e.clientX, e.clientY); turn = 0; T.steer = 0;
+      pad.classList.add('on'); base.style.transform = wheel.style.transform = '';
+      const b = base.getBoundingClientRect(); [cx, cy] = stage.at(b.left + b.width / 2, b.top + b.height / 2); R = b.width / 2;
+      // A thumb that lands beside the wheel pulls the rim under it, so there is no wrong place to grab.
+      const d = Math.hypot(x - cx, y - cy);
+      if (d > R) { const k = 1 - R * 0.8 / d, mx = (x - cx) * k, my = (y - cy) * k; cx += mx; cy += my; base.style.transform = `translate(${mx}px,${my}px)`; }
+      try { pad.setPointerCapture(id); } catch { /* synthetic pointer */ } e.preventDefault();
+    });
+    pad.addEventListener('pointermove', e => {
+      if (e.pointerId !== id) return;
+      const [nx, ny] = stage.at(e.clientX, e.clientY);
+      // On the rim the wheel turns with the thumb. Angles mean little at the hub, so there a sideways slide steers.
+      const rim = smooth(0.2, 0.45, Math.min(Math.hypot(x - cx, y - cy), Math.hypot(nx - cx, ny - cy)) / R);
+      const swing = wrapPi(Math.atan2(ny - cy, nx - cx) - Math.atan2(y - cy, x - cx));
+      // Clamped as it goes, so turning back from full lock answers at once.
+      turn = clamp(turn + lerp((nx - x) / (R * 0.7), swing, rim), -LOCK, LOCK); x = nx; y = ny;
+      const u = turn / LOCK; T.steer = Math.round(Math.sign(u) * Math.pow(Math.abs(u), 1.2) * 100) / 100;
+      wheel.style.transform = `rotate(${turn}rad)`;
+    });
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, end); // the HUD can hide under the thumb
     for (const k of ['boost', 'brake']) { const b = root.querySelector(`[data-t=${k}]`); const set = v => e => { if (k === 'boost' && v && !T[k] && !this.boostKeys.size) this.presses++; T[k] = v; b.classList.toggle('on', v); e.preventDefault(); }; b.addEventListener('pointerdown', set(true)); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, set(false)); }
   }
   /** Merge keyboard, gamepad and touch into one set of controls. */
@@ -48,7 +67,7 @@ export class Input {
     // Preserve quick taps even when the button is up before the next frame.
     out.boostPresses = Math.min(2, this.presses);
     this.presses = 0;
-    out.steer = steer; out.throttle = thr; out.brake = brk; out.drift = drift; out.boost = boost; this.back = back; return out;
+    out.steer = steer; out.direct = this.isTouch && steer === T.steer; out.throttle = thr; out.brake = brk; out.drift = drift; out.boost = boost; this.back = back; return out;
   }
   gamepad() { try { for (const g of navigator.getGamepads?.() || []) if (g?.connected && g.mapping === 'standard') return g; } catch { /* blocked inside some frames */ } return null; }
   /** Edge-triggered gamepad buttons for menus. */

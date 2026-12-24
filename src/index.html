@@ -36,7 +36,7 @@
       <span class="driveKeys"><kbd>WASD</kbd> Drive</span>
       <span class="driveKeys"><kbd>↓</kbd> + steer to drift</span>
       <span class="driveKeys"><kbd>Space</kbd> Tap to boost</span>
-      <span class="touchKeys">Slide to steer · Tap Drift in bends · Tap Boost on straights</span>
+      <span class="touchKeys">Turn the wheel to steer · Tap Drift in bends · Tap Boost on straights</span>
       <span id="tourBest"></span>
     </div>
   </section>
@@ -139,7 +139,7 @@
     <h2>Settings</h2>
     <div class="fields" id="fields"></div>
     <div class="keys"><h3>Controls</h3><dl>
-      <div class="touchOnly"><dt>Steer</dt><dd>Slide your left thumb. The car accelerates for you.</dd></div>
+      <div class="touchOnly"><dt>Steer</dt><dd>Turn the wheel with your left thumb. The car accelerates for you.</dd></div>
       <div class="touchOnly"><dt>Drift</dt><dd>Hold Drift while steering</dd></div>
       <div class="touchOnly"><dt>Boost</dt><dd>Tap Boost. Drift on a straight to cancel.</dd></div>
       <div class="keysOnly"><dt>Steer, accelerate, brake</dt><dd>Arrow keys or WASD</dd></div>
@@ -181,7 +181,11 @@
   <div id="map"><canvas width="300" height="300"></canvas><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="speed"><b id="hSpeed">0</b><span id="hUnit"></span><div class="rev"><i id="hRev"></i></div></div>
 </div>
-<div id="touch"><div data-t="steer"><i><b></b></i></div><button data-t="brake">Drift</button><button data-t="boost">Boost</button></div>
+<div id="touch"><div data-t="steer"><i><b><svg viewBox="0 0 100 100" aria-hidden="true">
+  <circle class="rim" cx="50" cy="50" r="42"/><circle class="edge" cx="50" cy="50" r="48.4"/><circle class="edge" cx="50" cy="50" r="35.6"/>
+  <path class="spoke" d="M16 45h24l4 6-6 8H17q-2-7-1-14zM84 45H60l-4 6 6 8h21q2-7 1-14zM43 60h14l3 24q-10 3-20 0z"/>
+  <path class="grip" d="M9.2 60a42 42 0 0 1 3.6-29M90.8 60a42 42 0 0 0-3.6-29"/><path class="noon" d="M44.2 8.4a42 42 0 0 1 11.6 0"/>
+  <circle class="hub" cx="50" cy="51" r="13"/><path class="sun" d="M42 52a8 8 0 0 1 16 0zm-2 2h20v1.6H40zm4 3.4h12V59H44z"/></svg></b></i></div><button data-t="brake">Drift</button><button data-t="boost">Boost</button></div>
 <button id="musicBtn" aria-label="Music" aria-pressed="true" title="Music on or off (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5 20 2v13.2a3.3 3.3 0 1 1-2.4-3.2V7.1L11.4 8.5v9.3A3.3 3.3 0 1 1 9 14.6z"/><path class="slash" d="M3 2.5 21.5 21"/></svg></button>
 <button id="pauseBtn" aria-label="Pause"><i></i><i></i></button>
 

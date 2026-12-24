@@ -45,6 +45,7 @@ export class Race {
     input.brake = clamp(number(data.brake));
     input.steer = clamp(number(data.steer), -1, 1);
     input.drift = data.drift === true;
+    input.direct = data.direct === true;
     const down = data.boost === true;
     const presses = data.boostPresses === 2 ? 2 : data.boostPresses === 1 || (down && !input.boost) ? 1 : 0;
     if (this.time >= 0) input.boostPresses = Math.min(2, (input.boostPresses || 0) + presses);

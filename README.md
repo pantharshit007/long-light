@@ -29,7 +29,7 @@ The computer runs the race clock, collisions, boost pickups and finish order. Th
 | Back on the road, menu | R, Esc | —, Menu |
 
 On phones and tablets the game is always landscape. It goes full screen and locks sideways where the browser allows it. Where it can't, such as on iPhone or with rotation lock on, the picture turns itself, so just hold the phone sideways. Only the LAN join form stays upright, for typing. Turn full screen off in Settings.
-The car accelerates automatically. Put your left thumb anywhere on the left half and slide to steer. Use Drift and Boost on the right.
+The car accelerates automatically. Turn the steering wheel with your left thumb. It comes to your thumb if you land beside it. Use Drift and Boost on the right.
 Steering help in Settings leans the car into bends and eases it off walls.
 
 ## Finding speed
