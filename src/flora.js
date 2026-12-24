@@ -95,7 +95,7 @@ export function foliageMaterial(tex) {
 }
 
 export function buildFlora(course, t, terrain, quality) {
-  const r = rng(course.seed * 7 + 1), group = new THREE.Group(), mat = foliageMaterial(leafAtlas()), n = terrain.noise, E = t.edge, dens = quality === 'low' ? 0.55 : 1;
+  const r = rng(course.seed * 7 + 1), group = new THREE.Group(), mat = foliageMaterial(leafAtlas()), n = terrain.noise, E = t.edge, dens = quality.trees;
   const water = course.water ?? -999;
   const scatter = (count, o) => {
     const near = [], far = [], split = o.split ?? 46; let tries = count * 14;

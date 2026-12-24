@@ -25,8 +25,8 @@ export async function buildWorld(renderer, course, quality, tell = () => {}) {
   w.hazards = new Hazards(track);
   w.hazardView = new HazardView(w.hazards);
   g.add(w.hazardView.group);
-  w.pickups = new Pickups(course, track); g.add(w.pickups.group); g.add(makeSky()); g.add(w.weather = makeWeather(course.weather.type, Math.round(course.weather.count * (quality === 'low' ? 0.5 : 1)))); w.skids = new Skids(course.id === 'night' ? '#5b7690' : '#120f10'); g.add(w.skids.mesh);
-  const sun = w.sun = new THREE.DirectionalLight(course.sun.color, course.sun.power); sun.castShadow = true; const sh = sun.shadow; sh.mapSize.setScalar(quality === 'low' ? 1024 : 2048); w.span = quality === 'low' ? 60 : 85; Object.assign(sh.camera, { left: -w.span, right: w.span, top: w.span, bottom: -w.span, near: 1, far: 420 }); sh.bias = -0.0006; sh.normalBias = 0.06; sh.radius = 2.2; g.add(sun, sun.target);
+  w.pickups = new Pickups(course, track); g.add(w.pickups.group); g.add(makeSky()); g.add(w.weather = makeWeather(course.weather.type, Math.round(course.weather.count * (quality.weather)))); w.skids = new Skids(course.id === 'night' ? '#5b7690' : '#120f10'); g.add(w.skids.mesh);
+  const sun = w.sun = new THREE.DirectionalLight(course.sun.color, course.sun.power); sun.castShadow = true; const sh = sun.shadow; sh.mapSize.setScalar(quality.shadow); w.span = quality.span; Object.assign(sh.camera, { left: -w.span, right: w.span, top: w.span, bottom: -w.span, near: 1, far: 420 }); sh.bias = -0.0006; sh.normalBias = 0.06; sh.radius = 2.2; g.add(sun, sun.target);
   g.add(new THREE.HemisphereLight(course.hemi[0], course.hemi[1], course.hemi[2]));
   if (course.lamps) { w.lamp = new THREE.PointLight('#ffa95a', 0, 26, 1.6); w.head = new THREE.SpotLight('#ffe6bf', 170, 95, 0.46, 0.75, 1.5); w.head.castShadow = false; g.add(w.lamp, w.head, w.head.target); }
   await say(0.92, 'Polishing the cars'); const pm = new THREE.PMREMGenerator(renderer), es = envScene(course.hemi[1]); w.env = pm.fromScene(es, 0.01, 0.1, 100); pm.dispose(); es.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
