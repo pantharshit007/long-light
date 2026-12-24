@@ -27,17 +27,20 @@ export async function buildWorld(renderer, course, quality, tell = () => {}) {
   w.hazardView = new HazardView(w.hazards);
   g.add(w.hazardView.group); w.mirrored.push(w.hazardView.group);
   w.pickups = new Pickups(course, track); g.add(w.pickups.group); w.mirrored.push(...w.pickups.group.children); g.add(makeSky()); g.add(w.weather = makeWeather(course.weather.type, Math.round(course.weather.count * (quality.weather)))); w.skids = new Skids(course.id === 'night' ? '#5b7690' : '#120f10'); g.add(w.skids.mesh);
-  const sun = w.sun = new THREE.DirectionalLight(course.sun.color, course.sun.power); sun.castShadow = true; const sh = sun.shadow; sh.mapSize.setScalar(quality.shadow); w.span = quality.span; Object.assign(sh.camera, { left: -w.span, right: w.span, top: w.span, bottom: -w.span, near: 1, far: 420 }); sh.bias = -0.0006; sh.normalBias = 0.06; sh.radius = quality.soft || 2.2; g.add(sun, sun.target);
+  const sun = w.sun = new THREE.DirectionalLight(course.sun.color, course.sun.power); sun.castShadow = true; const sh = sun.shadow; Object.assign(sh.camera, { near: 1, far: 420 }); sh.bias = -0.0006; sh.normalBias = 0.06; g.add(sun, sun.target);
   g.add(new THREE.HemisphereLight(course.hemi[0], course.hemi[1], course.hemi[2]));
   if (course.lamps) { w.lamp = new THREE.PointLight('#ffa95a', 0, 26, 1.6); w.head = new THREE.SpotLight('#ffe6bf', 170, 95, 0.46, 0.75, 1.5); w.head.castShadow = false; g.add(w.lamp, w.head, w.head.target); }
   await say(0.92, 'Polishing the cars'); const pm = new THREE.PMREMGenerator(renderer), es = envScene(course.hemi[1]); w.env = pm.fromScene(es, 0.01, 0.1, 100); pm.dispose(); es.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
-  const texel = 2 * w.span / sh.mapSize.x, R = new THREE.Vector3(), Up = new THREE.Vector3(), c = new THREE.Vector3(), D = U.uSunDir.value; R.crossVectors(new THREE.Vector3(0, 1, 0), D).normalize(); Up.crossVectors(D, R);
-  U.uWet.value = course.day?.sky === 'rain' ? 1 : 0; U.uThaw.value = 1; U.uMist.value = (course.mist ?? { dawn: 0.0016, noon: 0.0007, dusk: 0.0013, night: 0.0011 }[visual.id]) * ({ rain: 1.4, frost: 1.4, sand: 2.2 }[course.day?.sky] || 1);
+  let texel; const R = new THREE.Vector3(), Up = new THREE.Vector3(), c = new THREE.Vector3(), D = U.uSunDir.value; R.crossVectors(new THREE.Vector3(0, 1, 0), D).normalize(); Up.crossVectors(D, R);
+  w.shade = q => { // also runs when the Picture setting changes
+    if (sh.map && sh.mapSize.x !== q.shadow) { sh.dispose(); sh.map = null; } sh.mapSize.setScalar(q.shadow); sh.radius = q.soft || 2.2; const s = w.span = q.span; Object.assign(sh.camera, { left: -s, right: s, top: s, bottom: -s }); sh.camera.updateProjectionMatrix(); texel = 2 * s / q.shadow;
+  }; w.shade(quality);
+  U.uWet.value = course.day?.sky === 'rain' ? 1 : 0; U.uThaw.value = 1; U.uMist.value = (course.mist ?? { dawn: 0.011, noon: 0.0035, dusk: 0.0075, night: 0.005 }[visual.id]) * ({ rain: 1.4, frost: 1.4, sand: 2.2 }[course.day?.sky] || 1);
   // What the water and wet roads can mirror. The road, grass and sky are left out.
   g.children.forEach(o => { if (o.isLight) o.layers.enable(REFLECTS); }); for (const o of w.mirrored) reflective(o);
   w.update = (time, focus, camVel) => { // snap the shadow frustum to whole texels so edges do not crawl
     lm.update(time); w.weather.userData.cv.copy(camVel); const a = Math.round(focus.dot(R) / texel) * texel, b = Math.round(focus.dot(Up) / texel) * texel, d = focus.dot(D); c.copy(R).multiplyScalar(a).addScaledVector(Up, b).addScaledVector(D, d); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(D, 200);
   };
-  w.dispose = () => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) for (const x of Array.isArray(m) ? m : [m]) { for (const k of ['map', 'emissiveMap']) x[k]?.dispose?.(); x.dispose(); } if (o.isInstancedMesh) o.dispose(); if (o.isLight) o.dispose?.(); }); terrain.bakeTex.dispose(); terrain.heightTex.dispose(); w.env.dispose(); };
+  w.dispose = () => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) for (const x of Array.isArray(m) ? m : [m]) { for (const k of ['map', 'emissiveMap']) x[k]?.dispose?.(); x.dispose(); } if (o.isInstancedMesh) o.dispose(); if (o.isLight) o.dispose?.(); }); w.road.userData.info.dispose(); terrain.bakeTex.dispose(); terrain.heightTex.dispose(); w.env.dispose(); };
   return w;
 }

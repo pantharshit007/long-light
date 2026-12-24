@@ -34,7 +34,7 @@ export class Post {
       float z = eye(vUv); vec3 v = at(vUv, 1.), rd = normalize(mat3(uCamW)*v); float len = min(z*length(v), 150.), j = ign(gl_FragCoord.xy), n = float(uSteps); vec3 s = vec3(0.);
       float mu = max(dot(rd, uSunDir), 0.), ph = .10 + .36/pow(1.36 - 1.2*mu, 1.5)*.32, last = 0.;
       for (int i = 0; i < uSteps; i++) {
-        float a = (float(i) + j)/n, d = len*a*a, st = len*(2.*a)/n; vec3 p = cameraPosition + rd*d; vec2 g = (p.xz - uBakeP.xy)*uBakeP.z;
+        float a = (float(i) + j)/n, d = len*a*a, st = len*(2.*a)/n; vec3 p = uCamW[3].xyz + rd*d; /* cameraPosition is the flat full-screen camera here */ vec2 g = (p.xz - uBakeP.xy)*uBakeP.z;
         float up = p.y - texture2D(tGround, g).r, den = exp(-max(up, 0.)*.16)*(.35 + 1.3*nz(p.xz*.009 + uTime*vec2(.006, .003)).r*nz(p.xz*.03 - uTime*vec2(.004, .009) + p.y*.02).a*2.);
         vec3 q = (uShadowM*vec4(p, 1.)).xyz; vec2 e = abs(q.xy - .5); float lit = max(e.x, e.y) < .5 && q.z < 1. ? texture(tShadow, q) : 1.; lit *= baked(p).x;
         s += den*st*exp(-d*.008)*(uSunCol*uSunK*ph*lit + uAir);
@@ -66,7 +66,7 @@ export class Post {
   /** Which of the depth-based effects to draw. Turning one off frees its buffers at the next resize. */
   effects(q) { if (this.fx?.ao === q.ao && this.fx.fog === q.fog) return; this.fx = { ao: q.ao, fog: q.fog }; this.w = 0; }
   size(w, h, scale, samples) {
-    w = Math.max(2, Math.round(w * scale)); h = Math.max(2, Math.round(h * scale)); if (this.w === w && this.h === h && this.samples === samples && this.main) return; this.w = w; this.h = h; this.samples = samples; this.main?.depthTexture?.dispose(); for (const t of [this.main, this.ao, this.ao2, this.fog, this.fog2, this.shaft, ...this.down, ...this.up]) t?.dispose();
+    w = Math.max(2, Math.round(w * scale)); h = Math.max(2, Math.round(h * scale)); if (this.w === w && this.h === h && this.samples === samples && this.main) return; this.w = w; this.h = h; this.samples = samples; this.main?.depthTexture?.dispose(); this.depth.tDepth.value = null; for (const t of [this.main, this.ao, this.ao2, this.fog, this.fog2, this.shaft, ...this.down, ...this.up]) t?.dispose();
     const rt = (a, b, o = {}) => new THREE.WebGLRenderTarget(a, b, { type: THREE.HalfFloatType, depthBuffer: false, ...o }); const fx = this.fx || {}, deep = fx.ao || fx.fog; this.main = rt(w, h, { depthBuffer: true, samples, ...(deep && { depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) }) });
     const pair = (on, a, b) => on ? [rt(a, b), rt(a, b)] : [null, null]; [this.ao, this.ao2] = pair(fx.ao, w >> 1, h >> 1); [this.fog, this.fog2] = pair(fx.fog, w >> 2, h >> 2); this.down = []; this.up = []; let a = w, b = h;
     for (let i = 0; i < LEVELS; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.down.push(rt(a, b)); if (i < LEVELS - 1) this.up.push(rt(a, b)); } this.shaft = rt(w >> 2, h >> 2);

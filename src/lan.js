@@ -216,7 +216,7 @@ export class Lan {
     this.frame = this.prev = null;
     g.kind = 'lan';
     g.tour = null;
-    g.startRace(this.room.players);
+    g.startRace(this.room.players); g.ui.brief('', ''); // the room has already shown the day
     this.sent = null;
     this.racing = true;
     g.phase = 'count';

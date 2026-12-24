@@ -13,6 +13,7 @@ export function layPickups(t, seed = 1) {
     for (let o = -30; o <= 30; o += 3) { const c = Math.round((i + phase) * t.N / n) + o; let k = 0; for (let j = -8; j <= 22; j += 3) k = Math.max(k, Math.abs(t.k[mod(c + j, t.N)])); if (k + Math.abs(o) * 1e-5 < score) { score = k + Math.abs(o) * 1e-5; best = c; } }
     // Keep the landing gap and its gold approach markings clear of canisters.
     if (t.routes.some(r => Math.abs((mod(best, t.N) + 8 - r.start) * t.ds) < 80)) best -= Math.round(110 / t.ds);
+    if (t.course.phase && t.routes.some(r => Math.abs((mod(best, t.N) + 8 - r.start) * t.ds) < 50)) best -= Math.round(110 / t.ds); // just past a fork, one step back lands on the approach. Classic keeps its original layout
     if (big) { const l = t.line[mod(best, t.N)]; out.push({ f: mod(best, t.N), lat: (l > 0 ? -1 : 1) * (t.W - 1.3), big }); }
     else { for (let j = 0; j < 3; j++) { const f = mod(best + j * 8, t.N); out.push({ f, lat: clamp(t.line[f] + side * 2.7, -t.W + 1.4, t.W - 1.4), big }); } side = -side; }
   }

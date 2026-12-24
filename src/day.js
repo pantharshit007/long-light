@@ -42,8 +42,8 @@ export function makeDay(seed, course) {
   return { seed, reverse, sky, phase, rival, goal: pick(goals) };
 }
 export const goalText = day => GOALS[day.goal].text(GOALS[day.goal].need, day.rival);
-/** Two days with the same key are the same road to drive, even if the goal differs. */
-export const dayKey = (id, d) => `${id}|${d.reverse ? 'r' : 'f'}|${d.sky}|${d.phase.toFixed(4)}`;
+/** Two days with the same key are the same road to drive, even if the goal differs. Slippery patches are placed by the seed. */
+export const dayKey = (id, d) => `${id}|${d.reverse ? 'r' : 'f'}|${d.sky}|${d.phase.toFixed(4)}${d.sky === 'clear' ? '' : '|' + d.seed}`;
 /** Lap records are kept apart by direction and weather. Classic records keep their old name. */
 export const recordKey = (id, d) => id + (d.reverse ? '.reverse' : '') + (d.sky === 'clear' ? '' : '.' + d.sky);
 export const describe = d => [d.reverse && 'Reversed', SKIES[d.sky].name].filter(Boolean).join(' · ');

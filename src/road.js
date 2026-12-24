@@ -108,7 +108,7 @@ export function buildRoad(course, t, terrain) {
   });
   const X = [-E - 4.5, -E - 0.2, -W - 0.5, -W, -W * 0.5, 0, W * 0.5, W, W + 0.5, E + 0.2, E + 4.5], H = [-3, -0.1, -0.03, 0.02, 0.04, 0.06, 0.04, 0.02, -0.03, -0.1, -3];
   chunks(t, 14, (a, n) => { const m = new THREE.Mesh(sweep(t, a, n, X.map((x, i) => [x, H[i]])), mat); m.receiveShadow = true; group.add(m); });
-  group.userData.roadMat = mat;
+  group.userData.roadMat = mat; group.userData.info = infoTex;
 
   /* barriers */
   const solid = propMat({ side: THREE.DoubleSide }), metal = propMat({ metalness: 0.75, roughness: 0.38, envMapIntensity: 1, side: THREE.DoubleSide });

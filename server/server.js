@@ -74,7 +74,7 @@ export function createHost(html) {
         if (room.players.some(o => o.name.toLowerCase() === name.toLowerCase())) return error('That name is taken. Pick another.');
       }
       let paint = index(m.paint, LIVERIES);
-      while (room.players.some(o => o.paint === paint)) paint = (paint + 1) % LIVERIES.length;
+      if (room.players.some(o => o.paint === paint)) paint = LIVERIES.findIndex((l, i) => !l.suns && !room.players.some(o => o.paint === i)); // eight paints are open to all, one per grid spot
       Object.assign(p, { room, name, ready: false, car: index(m.car, CARS), paint, help: m.help !== false });
       room.players.push(p);
       send(p, { type: 'joined', id: p.id, addresses: addresses(), port: server.address().port });
