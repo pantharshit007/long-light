@@ -3,15 +3,18 @@ import { Driver, PACE } from './physics.js';
 
 /* Seven regulars, each with one habit you can learn and use. */
 export const RIVALS = {
-  Ines: { dry: 0.008, slick: 0.9 }, // Quickest on a dry road, careful on a slippery one.
-  Tomo: { dry: -0.004, slick: 1.12 }, // Barely lifts in the wet.
-  Wren: { forks: true, forkCost: 0.0066 }, // Takes every shortcut going.
-  Bela: { covers: true, dry: 0.002 }, // Covers the inside line. Pass on the outside.
-  Oskar: { late: 2.6, errs: true, dry: 0.004 }, // Brakes late, and runs wide on the last lap.
+  Sam: { dry: 0.008, slick: 0.9 }, // Quickest on a dry road, careful on a slippery one.
+  Elon: { dry: -0.004, slick: 1.12 }, // Barely lifts in the wet.
+  Mark: { forks: true, forkCost: 0.0066 }, // Takes every shortcut going.
+  Sundar: { covers: true, dry: 0.002 }, // Covers the inside line. Pass on the outside.
+  Jensen: { late: 2.6, errs: true, dry: 0.004 }, // Brakes late, and runs wide on the last lap.
   Yuki: { saves: true, dry: 0.018 }, // Saves boost for the last lap.
   Dario: { launch: true, fade: 0.014, dry: 0.014 }, // Fast off the line, fades later.
 };
 export const NAMES = Object.keys(RIVALS);
+const FULL = { Sam: 'Sam Altman', Elon: 'Elon Musk', Mark: 'Mark Zuckerberg', Sundar: 'Sundar Pichai', Jensen: 'Jensen Huang', Dario: 'Dario Amodei' };
+/** First and last name where there is room for both. Anyone else is called what they are called. */
+export const fullName = name => FULL[name] || name;
 
 /** The order they line up in and how quick each one is today. */
 export function lineup(day, seed, skill) {

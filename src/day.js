@@ -29,16 +29,16 @@ export const shuffle = () => 1 + Math.floor(Math.random() * MAX_SEED);
 export const validSeed = n => Number.isInteger(n) && n >= 0 && n <= MAX_SEED;
 
 /* Whoever suits the day's weather is a touch quicker. It is not shown. */
-const WATCH = { clear: ['Ines', 'Dario', 'Yuki', 'Bela'], rain: ['Tomo', 'Tomo', 'Oskar'], frost: ['Bela', 'Yuki', 'Tomo'], sand: ['Oskar', 'Dario', 'Bela'] };
+const WATCH = { clear: ['Sam', 'Dario', 'Yuki', 'Sundar'], rain: ['Elon', 'Elon', 'Jensen'], frost: ['Sundar', 'Yuki', 'Elon'], sand: ['Jensen', 'Dario', 'Sundar'] };
 
 export function makeDay(seed, course) {
-  if (!seed) return { seed: 0, reverse: false, sky: 'clear', phase: 0, rival: 'Ines', goal: 'clean' };
+  if (!seed) return { seed: 0, reverse: false, sky: 'clear', phase: 0, rival: 'Sam', goal: 'clean' };
   let h = seed; for (const ch of course.id) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193);
   const r = rng(h), pick = list => list[Math.floor(r() * list.length)];
   const reverse = r() < 0.45, sky = r() < 0.34 ? 'clear' : pick(CLIMATE[course.id]);
   // A clear, forward day keeps the original layout, so lap records there stay comparable.
   const phase = reverse || sky !== 'clear' ? 0.12 + r() * 0.76 : 0;
-  const rival = pick(course.routes ? [...WATCH[sky], 'Wren'] : WATCH[sky]);
+  const rival = pick(course.routes ? [...WATCH[sky], 'Mark'] : WATCH[sky]);
   const goals = ['clean', 'drift', 'pass', 'perfect', 'podium', ...(course.routes ? ['route'] : []), ...(sky === 'rain' || sky === 'frost' ? ['slide', 'slide'] : [])];
   return { seed, reverse, sky, phase, rival, goal: pick(goals) };
 }

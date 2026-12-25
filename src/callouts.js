@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { stage } from './stage.js';
+import { fullName } from './rivals.js';
 
 /* Labels for the two cars nearest to you: a small box off to one side, with a dotted line down to the car. The box and
    its line have a fixed shape, so a frame only moves one element. */
@@ -30,7 +31,7 @@ export class Callouts {
     }
     const near = seen.sort((a, b) => a.d - b.d).slice(0, SHOWN); this.cars = near.map(s => s.c);
     for (const t of this.tags) if (t.car && !this.cars.includes(t.car)) { t.car = null; t.spot = null; t.el.className = 'call'; }
-    for (const s of near) if (!this.tags.some(t => t.car === s.c)) { const t = this.tags.find(t => !t.car); t.car = s.c; t.spot = null; t.name.textContent = s.c.name; t.text = ''; for (const d of t.dots) d.style.fill = s.c.livery?.c[0] || ''; }
+    for (const s of near) if (!this.tags.some(t => t.car === s.c)) { const t = this.tags.find(t => !t.car); t.car = s.c; t.spot = null; t.name.textContent = this.small ? s.c.name : fullName(s.c.name); t.text = ''; for (const d of t.dots) d.style.fill = s.c.livery?.c[0] || ''; }
     /* A box keeps its spot while that is clear. If not, it takes the first clear one: outwards, then the other side, then
        lower down, then higher up. With no room anywhere it goes away. */
     const small = this.small, line = small ? 45 : 63, tall = small ? 18 : 24, up = q => (small ? [37, 70, 10] : [53, 101, 14])[q], taken = [];

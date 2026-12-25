@@ -16,7 +16,7 @@ import { Audio } from './audio.js';
 import { CAMERAS, UI, $ } from './ui.js';
 import { stage } from './stage.js';
 import { tierFor, Scaler } from './quality.js';
-import { NAMES, lineup } from './rivals.js';
+import { NAMES, fullName, lineup } from './rivals.js';
 import { makeDay, courseFor, dayKey, recordKey, today, shuffle, describe, goalText, targets, sunCount, GOALS, SKIES } from './day.js';
 import { Mirror, reflective } from './mirror.js';
 import { Traffic } from './traffic.js';
@@ -265,7 +265,7 @@ class Game {
     this.cutAt = next;
     if (!cut) return;
     if (!this.me.out && active.length > 1) {
-      this.ui.toast(cut.name + ' eliminated', 1300);
+      this.ui.toast(fullName(cut.name) + ' eliminated', 1300);
       this.audio.chime(true);
       return;
     }
@@ -277,7 +277,7 @@ class Game {
     this.audio.chime(win);
     this.ui.results(win ? 'Last car standing' : ORD(this.pos) + ' place',
       this.world.course.name + ' · ' + (win ? 'All seven rivals eliminated' : 'Standings at ' + fmtTime(this.raceT)),
-      rows.map((c, i) => ({ me: c === this.me, cells: [i + 1, c.name,
+      rows.map((c, i) => ({ me: c === this.me, cells: [i + 1, fullName(c.name),
         c.out ? 'Out · ' + fmtTime((rows.length + 1 - c.out) * CUT_INTERVAL) : win ? 'Winner' : 'Racing'] })),
       'Next course', true, this.seed !== 0, store.get('suns', {})[this.world.course.id], this.earned && `New paint: ${this.earned}`);
     this.ui.show('results');
@@ -304,11 +304,11 @@ class Game {
   }
   finishUp() {
     if (this.chase) return this.chaseUp(); this.phase = 'done'; const N = this.world.track.N, c = this.world.course, ui = this.ui; const rows = this.order.map(k => ({ k, t: k.done ?? this.raceT + (LAPS * N - k.progress) * this.world.track.ds / 52 })).sort((a, b) => a.t - b.t), win = rows[0].t, pos = this.finalPos;
-    if (this.tour) rows.forEach((r, i) => { this.tour.pts[r.k.name] += POINTS[i]; }); const cells = rows.map((r, i) => ({ me: r.k === this.me, cells: [i + 1, r.k.name, i ? '+' + (r.t - win).toFixed(2) : fmtTime(r.t), ...(this.tour ? ['+' + POINTS[i]] : [])] })), best = Math.min(...this.laps);
+    if (this.tour) rows.forEach((r, i) => { this.tour.pts[r.k.name] += POINTS[i]; }); const cells = rows.map((r, i) => ({ me: r.k === this.me, cells: [i + 1, fullName(r.k.name), i ? '+' + (r.t - win).toFixed(2) : fmtTime(r.t), ...(this.tour ? ['+' + POINTS[i]] : [])] })), best = Math.min(...this.laps);
     const T = this.tally; if (pos === 1) this.award('win');
     if (!T.done && (this.day.goal === 'clean' ? !T.hurt : this.day.goal === 'podium' && pos <= 3)) { T.done = true; this.award('goal'); }
     const suns = store.get('suns', {})[c.id], note = [this.goalLine() + (T.done ? '' : ' · missed'), this.earned && `New paint: ${this.earned}`].filter(Boolean).join('. ');
-    if (this.tour && this.tour.i === 3) { const st = Object.entries(this.tour.pts).sort((a, b) => b[1] - a[1] || (a[0] === 'You' ? -1 : 1)), p = st.findIndex(x => x[0] === 'You') + 1, mine = this.tour.pts.You, old = store.get('tour', null); if (!old || mine > old.pts) store.set('tour', { pts: mine, pos: p }); ui.results(p === 1 ? 'The day is yours' : `${ORD(p)} for the day`, `You finished ${ORD(pos)} at ${c.name} and ${mine} points in all.`, st.map(([n, v], i) => ({ me: n === 'You', cells: [i + 1, n, v + (v === 1 ? ' point' : ' points')] })), null, false, false, suns, note); }
+    if (this.tour && this.tour.i === 3) { const st = Object.entries(this.tour.pts).sort((a, b) => b[1] - a[1] || (a[0] === 'You' ? -1 : 1)), p = st.findIndex(x => x[0] === 'You') + 1, mine = this.tour.pts.You, old = store.get('tour', null); if (!old || mine > old.pts) store.set('tour', { pts: mine, pos: p }); ui.results(p === 1 ? 'The day is yours' : `${ORD(p)} for the day`, `You finished ${ORD(pos)} at ${c.name} and ${mine} points in all.`, st.map(([n, v], i) => ({ me: n === 'You', cells: [i + 1, fullName(n), v + (v === 1 ? ' point' : ' points')] })), null, false, false, suns, note); }
     else if (this.tour) { const st = Object.entries(this.tour.pts).sort((a, b) => b[1] - a[1]), p = st.findIndex(x => x[0] === 'You') + 1, nx = COURSES[this.tour.i + 1]; cells.forEach((r, i) => r.cells.push(this.tour.pts[rows[i].k.name] + (this.tour.pts[rows[i].k.name] === 1 ? ' point' : ' points'))); ui.results(pos === 1 ? 'First' : ORD(pos), `Best lap ${fmtTime(best)}. You are ${ORD(p)} for the day.`, cells, `On to ${nx.name}, ${nx.hour}`, false, false, suns, note); }
     else ui.results(pos === 1 ? 'You win' : ORD(pos), `Best lap ${fmtTime(best)} at ${c.name}.`, cells, 'Next course', true, this.seed !== 0, suns, note); ui.show('results');
   }

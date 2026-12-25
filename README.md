@@ -44,7 +44,7 @@ A day sets:
 - **Direction.** Any road can run in reverse.
 - **Weather.** Rain leaves standing water that splashes up as you hit it, frost puts ice in the bends that melts as the race goes on, and blown sand covers one side of the road. Slippery patches cut your grip but pay extra charge if you drift through them. Rivals see them coming too.
 - **Canisters, ramps and barrels**, which move around the road.
-- **Rivals who suit it.** Ines is quickest on a dry road and careful on a slippery one. Tomo barely lifts in the wet. Wren takes every shortcut. Bela covers the inside line. Oskar brakes late and runs wide on the last lap. Yuki saves boost for the last lap. Dario is fast off the line and fades.
+- **Rivals who suit it.** Sam is quickest on a dry road and careful on a slippery one. Elon barely lifts in the wet. Mark takes every shortcut. Sundar covers the inside line. Jensen brakes late and runs wide on the last lap. Yuki saves boost for the last lap. Dario is fast off the line and fades.
 - **A goal**, such as three clean passes or a race without damage. Your progress shows next to the clock.
 
 On a computer the speed dial and boost bar are at the bottom right. On a phone the speed is at the top, in the hollow of a curved boost bar, with the clock beside it and the map below the buttons.
