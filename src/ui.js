@@ -86,8 +86,7 @@ export class UI {
   hud(on) { document.body.classList.toggle('hud', on); }
   /** Messages wait for the countdown to clear, so the two never share the screen. */
   /** A short message. One marked `keep` stays its full time: only another like it replaces it. */
-  /** The dots on the camera button say which of the three views is on. */
-  camera(n) { const b = $('#camBtn'); b.dataset.cam = n; b.setAttribute('aria-label', `Change camera, now ${CAMERAS[n]}`); }
+  camera(n) { $('#camBtn').setAttribute('aria-label', `Change camera, now ${CAMERAS[n]}`); }
   toast(t, ms = 1500, keep = false) { if (!keep && performance.now() < (this.kept || 0)) return; clearTimeout(this.tw); const wait = (this.countEnd || 0) - performance.now(); if (wait > 0) { this.tw = setTimeout(() => this.toast(t, ms, keep), wait + 60); return; } this.kept = keep ? performance.now() + ms : 0; const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => e.classList.remove('on'), ms); }
   count(t) { this.kept = 0; const e = $('#count'); e.textContent = t; e.classList.remove('pop'); void e.offsetWidth; clearTimeout(this.ct); clearTimeout(this.tw); this.countEnd = 0; $('#toast').classList.remove('on'); if (!t) return; e.classList.add('pop'); this.countEnd = performance.now() + 850; this.ct = setTimeout(() => { e.classList.remove('pop'); e.textContent = ''; }, 850); }
   /** The speed dial. The scale is drawn once for each unit; after that only two numbers change. */
@@ -132,7 +131,7 @@ export class UI {
       const d = D[n++]; if (!d) return; if (d.className !== cls) d.className = cls; if (d.bg !== bg) d.style.background = d.bg = bg; d.style.transform = `translate(${x.toFixed(2)}cqw, ${y.toFixed(2)}cqw)`;
     };
     if (ghost) dot(ghost, 'gh', ''); for (const o of cars) if (o !== me && !o.out && !o.left && !o.tossed) dot(o, near.includes(o) ? 'on near' : o.police ? 'on cop' : 'on', o.police ? '' : o.livery?.c[0] || '#fff', o.police); dot(me, 'me', ''); if (traffic) for (const v of traffic.list) if (!v.tossed) dot(v, 'on way', ''); while (n < D.length) { if (D[n].className) D[n].className = ''; n++; }
-    $('#map > b').style.transform = `translate(${(50 + 46 * sn).toFixed(2)}cqw, ${(50 - 46 * cs).toFixed(2)}cqw) translate(-50%, -50%)`;
+    $('#map > b').style.transform = `translate(${(50 + 41 * sn).toFixed(2)}cqw, ${(50 - 41 * cs).toFixed(2)}cqw) translate(-50%, -50%)`;
   }
 }
 export { $, fmtTime, store };

@@ -47,9 +47,11 @@ A day sets:
 - **Rivals who suit it.** Sam is quickest on a dry road and careful on a slippery one. Elon barely lifts in the wet. Mark takes every shortcut. Sundar covers the inside line. Jensen brakes late and runs wide on the last lap. Yuki saves boost for the last lap. Dario is fast off the line and fades.
 - **A goal**, such as three clean passes or a race without damage. Your progress shows next to the clock.
 
-On a computer the speed dial and boost bar are at the bottom right. On a phone the speed is at the top, in the hollow of a curved boost bar, with the clock beside it and the map below the buttons.
+On a computer the speed dial and boost bar are at the bottom right. On a phone the speed is at the top, over the boost bar, with the clock and your goal in small windows on either side and the map below the buttons. The arc around the map is your health.
 
-During a race the two cars nearest to you are named on the road, with their place and how far off they are, and ringed on the map.
+The Brake button on a phone works like the down arrow: it stops the car, reverses it once it stands still, and drifts when you steer.
+
+On a computer the two cars nearest to you are named on the road during a race, with their place and how far off they are, and ringed on the map.
 
 Each road has three suns: win a race, beat the target lap and complete a goal. Suns open four extra paints. Every car and road is open from the start. Lap records and ghosts are kept separately for each direction and kind of weather.
 

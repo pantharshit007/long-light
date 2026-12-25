@@ -234,8 +234,7 @@ body.inRoom #hList li { grid-template-columns: 1.3em 8em auto; gap: .35em; }
 }
 #musicBtn, #pauseBtn { right: max(var(--corner), var(--sr)); }
 #camBtn { position: fixed; z-index: 3; right: calc(max(var(--corner), var(--sr)) + 100px); width: 44px; height: 44px; display: none; place-items: center; } body.hud #camBtn { display: grid; }
-#camBtn svg { width: 26px; height: 26px; fill: var(--paper); fill-rule: evenodd; filter: drop-shadow(0 1px 5px #0007); } #camBtn .pip { opacity: .38; }
-#camBtn[data-cam='0'] .pip:nth-of-type(2), #camBtn[data-cam='1'] .pip:nth-of-type(3), #camBtn[data-cam='2'] .pip:nth-of-type(4) { opacity: 1; fill: var(--accent); }
+#camBtn svg { width: 26px; height: 26px; fill: var(--paper); filter: drop-shadow(0 1px 5px #0007); }
 body.hud #musicBtn { right: calc(max(var(--corner), var(--sr)) + 50px); }
 :is(#musicBtn,#pauseBtn,#camBtn,.utility):is(:hover,:focus-visible,.sel) { background: var(--ink); outline: 2px solid var(--accent); outline-offset: 1px; }
 .back { display: flex; align-items: center; gap: 12px; text-shadow: 0 1px 8px #130d23; top: max(var(--top), var(--st)); }
@@ -289,7 +288,7 @@ body.hud #musicBtn { right: calc(max(var(--corner), var(--sr)) + 50px); }
 #nitro.ripe .glass { fill: #0a5f8fb8; stroke: #e6fbff; stroke-width: 4; } #nitro.ripe .tray { fill: #22c7ff66; stroke: #e6fbff; } #nitro.ripe .speed { color: #d5f8ff; } #nitro.ripe .boost { transform: skewX(-18deg) scale(1.03, 1.6); }
 #nitro.ripe ~ #drift span { padding: .3em .9em .34em; background: #c9f6ff; color: #06263a; text-shadow: none; font-size: clamp(18px, 2.1cqw, 30px); font-weight: 850; transform: skewX(-8deg); box-shadow: 0 0 0 2px #22c7ff, 0 0 26px #22c7ffaa; }
 @keyframes press { to { box-shadow: 0 0 0 7px #e6fbffcc, 0 0 34px 10px #22c7ff; } }
-#hud:has(#nitro.ripe) ~ #touch [data-t=boost] { background: #c9f6ff; color: #06263a; border-color: #fff; transform: scale(1.12); animation: press .16s ease-out infinite alternate; }
+#hud:has(#nitro.ripe) ~ #touch [data-t=boost] { background: #fff; color: #06263a; border-color: #fff; transform: scale(1.14); animation: press .16s ease-out infinite alternate; }
 #hud:has(#nitro.brim) ~ #touch [data-t=boost] { border-color: #f0b8ff; box-shadow: 0 0 0 3px #a04dffcc, 0 0 20px #a04dff; } /* full: a double tap gives the full blast */
 @container stage (max-width: 640px) { #nitro.ripe ~ #drift span { font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { #nitro.ripe, #hud:has(#nitro.ripe) ~ #touch [data-t=boost] { animation: none; } }
@@ -362,7 +361,6 @@ body.hud #musicBtn { right: calc(max(var(--corner), var(--sr)) + 50px); }
   .location { gap: 7px; font-size: 14px; }
   .location svg { width: 32px; }
   .location time { padding-left: 7px; }
-  .clock span { font-size: 11px; }
   #sun { width: 36px; height: 36px; margin: -18px; }
   #day .stop span { font-size: 12px; }
 }
@@ -376,19 +374,21 @@ body.hud #musicBtn { right: calc(max(var(--corner), var(--sr)) + 50px); }
 }
 
 
-/* Keep car condition alongside the position, away from touch controls. */
-#health {
-  --condition: #71f1be;
-  grid-column: 1/-1; margin-top: 7px; width: 118px; padding: 5px 8px 8px;
-  position: relative; overflow: hidden; background: #100d20c9; font-size: 12px;
-  letter-spacing: .04em; text-transform: uppercase; font-weight: 720; text-shadow: none;
-  clip-path: polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%);
-}
-#health.damaged { --condition: #ffca61; }
-#health.critical { --condition: #ff7469; }
+/* Health is an arc hugging the map on the side that faces the road, full at the bottom end and draining from the top.
+   Ten notches of a tenth each. What a hit took glows red for a moment before it goes. */
+@property --hp { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --was { syntax: '<number>'; inherits: true; initial-value: 1; }
+#health { --condition: #6df59b; --was: var(--hp); --turn: 30deg; --span: 110deg; --thick: clamp(8px, .75cqw, 12px); position: absolute; inset: calc(-7px - var(--thick)); transition: --hp .15s, --was .5s .45s; }
+#health u, #health u::before { position: absolute; inset: 0; border-radius: 50%; }
+#health u { background: conic-gradient(from calc(var(--turn) - 1.6deg), #120d18d9 calc(var(--span) + 3.2deg), transparent 0); mask: radial-gradient(farthest-side, transparent calc(100% - var(--thick) - 4px), #000 calc(100% - var(--thick) - 3px)); }
+#health u::before { content: ''; inset: 2px; --lost: calc(var(--span) * (1 - var(--hp))); --seen: calc(var(--span) * (1 - var(--was)));
+  background: conic-gradient(from var(--turn), #ffffff30 var(--seen), #ff3b30 0 max(var(--seen), var(--lost)), var(--condition) 0 var(--span), transparent 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - var(--thick)), #000 calc(100% - var(--thick) + 1px)), repeating-conic-gradient(from var(--turn), transparent 0 .8deg, #000 0 calc(var(--span) / 10 - .8deg), transparent 0 calc(var(--span) / 10)); mask-composite: intersect; }
+#health strong { position: absolute; z-index: 4; left: 86%; top: 80%; display: flex; align-items: center; gap: 4px; padding: 3px 8px 3px 6px; border-radius: 99px; background: #120d18d9; color: var(--condition); font-size: clamp(12px, 1.15cqw, 17px); line-height: 1.1; font-weight: 800; font-style: oblique 8deg; text-shadow: none; }
+#health svg { width: .95em; height: .95em; fill: currentColor; }
+#health.damaged { --condition: #ffc23d; }
+#health.critical { --condition: #ff6a5c; } #health.critical strong { background: #c72e39; color: #fff; }
 #health.protected { --condition: #70dfff; }
-#hp { float: right; color: var(--condition); font-weight: 850; }
-#hpFill { position: absolute; inset: auto 0 0; height: 4px; background: var(--condition); transform-origin: left; transition: transform .15s; }
 #hList { margin-top: 28px; }
 #hLap.atRisk { color: #fff; background: #c72e39; }
 #repair:empty, #hud:has(#repair:not(:empty)) :is(#count,#toast) { display: none; }
@@ -413,7 +413,6 @@ body.hud #musicBtn { right: calc(max(var(--corner), var(--sr)) + 50px); }
   #day .stop { width: 11%; }
   #day .stop span { font-size: clamp(11px, 2.55cqw, 14px); }
   #day .stop span small { font-size: 11px; }
-  #health { width: 104px; font-size: 11px; }
 }
 @container stage (max-width: 760px) and (max-height: 560px) {
   .modes button { font-size: 2.1cqw; padding-inline: .68em; }
@@ -443,7 +442,7 @@ body.hud #musicBtn { right: calc(max(var(--corner), var(--sr)) + 50px); }
   #day .stop[data-route=keys] span { top: calc(50% + 70px); }
 }
 
-/* Phones and tablets. Thumbs own the lower corners: steering on the left half, Drift and Boost on
+/* Phones and tablets. Thumbs own the lower corners: steering on the left half, Brake and Boost on
    the right. Readouts sit along the top edge and in the gap between the thumbs. */
 #touch { display: none; }
 body.hud.touch #touch { display: block; position: absolute; inset: 0; touch-action: none; }
@@ -471,30 +470,43 @@ body.arrows #touch [data-t=arrows] { display: block; } body.arrows #touch [data-
 #touch button {
   --d: clamp(80px, 24cqh, 112px); position: absolute; width: var(--d); height: var(--d); border-radius: 50%;
   border: 2px solid #fff8; background: color-mix(in srgb, var(--ink) 55%, transparent); box-shadow: inset 0 0 0 5px #1d142445;
-  font-size: 17px; font-weight: 780; touch-action: none;
+  font-size: 16px; font-weight: 800; font-style: oblique 8deg; line-height: 1; touch-action: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
 }
+#touch button svg { width: 38%; fill: currentColor; } #touch [data-t=brake] { background: #17121fd9; } #touch [data-t=brake] svg { width: 34%; }
 #touch button::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; }
 #touch button.on { background: var(--accent); color: var(--ink); transform: scale(.95); }
-#touch [data-t=boost] { right: max(18px, var(--sr)); bottom: calc(max(20px, var(--sb)) + 44px); color: #e2f6ff; border-color: #8fdfff; background: #093063ae; }
-#touch [data-t=boost].on { background: #5bd5ff; color: #051428; }
+#touch [data-t=boost] { right: max(18px, var(--sr)); bottom: calc(max(20px, var(--sb)) + 44px); color: #06263a; border-color: #d5f7ff; background: #4fd0f4e0; box-shadow: inset 0 0 0 4px #0b3a5c99, 0 0 14px #22c7ff66; }
+#hud:has(#nitro.dry) ~ #touch [data-t=boost]:not(.on) { color: #cfeefa; border-color: #8fdfff88; background: #0c2c48c9; box-shadow: none; } /* nothing in the bar */
+#touch [data-t=boost].on { background: #e6fbff; color: #051428; }
 #touch [data-t=brake] { right: calc(max(18px, var(--sr)) + var(--d) + 14px); bottom: max(18px, var(--sb)); }
 
 body.touch #hList { display: none; }
 body.touch .place { grid-template-columns: max-content 1fr; left: max(var(--m), var(--sl)); top: max(14px, var(--st)); }
 body.touch .place b { font-size: clamp(54px, 15cqh, 92px); }
 body.touch #map { left: auto; right: max(var(--corner), var(--sr)); top: calc(max(var(--top), var(--st)) + 54px); bottom: auto; width: clamp(104px, 32cqh, 176px); }
-/* On a phone the speed stands at the top in the middle, in the hollow of a curved boost bar. The goal is to its left and the clock to its right. */
-body.touch #hud { --mid: 50cqw; --bar: clamp(150px, 31cqw, 320px); --row: max(11px, var(--st)); }
-@container stage (max-width: 760px) { body.touch #hud { --mid: calc(50cqw - 10px); --bar: 29cqw; } }
-@container stage (max-width: 640px) { body.touch #hud { --mid: calc(50cqw - 30px); --bar: 138px; } }
-body.touch #nitro { left: calc(var(--mid) - var(--bar) / 2); right: auto; top: var(--row); bottom: auto; width: var(--bar); height: 62px; aspect-ratio: auto; } body.touch #nitro :is(svg, .can, strong) { display: none; }
-body.touch .speed { left: 50%; top: 2px; width: max-content; transform: translateX(-50%); } body.touch .speed b { font-size: clamp(32px, 16.5cqw, 44px); }
-body.touch .speed span { position: absolute; left: calc(100% + 7px); bottom: 1px; margin: 0; font-size: 12px; } body.touch .speed span::before, body.touch .speed span::after { display: none; }
-body.touch .charge { display: block; left: 0; right: 0; bottom: 0; height: 41px; filter: drop-shadow(0 0 1px #0d0a16) drop-shadow(0 1px 2px #0d0a16aa); } body.touch .charge:has(.l1, .l2, .l3, .l4, .full) { filter: drop-shadow(0 0 1px #0d0a16) drop-shadow(0 0 7px var(--a)); } body.touch .charge:has(.now) { filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 10px #22c7ff); } body.touch #nitro.ripe { transform-origin: 50% 0; } body.touch #nitro.ripe .boost { transform: scale(1, 1.12); }
-body.touch .boost { height: 100%; transform: none; background: #0d0a1699; clip-path: polygon(0.0% 0.0%, 6.2% 12.0%, 12.5% 22.3%, 18.8% 31.1%, 25.0% 38.2%, 31.2% 43.8%, 37.5% 47.8%, 43.8% 50.2%, 50.0% 51.0%, 56.2% 50.2%, 62.5% 47.8%, 68.8% 43.8%, 75.0% 38.2%, 81.2% 31.1%, 87.5% 22.3%, 93.8% 12.0%, 100.0% 0.0%, 94.0% 42.0%, 88.5% 55.6%, 83.0% 67.4%, 77.5% 77.3%, 72.0% 85.5%, 66.5% 91.8%, 61.0% 96.4%, 55.5% 99.1%, 50.0% 100.0%, 44.5% 99.1%, 39.0% 96.4%, 33.5% 91.8%, 28.0% 85.5%, 22.5% 77.3%, 17.0% 67.4%, 11.5% 55.6%, 6.0% 42.0%); } body.touch .boost.got { transform: scale(1.04, 1.16); }
-body.touch .clock { left: 0; right: 0; top: var(--row); width: auto; height: 46px; margin: 0; } body.touch .clock > * { position: absolute; margin: 0; }
-body.touch .clock b { left: calc(var(--mid) + var(--bar) / 2 + 9px); top: 13px; font-size: clamp(17px, 2.5cqw, 25px); transform: rotate(-6deg); transform-origin: 0 100%; }
-body.touch .clock span { right: calc(100% - var(--mid) + var(--bar) / 2 + 9px); top: 8px; width: max-content; max-width: calc(var(--mid) - var(--bar) / 2 - max(var(--m), var(--sl)) - 116px); font-size: clamp(11px, 1.6cqw, 15px); line-height: 1.15; text-align: right; text-wrap: balance; transform: rotate(6deg); transform-origin: 100% 100%; }
+/* On a phone the speed stands at the top in the middle, over the boost bar. The frame rises at both ends into two small
+   windows, the clock on the left and the goal on the right, and the bar arches a little in the middle. */
+.frame, body:not(.touch) #hGoal { display: none; }
+body.touch #hud { --row: max(9px, var(--st)); --l: calc(max(var(--m), var(--sl)) + 112px); --r: calc(max(var(--corner), var(--sr)) + 154px); --bar: min(560px, 100cqw - var(--l) - var(--r), max(100cqw - 2 * var(--r), 340px)); --mid: min(50cqw, 100cqw - var(--r) - var(--bar) / 2); --h: clamp(56px, calc(var(--bar) * .145), 78px); }
+body.touch #nitro { --a: #ffe21a; --b: #ff971c; --rim: #ffdf1f; left: calc(var(--mid) - var(--bar) / 2); right: auto; top: var(--row); bottom: auto; width: var(--bar); height: var(--h); aspect-ratio: auto; }
+body.touch #nitro:is(.n1) { --a: #ff7a00; --b: #ffd98a; --rim: #ffb14a; } body.touch #nitro:is(.n2, .ripe) { --a: #22c7ff; --b: #f1fdff; --rim: #a8efff; } body.touch #nitro.n3 { --a: #e3170a; --b: #ff9a4a; --rim: #ff6a4a; } body.touch #nitro.n4 { --a: #c012ff; --b: #ffb3f4; --rim: #e89bff; } body.touch #nitro.brim { --rim: #d9a2ff; }
+body.touch #nitro :is(svg:not(.frame), .can, strong) { display: none; } body.touch .frame { display: block; }
+.frame path { vector-effect: non-scaling-stroke; } .frame .tab { fill: #0d0a16cc; } .frame .bed { fill: #0d0a16b3; } .frame .line { fill: none; stroke: var(--rim); stroke-width: 2.5; stroke-linejoin: round; }
+body.touch #nitro:is(.n1, .n2, .n3, .n4, .ripe, .brim) .frame .line { stroke-width: 3.5; filter: drop-shadow(0 0 5px var(--a)); } body.touch #nitro.ripe .line { stroke: #fff; } body.touch #nitro.ripe .bed { fill: #0a5f8f; }
+body.touch .speed { left: 50%; top: auto; bottom: 57%; width: max-content; transform: translateX(-50%); } body.touch .speed b { font-size: clamp(33px, 9.4cqw, 50px); }
+body.touch .speed span { position: absolute; left: calc(100% + 6px); bottom: 0; margin: 0; font-size: clamp(11px, 3cqw, 15px); } body.touch .speed span::before, body.touch .speed span::after { display: none; }
+body.touch .charge { display: block; inset: 0; height: auto; clip-path: polygon(9.6% 57.0%, 19.7% 52.6%, 29.8% 49.4%, 39.9% 47.5%, 50.0% 46.9%, 60.1% 47.5%, 70.2% 49.4%, 80.3% 52.6%, 90.4% 57.0%, 86.9% 90.6%, 77.7% 86.2%, 68.4% 83.1%, 59.2% 81.2%, 50.0% 80.6%, 40.8% 81.2%, 31.6% 83.1%, 22.3% 86.2%, 13.1% 90.6%); }
+body.touch .boost { position: absolute; left: 11.4%; right: 11.4%; top: 45%; bottom: 8%; width: auto; height: auto; overflow: visible; transform: skewX(-30deg); background: none; box-shadow: none; outline: none; } body.touch .boost i { box-shadow: -24px 0 0 var(--a); } body.touch .boost.got { transform: skewX(-30deg); filter: brightness(1.5); } body.touch #nitro.ripe .boost { transform: skewX(-30deg); }
+body.touch .boost::after { background: linear-gradient(90deg, transparent calc(100% - 3px), #120d18 0) 0 0 / var(--block) 100%, linear-gradient(90deg, transparent calc(100% - 1.5px), #120d18cc 0) 0 0 / calc(var(--block) / 4) 100%; }
+body.touch #nitro.ripe { transform-origin: 50% 0; }
+body.touch .clock { left: calc(var(--mid) - var(--bar) / 2); right: auto; top: var(--row); width: var(--bar); height: var(--h); margin: 0; z-index: 1; container-type: inline-size; } body.touch .clock > * { position: absolute; margin: 0; }
+body.touch .clock :is(b, em) { top: 6%; height: 43%; display: flex; align-items: center; justify-content: center; gap: .3em; font-size: clamp(12px, 3.5cqw, 18px); line-height: 1; font-weight: 750; font-style: oblique 8deg; letter-spacing: -.01em; text-shadow: none; white-space: nowrap; }
+body.touch .clock b { left: 5.5%; width: 16.5%; } body.touch .clock em { right: 5.5%; width: 16.5%; color: #ffdf5a; }
+body.touch .clock em::before { content: ''; flex: none; width: .95em; height: 1.05em; background: currentColor; clip-path: polygon(8% 0, 22% 0, 22% 8%, 100% 8%, 78% 34%, 100% 60%, 22% 60%, 22% 100%, 8% 100%); } body.touch .clock em.bolt::before { clip-path: polygon(68% 0, 8% 57%, 42% 57%, 28% 100%, 92% 40%, 56% 40%); }
+@container stage (max-width: 760px) { body.touch .clock em::before { display: none; } }
+body.touch .clock span { left: 50%; top: calc(100% + 5px); width: max-content; max-width: none; transform: translateX(-50%); font-size: clamp(12px, 1.6cqw, 15px); line-height: 1.15; white-space: nowrap; }
+body.touch #health { --turn: 220deg; } body.touch #health u::before { --lost: calc(var(--span) * var(--hp)); --seen: calc(var(--span) * var(--was)); background: conic-gradient(from var(--turn), var(--condition) var(--lost), #ff3b30 0 max(var(--seen), var(--lost)), #ffffff30 0 var(--span), transparent 0); } body.touch #health strong { left: auto; right: 84%; }
 body.touch #drift { bottom: max(18px, var(--sb)); }
 body.touch #toast { top: 30%; }
 
@@ -575,7 +587,7 @@ body:not([data-screen=none]) #brief { opacity: 0; }
 #pursuit li::before, #pursuit li i { content: ''; grid-area: 1 / 1; background: #ffffff2e; } #pursuit li i { transform-origin: left; background: #6fe3a5; }
 #pursuit.step1 li:nth-child(1), #pursuit.step2 li:nth-child(2), #pursuit.step3 li:nth-child(3) { opacity: 1; }
 #pursuit u { display: none; height: 8px; margin-top: 8px; background: #ffffff2e; } #pursuit u b { display: block; height: 100%; transform-origin: left; background: #ff4a3d; }
-body.touch #pursuit { left: var(--mid); top: calc(var(--row) + 69px); padding: 7px 12px 8px; }
+body.touch #pursuit { left: var(--mid); top: calc(var(--row) + var(--h) + 8px); padding: 7px 12px 8px; }
 @container stage (max-width: 760px) { body.touch #pursuit { width: 212px; } }
 @container stage (max-width: 640px) { body.touch #pursuit { width: 186px; padding-inline: 9px; } body.touch #pursuit p { font-size: 14px; } body.touch #pursuit ol { font-size: 10.5px; } }
 #settings.veil { background: color-mix(in srgb, var(--ink) 93%, transparent); }
