@@ -3,8 +3,9 @@ import { stage } from './stage.js';
 import { fullName } from './rivals.js';
 
 /* Labels for the two cars nearest to you: a small box off to one side, with a dotted line down to the car. The box and
-   its line have a fixed shape, so a frame only moves one element. */
-const SHOWN = 2, REACH = 110, STICK = 7, at = new THREE.Vector3();
+   its line have a fixed shape, so a frame only moves one element. A car right beside you gets no box: that is when you
+   need to see the road. */
+const SHOWN = 2, REACH = 110, STICK = 7, CLOSE = 30, APART = 36, at = new THREE.Vector3();
 
 export class Callouts {
   constructor(root, camera) {
@@ -27,10 +28,10 @@ export class Callouts {
     for (const c of cars) {
       if (c === me || c.out || c.left || c.done != null || c.tossed) continue; const d = Math.hypot(c.x - me.x, c.y - me.y, c.z - me.z); if (d > REACH) continue;
       at.set(c.x, c.y + 1.35, c.z).project(this.camera); if (at.z > 1 || at.z < -1 || Math.abs(at.x) > 0.97 || Math.abs(at.y) > 0.97) continue;
-      seen.push({ c, d: d - (this.cars.includes(c) ? STICK : 0), x: (at.x + 1) * W / 2, y: (1 - at.y) * H / 2 }); // a named car keeps its name until another is clearly nearer
+      seen.push({ c, far: d, d: d - (this.cars.includes(c) ? STICK : 0), x: (at.x + 1) * W / 2, y: (1 - at.y) * H / 2 }); // a named car keeps its name until another is clearly nearer
     }
-    const near = seen.sort((a, b) => a.d - b.d).slice(0, SHOWN); this.cars = near.map(s => s.c);
-    for (const t of this.tags) if (t.car && !this.cars.includes(t.car)) { t.car = null; t.spot = null; t.el.className = 'call'; }
+    const two = seen.sort((a, b) => a.d - b.d).slice(0, SHOWN), near = two.filter(s => s.far > (this.tags.some(t => t.car === s.c) ? CLOSE : APART)); this.cars = two.map(s => s.c);
+    for (const t of this.tags) if (t.car && !near.some(s => s.c === t.car)) { t.car = null; t.spot = null; t.el.className = 'call'; }
     for (const s of near) if (!this.tags.some(t => t.car === s.c)) { const t = this.tags.find(t => !t.car); t.car = s.c; t.spot = null; t.name.textContent = this.small || !s.c.ai ? s.c.name : fullName(s.c.name); t.text = ''; for (const d of t.dots) d.style.fill = s.c.livery?.c[0] || ''; }
     /* A box keeps its spot while that is clear. If not, it takes the first clear one: outwards, then the other side, then
        lower down, then higher up. With no room anywhere it goes away. */

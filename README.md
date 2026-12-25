@@ -51,7 +51,7 @@ On a computer the speed dial and boost bar are at the bottom right. On a phone t
 
 The brake pedal on a phone works like the down arrow: it stops the car, reverses it once it stands still, and drifts when you steer.
 
-On a computer the two cars nearest to you are named on the road during a race, with their place and how far off they are, and ringed on the map.
+On a computer the two cars nearest to you are named on the road during a race, with their place and how far off they are, and ringed on the map. The name goes away once a car is within about 30 m, so it never covers a close fight.
 
 Each road has three suns: win a race, beat the target lap and complete a goal. Suns open four extra paints. Every car and road is open from the start. Lap records and ghosts are kept separately for each direction and kind of weather.
 
