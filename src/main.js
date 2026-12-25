@@ -27,7 +27,7 @@ import { Film, Arrest } from './scene.js';
 import { clamp, lerp, damp, smooth, wrapPi, mod, rng, store, fmtTime, TAU } from './util.js';
 
 const POINTS = [12, 9, 7, 5, 4, 3, 2, 1], LAPS = 3, ORD = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
-const S = Object.assign({ music: 0.55, sfx: 0.8, quality: 'auto', units: 'kmh', help: true, shake: true, full: true, musicOn: true, car: 0, paint: 0, skill: 1, cam: 0, traffic: 1, steer: 'wheel', sense: 0.6 }, store.get('settings', {}));
+const S = Object.assign({ music: 0.55, sfx: 0.8, quality: 'auto', units: 'kmh', help: true, shake: true, full: true, musicOn: true, voices: true, car: 0, paint: 0, skill: 1, cam: 0, traffic: 1, steer: 'wheel', sense: 0.6 }, store.get('settings', {}));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), tmp = V(), tmp2 = V();
 
 /** One colour per boost level, used everywhere it shows: flames, light trails, the bar and the edges of the screen. */
@@ -42,7 +42,7 @@ const BOOST = [
 class Game {
   constructor() {
     this.canvas = $('#view'); this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false }); const r = this.renderer; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; r.setPixelRatio(1);
-    Promise.resolve(window.claude?.use?.('downloads')).then(d => { this.files = d || null; }, () => {}); this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; initAtmos(); this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(62, 1, 0.25, 6500); this.post = new Post(r); this.mirror = new Mirror(); this.seed = null; /* null follows the calendar */ this.audio = new Audio(); this.audio.vol.music = S.musicOn ? S.music : 0; this.audio.vol.sfx = S.sfx; this.input = new Input(); this.ui = new UI(this.audio); this.parts = new Particles(); this.scene.add(this.parts.mesh); this.trails = Array.from({ length: 8 }, () => new Trails()); for (const t of this.trails) this.scene.add(t.mesh); this.wheels = new Wheels(9); this.scene.add(reflective(this.wheels.mesh)); this.debris = new Debris(); this.scene.add(this.debris.group);
+    Promise.resolve(window.claude?.use?.('downloads')).then(d => { this.files = d || null; }, () => {}); this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; initAtmos(); this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(62, 1, 0.25, 6500); this.post = new Post(r); this.mirror = new Mirror(); this.seed = null; /* null follows the calendar */ this.audio = new Audio(); this.audio.vol.music = S.musicOn ? S.music : 0; this.audio.vol.sfx = S.sfx; this.audio.voices = S.voices; this.input = new Input(); this.ui = new UI(this.audio); this.parts = new Particles(); this.scene.add(this.parts.mesh); this.trails = Array.from({ length: 8 }, () => new Trails()); for (const t of this.trails) this.scene.add(t.mesh); this.wheels = new Wheels(9); this.scene.add(reflective(this.wheels.mesh)); this.debris = new Debris(); this.scene.add(this.debris.group);
     this.glass = new Glass(); this.ghost = this.makeGhost(); this.time = 0; this.scale = 1; this.slow = 1; this.mode = 'menu'; this.cars = []; this.views = []; this.camVel = V(); this.shake = 0; this.fov = 62; this.cp = V(0, 50, 0); this.ct = V(); this.scaler = new Scaler();
     this.input.bindTouch($('#touch')); this.input.tune(S.steer, S.sense); document.body.classList.toggle('touch', this.input.isTouch); this.lan = new Lan(this, S); this.callouts = new Callouts($('#drivers'), this.camera); this.bind(); addEventListener('resize', () => this.resize()); this.resize();
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.mode === 'race') this.pause(); this.audio.ctx?.suspend(); } else this.audio.ctx?.resume(); });
@@ -90,7 +90,7 @@ class Game {
       case 'again': if (this.loading) break; if (this.seed !== 0) { this.seed = shuffle(); await this.load(this.world.course.id); } this.startRace(); break;
       case 'quit': if (this.lan.room) return this.lan.leave(); this.audio.hush(true); this.attract(); this.toTitle(); break;
       case 'next': if (this.lan.room) return this.lan.backToRoom(); if (this.loading) break; if (this.tour) { this.tour.i++; await this.load(COURSES[this.tour.i].id); this.startRace(); } else { if (this.seed) this.seed = shuffle(); const i = ALL_COURSES.findIndex(c => c.id === this.world.course.id); await this.load(ALL_COURSES[(i + 1) % ALL_COURSES.length].id); this.startRace(); } break;
-      case 'settings': this.prevScreen = ui.screen; ui.tab(this.mode === 'paused' && this.chase ? 'police' : 'drive'); ui.settings(S, (k, v) => { S[k] = v; if (k === 'sfx') this.audio.setVol(k, v); if (k === 'music') this.setMusic(v > 0, false); if (k === 'steer' || k === 'sense') this.input.tune(S.steer, S.sense); if (k === 'full') v ? stage.fill() : stage.unfill(); if (k === 'quality') { this.scale = 1; this.shed = false; this.scaler.reset(); this.resize(); this.world.shade(this.tier); } this.save(); }); ui.show('settings'); break;
+      case 'settings': this.prevScreen = ui.screen; ui.tab(this.mode === 'paused' && this.chase ? 'police' : 'drive'); ui.settings(S, (k, v) => { S[k] = v; if (k === 'sfx') this.audio.setVol(k, v); if (k === 'music') this.setMusic(v > 0, false); if (k === 'voices') this.audio.voices = v; if (k === 'steer' || k === 'sense') this.input.tune(S.steer, S.sense); if (k === 'full') v ? stage.fill() : stage.unfill(); if (k === 'quality') { this.scale = 1; this.shed = false; this.scaler.reset(); this.resize(); this.world.shade(this.tier); } this.save(); }); ui.show('settings'); break;
       case 'closeSettings': ui.show(this.prevScreen || 'title'); break;
       case 'photo': ui.show('photo'); this.ph3 = this.view(); break;
       case 'centre': this.ph3 = this.view(); break;
@@ -100,14 +100,20 @@ class Game {
   }
   toTitle() { const b = store.get('tour', null); this.ui.title(this.world.course, b ? `Best full day · ${b.pts} pts · ${ORD(b.pos)}` : ''); this.ui.show('title'); this.audio.play(this.world.course.id, 0); }
   toCourse() { this.ui.show('course'); const hunted = this.kind === 'chase'; const id = this.world.course.id, suns = store.get('suns', {})[id] || {}, [gold, long] = targets(id, this.day);
-    this.ui.course(this.world.course, this.kind, this.world.track.length, S.units, hunted ? this.mission().join('. ') + '.' : store.get('best.' + this.recordOf(id), null)?.lap);
-    this.ui.forecast({ on: this.seed == null ? 'today' : this.seed ? 'roll' : 'classic', sky: this.day.sky, title: describe(this.day), tip: SKIES[this.day.sky].tip, wanted: hunted ? `Wanted for ${CRIMES[id]}.` : '', goal: hunted || this.kind === 'trial' || this.kind === 'elimination' ? '' : goalText(this.day), suns: hunted ? null : suns, target: hunted ? this.bestBounty(id) : this.kind === 'elimination' ? '' : suns.lap && !suns.long ? `Long Light lap ${fmtTime(long)}` : `Target lap ${fmtTime(gold)}`, tour: this.kind === 'tour' });
+    this.ui.course(this.world.course, this.kind, this.world.track.length, S.units, hunted ? this.mission().join('. ') + '.' : store.get('best.' + this.recordOf(id), null)?.lap, store.get('suns', {}));
+    this.ui.forecast({ on: this.seed == null ? 'today' : this.seed ? 'roll' : 'classic', sky: this.day.sky, title: describe(this.day), tip: SKIES[this.day.sky].tip, wanted: hunted ? `Wanted for ${CRIMES[id]}.` : '', goals: this.prizes(id, suns, gold, long), tour: this.kind === 'tour' });
   }
   /** Times with other cars on the road are kept apart from those on an empty one. */
   recordOf(id) { return recordKey(id, this.day) + (S.traffic ? '.traffic' + S.traffic : ''); }
   /** A distance in the player's units. */
   dist(m) { return S.units === 'mph' ? Math.round(m * 3.281 / 10) * 10 + ' ft' : Math.round(m) + ' m'; }
   /** The three steps of a getaway, in words. */
+  /** What there is to win on this road in this mode. */
+  prizes(id, suns, gold, long) {
+    if (this.kind === 'chase') { const b = store.get('bounty', {})[id]; return [{ text: b ? 'Best bounty' : 'No getaway yet', value: b?.toLocaleString('en') }]; }
+    const win = { sun: true, text: 'Win the race', won: suns.win }, lap = [{ sun: true, text: 'Beat the target lap', value: fmtTime(gold), won: suns.lap }, ...(suns.lap ? [{ text: 'Long Light lap', value: fmtTime(long) + (suns.long ? ' ✓' : '') }] : [])];
+    return this.kind === 'elimination' ? [win] : this.kind === 'trial' ? lap : [win, { sun: true, text: goalText(this.day), won: suns.goal }, ...lap];
+  }
   mission() { return [`Survive ${GRACE} seconds`, `Get ${this.dist(REACH)} clear of the police`, `Stay clear for ${POLICE[S.skill].away} seconds`]; }
   bestBounty(id) { const b = store.get('bounty', {})[id]; return b ? `Best bounty ${b.toLocaleString('en')}` : 'No getaway yet'; }
   /* ---------- the day, suns and goals ---------- */
@@ -479,7 +485,7 @@ class Game {
     ui.set('#hp', c.health);
     ui.set('#health', c.health / 100, '--hp');
     ui.set('#repair', c.repair ? String(Math.ceil(c.repair - 1e-8)) : '');
-    ui.set('#hTime', fmtTime(c.done ?? (this.live ? this.raceT - (trial ? this.lapStart : 0) : 0))); if (this.input.isTouch) this.phoneNote(routeHint); else ui.set('#hBest', this.finishNote || routeHint || (this.chase ? this.bestBounty(this.world.course.id) : this.goalNow()) || (this.best?.lap ? `Best lap ${fmtTime(this.best.lap)}` : '')); const C = this.chase; if (C) { ui.set('#hPos', String(C.heat)); ui.set('#hOf', ' heat'); ui.set('#hLap', 'Bounty ' + Math.round(C.bounty / 10) * 10); ui.pursuit(C.over ? null : C.mission, C.bust, C.away, m => this.dist(m), this.dist(REACH)); } else if (trial) { ui.set('#hPos', String(Math.max(1, this.lapNo || 1))); ui.set('#hOf', ''); ui.set('#hLap', this.laps?.length ? `Last lap ${fmtTime(this.laps.at(-1))}` : c.best == null ? 'Run up to the line' : 'Lap'); } else if (this.kind === 'elimination') {
+    ui.set('#hTime', fmtTime(c.done ?? (this.live ? this.raceT - (trial ? this.lapStart : 0) : 0))); if (this.input.isTouch) this.phoneNote(routeHint); else ui.set('#hBest', this.finishNote || routeHint || (this.chase ? this.bestBounty(this.world.course.id) : this.goalNow()) || (this.best?.lap ? `Best lap ${fmtTime(this.best.lap)}` : '')); const C = this.chase; if (C) { ui.set('#hPos', String(C.heat)); ui.set('#hOf', ' heat'); ui.set('#hLap', 'Bounty ' + Math.round(C.bounty / 10) * 10); ui.pursuit(C.over ? null : C.mission, C.bust, C.away, C.grip, m => this.dist(m)); } else if (trial) { ui.set('#hPos', String(Math.max(1, this.lapNo || 1))); ui.set('#hOf', ''); ui.set('#hLap', this.laps?.length ? `Last lap ${fmtTime(this.laps.at(-1))}` : c.best == null ? 'Run up to the line' : 'Lap'); } else if (this.kind === 'elimination') {
       const remaining = this.order?.length || this.cars.length;
       ui.set('#hPos', String(this.pos));
       ui.set('#hOf', '/' + remaining);
@@ -487,8 +493,7 @@ class Game {
       ui.set('#hLap', this.pos === remaining && this.live ? 'atRisk' : '', 'className');
     } else { ui.set('#hPos', String(this.pos || this.cars.length)); ui.set('#hOf', '/' + this.cars.length); ui.set('#hLap', `Lap ${this.lapNo || 1} of ${this.lan.racing ? this.lan.room.laps : LAPS}`); }
     if (!trial && !C && this.order && (this.hudN = (this.hudN || 0) + 1) % 12 === 0) { const p = this.pos - 1, a = clamp(p - 2, 0, Math.max(0, this.order.length - 5)); ui.list(this.order.slice(a, a + 5).map((o, i) => { const g = (o.dist - c.dist) / Math.max(20, c.v); return [a + i + 1, o.name, o === c ? '' : (g > 0 ? '−' : '+') + Math.abs(g).toFixed(1), o === c]; })); } if (trial) ui.list([]);
-    this.noteT = Math.max(0, (this.noteT || 0) - dt); if (c.repair) ui.drift('', '', false); else if (c.perfect) ui.drift('', 'Boost again now!', true);
-    else if (this.phase === 'count' && this.lastCount === 3 && !c.input.throttle && !this.input.isTouch) ui.drift('', 'Accelerate just before Go', true);
+    this.noteT = Math.max(0, (this.noteT || 0) - dt); if (c.repair) ui.drift('', '', false); else if (this.phase === 'count' && this.lastCount === 3 && !c.input.throttle && !this.input.isTouch) ui.drift('', 'Accelerate just before Go', true);
     else if (!c.level && c.boost >= 0.995 && !c.drifting && !this.noteT) ui.drift('', 'Double tap for full blast', true);
     else if (this.noteT > 0) ui.drift('', this.note, true); else if (c.drifting) { this.driftHold = 0; ui.drift(Math.round(c.driftScore).toLocaleString('en'), c.boost > 0.99 ? 'Boost full' : c.slick > 0.4 && this.day.sky !== 'sand' ? 'Extra charge' : 'Charging boost', c.driftTime > 0.25); } else { this.driftHold = Math.max(0, (this.driftHold || 0) - dt); if (this.driftHold > 0) ui.drift(Math.round(c.driftScore).toLocaleString('en'), 'Clean exit', true); else ui.drift('', c.draft > 0.45 ? 'Slipstream' : '', c.draft > 0.45); } if (c.wrong > 1.2) ui.toast('Wrong way', 500); ui.map(this.cars, c, this.ghost.visible ? this.ghost : null, this.callouts.cars, dt, this.traffic);
   }

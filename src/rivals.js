@@ -12,8 +12,8 @@ export const RIVALS = {
   Dario: { launch: true, fade: 0.014, dry: 0.014 }, // Fast off the line, fades later.
 };
 export const NAMES = Object.keys(RIVALS);
-const FULL = { Sam: 'Sam Altman', Elon: 'Elon Musk', Mark: 'Mark Zuckerberg', Sundar: 'Sundar Pichai', Jensen: 'Jensen Huang', Dario: 'Dario Amodei' };
-/** First and last name where there is room for both. Anyone else is called what they are called. */
+const FULL = { Sam: 'Sam Altcoin', Elon: 'Elongated Musk', Mark: 'Mark Zuckerberg.exe', Sundar: 'Sundar Chai', Jensen: 'Jensen GPUang', Dario: 'Dario Overpay' };
+/** The long name where there is room for it. Anyone else is called what they are called. */
 export const fullName = name => Object.hasOwn(FULL, name) ? FULL[name] : name;
 
 /** The order they line up in and how quick each one is today. */

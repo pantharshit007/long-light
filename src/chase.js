@@ -74,9 +74,11 @@ export class Chase {
   /** What to do right now, for the display: step 1 to 3, how much is `left` (seconds, metres, seconds), and the step's bar, 0 to 1. */
   get mission() {
     if (this.time <= GRACE) return { step: 1, left: Math.ceil(GRACE - this.time), bar: this.time / GRACE };
-    if (this.near <= REACH) return { step: 2, left: Math.floor(this.near), bar: this.near / REACH };
+    if (this.near <= REACH) return { step: 2, left: Math.max(2, Math.ceil(REACH - this.near)), bar: this.near / REACH };
     return { step: 3, left: Math.ceil((1 - this.away) * this.set.away), bar: this.away, still: !this.cool };
   }
+  /** Seconds left to break out once they have you boxed in. */
+  get grip() { return Math.max(1, Math.ceil((1 - this.bust) * this.set.hold)); }
   tell(type, text) { this.news.push({ type, text }); }
   /** Hurt a police car. At zero it is thrown clear and the wreck is yours. `vx, vz` is what sends it flying. */
   hurt(c, n, vx, vz, by) {

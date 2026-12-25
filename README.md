@@ -61,13 +61,13 @@ After a race, **New day** changes the setup and **Same day** runs it again.
 
 You are wanted, and the police want a word. Pick **Police chase** on the title screen, then a road and a car. The Police setting in the garage sets how good they are.
 
-The panel at the top of the screen always shows your task and how much of it is left:
+The plate under the clock always shows your task and how much of it is left. Its lower edge is the three steps:
 
 1. **Survive** the first 35 seconds.
-2. **Break away** until every police car is at least 110 m (360 ft) from you.
+2. **Break away** until every police car is at least 110 m (360 ft) from you. The number is how far you still have to go, and it turns red while they gain on you.
 3. **Stay clear** for 7 to 10 seconds, depending on the Police setting. If they catch up, this bar drains and you are back at step 2.
 
-- **Busted** if you are held almost still with police beside you until the red bar fills, or if your car gives out. Police ram you, and there are no repairs.
+- **Busted** if you are held almost still with police beside you until the red bar fills (the plate counts down the seconds you have to break out), or if your car gives out. Police ram you, and there are no repairs.
 - **Shake them off** by threading the gap in a roadblock or taking a ramp shortcut. Either one leaves them scrambling for 10 to 13 seconds, which is your moment to boost.
 - **Ram them.** Steer into a patrol car or boost into the back of it. The bar over its roof shows what is left of it, and pushing it into a wall costs it more. Each takedown pays bounty and refills 35% of your boost. A heavier car hits harder.
 - **Side roads** split them up. Two cars follow you down the dirt while the others wait for you to come back.
@@ -99,7 +99,7 @@ Cars, vans and trucks come the other way in the left-hand lane, in every mode an
 - **Wrecks are solid.** Drive into one, or into a rival or police car that has crashed, and you shove it aside. You lose some speed but no health.
 - Rivals and police steer around it, and sometimes get it wrong. In a chase, drivers hear the sirens when you are about 125 m away: they indicate, slow down and move to the side of their lane, just inside the white line.
 - **Busy** roads have more cars, and some come in pairs: one close behind another, or two side by side as one creeps past the other. They keep to their own half of the road, so there is always a way through on yours. Hit the first of two close cars and the second runs into it.
-- **Angry drivers.** Hit someone and they shout at you: a "Hey!" when it costs you under 10% health, swearing when it costs more. Pass very close at speed and you may get an "Oi, watch it!" or a "Too close!".
+- **Angry drivers.** Hit someone and they shout at you: a "Hey!" when it costs you under 10% health, swearing when it costs more. Pass very close at speed and you may get an "Oi, watch it!" or a "Too close!". **Driver voices** in Settings turns all of this off.
 - **Oncoming traffic** in Settings switches between Off, Light and Busy from the next start. LAN hosts choose it for the room.
 - The cars are in the same places every time you start a given road and day. Best laps and ghosts are kept separately for each traffic setting.
 

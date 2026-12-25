@@ -2,13 +2,15 @@ import { COURSES, ALL_COURSES } from './courses.js';
 import { CARS, LIVERIES } from './car.js';
 import { clamp, damp, fmtTime, store, wrapPi } from './util.js';
 import { stage } from './stage.js';
-import { SUNS } from './day.js';
+import { SUNS, sunCount } from './day.js';
 
 const $ = s => document.querySelector(s), el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const x in a) x in e && x !== 'style' ? (e[x] = a[x]) : e.setAttribute(x, a[x]); e.append(...k); return e; };
 import { PACE, BLOCK } from './physics.js';
 /** Low and high ground on the map, and how far past the road it reaches, in metres. */
 const LAND = { dawn: [[74, 92, 58], [142, 134, 124]], noon: [[150, 92, 56], [196, 130, 86]], dusk: [[122, 112, 62], [176, 150, 108]], night: [[96, 116, 138], [176, 192, 212]] }, EDGE = 190;
-const T0 = 3, T1 = 26, dayX = h => (h - T0) / (T1 - T0), dayY = h => 0.5 - 0.44 * Math.cos((h - 12.6) / 24 * Math.PI * 2);
+/* The seven roads stand side by side in the order of the day, and a smooth line through them shows how high the sun is. */
+const ROADS = [...ALL_COURSES].sort((a, b) => a.time - b.time), high = h => 0.5 - 0.44 * Math.cos((h - 12.6) / 24 * Math.PI * 2), slot = time => (ROADS.findIndex(c => c.time === time) + 0.5) / ROADS.length;
+const DAY = [2, ...ROADS.map(c => c.time), 26.5].map(high), dayY = x => { const f = clamp(x * ROADS.length + 0.5, 0, DAY.length - 1.001), i = Math.floor(f), u = f - i, at = k => DAY[clamp(k, 0, DAY.length - 1)], [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; return b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a))); };
 
 /** The three views, in the order the button and the C key go through them. */
 export const CAMERAS = ['Low', 'Wide', 'Dashboard'];
@@ -18,8 +20,8 @@ export class UI {
     this.audio = audio; this.go = () => {}; this.screen = 'boot'; this.cache = new Map();
     document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; audio.start(); audio.pick(); const a = b.dataset.go; if (a) this.go(a); });
     document.addEventListener('pointerover', e => { const b = e.target.closest?.('button'); if (b && b !== this.over && e.pointerType === 'mouse') audio.move(); this.over = b; });
-    let d = ''; for (let i = 0; i <= 120; i++) { const h = T0 + (T1 - T0) * i / 120; d += `${i ? 'L' : 'M'}${(i / 120 * 1000).toFixed(1)} ${(dayY(h) * 220).toFixed(1)}`; } $('#dayCurve').setAttribute('d', d); $('#dayNight').setAttribute('d', d + 'L1000 110 L0 110Z');
-    this.stops = ALL_COURSES.map(c => { const y = dayY(c.time), b = el('button', { className: 'stop' + (y > 0.62 ? ' up' : ''), type: 'button' }, el('i'), el('span', {}, el('small', { textContent: c.hour }), c.word)); b.dataset.route = c.id; b.style.left = dayX(c.time) * 100 + '%'; b.style.top = y * 100 + '%'; b.onclick = () => this.onCourse(c.id); $('#day').append(b); return b; });
+    let d = ''; for (let i = 0; i <= 120; i++) d += `${i ? 'L' : 'M'}${(i / 0.12).toFixed(1)} ${(dayY(i / 120) * 100).toFixed(1)}`; $('#dayCurve').setAttribute('d', d); $('#dayNight').setAttribute('d', d + 'L1000 100 L0 100Z');
+    this.stops = ROADS.map(c => { const b = el('button', { className: 'stop', type: 'button' }, el('i'), el('b', { textContent: c.name }), el('small', { textContent: c.hour }), el('u')); b.dataset.route = c.id; b.style.setProperty('--y', high(c.time).toFixed(3)); b.onclick = () => this.onCourse(c.id); $('#day').append(b); return b; });
     this.cars = CARS.map((c, i) => { const b = el('button', { type: 'button', textContent: c.name }); b.onclick = () => this.onCar(i); $('#kCars').append(b); return b; });
     this.paints = LIVERIES.map((l, i) => { const b = el('button', { type: 'button', title: l.name, 'aria-label': l.name }); ['a', 'b', 'c'].forEach((k, j) => b.style.setProperty('--' + k, l.c[j])); b.onclick = () => this.onPaint(i); $('#kPaint').append(b); return b; });
     document.querySelectorAll('#cDeal button').forEach(b => { b.onclick = () => this.onDay(b.dataset.day); });
@@ -45,36 +47,51 @@ export class UI {
     $('#tHour').textContent = course.hour;
     $('#tourBest').textContent = best;
   }
-  course(c, kind, length, units, best) {
-    const tour = kind === 'tour', miles = units === 'mph';
-    const distance = (length / (miles ? 1609.344 : 1000)).toFixed(2) + (miles ? ' mi' : ' km');
-    $('#cMode').textContent = tour ? 'Full day · 4 races' : (kind === 'trial' ? 'Time trial' : kind === 'chase' ? 'Police chase' : kind === 'elimination' ? 'Elimination · 8 cars' : 'Single race · 3 laps') + ' · ' + distance;
-    if (!tour && c.routes) $('#cMode').textContent += ' · ' + c.routes.length + ' shortcuts';
-    if (!tour && c.trails) $('#cMode').textContent += ' · ' + c.trails.length + ' side roads';
-    $('#cName').textContent = c.name; $('#cBlurb').textContent = tour ? 'Four roads, dawn to midnight. Points at every finish, one winner.' : c.blurb; $('#cFacts').textContent = tour ? 'Starts at Kumo Ridge, 05:40' : kind === 'chase' ? best : kind === 'elimination' ? 'Every 20 seconds, the last car drops out. Survive seven cuts to win.' : best ? `Your best lap ${fmtTime(best)}${store.volatile ? ', kept until you close this tab' : ''}` : 'No lap set yet'; this.stops.forEach((b, i) => { b.hidden = tour && i >= COURSES.length; b.disabled = tour; b.setAttribute('aria-pressed', ALL_COURSES[i].id === c.id); b.classList.toggle('locked', tour); }); this.sun(c.time); }
-  /** The day's card: weather, who to watch, what to try for, and the suns already won here. */
-  forecast({ on, sky, title, tip, wanted, goal, suns, target, tour }) {
-    $('#cDay').hidden = tour; $('#cSky').dataset.sky = sky; $('#cTitle').textContent = title; $('#cTip').textContent = tip; $('#cWanted').textContent = wanted; $('#cGoal').textContent = goal && 'Goal: ' + goal; $('#cTarget').textContent = target;
-    document.querySelectorAll('#cDeal button').forEach(b => b.setAttribute('aria-pressed', b.dataset.day === on)); $('#cSuns').hidden = !suns; this.suns($('#cSuns'), suns || {});
+  /** `best` is a lap time or, in a chase, what to do. `suns` holds what was won on every road. */
+  course(c, kind, length, units, best, suns) {
+    const tour = kind === 'tour', miles = units === 'mph', grid = kind === 'race' || kind === 'elimination', some = (n, one) => [n, n === 1 ? one : one + 's'];
+    $('#cMode').textContent = tour ? 'Race the full day' : { trial: 'Time trial', chase: 'Police chase', elimination: 'Elimination' }[kind] || 'Single race';
+    $('#cName').textContent = tour ? 'Dawn to midnight' : c.name; $('#cBlurb').textContent = tour ? 'Points at every finish, one winner.' : c.blurb;
+    const stats = tour ? [some(4, 'race'), ['8', 'drivers'], ['05:40', 'first start']] : [...(grid ? [kind === 'race' ? some(3, 'lap') : ['8', 'cars']] : []), [(length / (miles ? 1609.344 : 1000)).toFixed(2), miles ? 'miles' : 'km'], ...(c.routes ? [some(c.routes.length, 'shortcut')] : []), ...(c.trails ? [some(c.trails.length, 'side road')] : []), ...(kind === 'race' || kind === 'trial' ? [[best ? fmtTime(best) : 'None yet', 'your best lap', 'best']] : [])];
+    $('#cStats').replaceChildren(...stats.map(([n, what, cls]) => el('div', { className: cls || '' }, el('dt', { textContent: what }), el('dd', { textContent: n }))));
+    $('#cFacts').textContent = kind === 'chase' ? best : kind === 'elimination' ? 'Every 20 seconds, the last car drops out. Survive seven cuts to win.' : best && !tour && store.volatile ? 'Your lap is kept until you close this tab' : '';
+    this.stops.forEach((b, i) => { const r = ROADS[i], n = kind === 'chase' ? 0 : sunCount({ x: suns[r.id] || {} }); b.hidden = tour && !COURSES.includes(r); b.disabled = tour; b.setAttribute('aria-pressed', r.id === c.id); b.classList.toggle('locked', tour); b.setAttribute('aria-label', `${r.name}, ${r.word}, ${r.hour}` + (n ? `, ${n} of 3 suns` : '')); b.lastChild.replaceChildren(...(kind === 'chase' || tour ? [] : [0, 1, 2].map(k => el('s', { className: k < n ? 'won' : '' })))); });
+    this.sun(c.time);
+  }
+  /** The day's card: the weather, who is after you, and what there is to win. `goals` are { text, value, sun, won }. */
+  forecast({ on, sky, title, tip, wanted, goals, tour }) {
+    $('#cDay').hidden = tour; $('#cSky').dataset.sky = sky; $('#cTitle').textContent = title; $('#cTip').textContent = tip; $('#cWanted').textContent = wanted;
+    document.querySelectorAll('#cDeal button').forEach(b => b.setAttribute('aria-pressed', b.dataset.day === on));
+    $('#cGoals').replaceChildren(...goals.map(g => el('li', { className: (g.sun ? 'sun' : '') + (g.won ? ' won' : ''), title: g.won ? 'Sun earned' : '' }, el('span', { textContent: g.text }), el('b', { textContent: g.value || '' }))));
   }
   /** The task in a chase: which of the three steps you are on, how much of it is left, and how far along each one is.
-      `m` is what Chase.mission says. While they are boxing you in, that takes over. */
-  pursuit(m, bust = 0, away = 0, dist = x => x + ' m', reach = '') {
-    const caught = bust > 0.04; this.set('#pursuit', !m ? '' : caught ? 'bust' : 'step' + m.step, 'className'); if (!m) return;
-    const [text, left] = caught ? ['Boxed in. Break out', ''] : m.step === 1 ? ['Don’t get caught', m.left + ' s'] : m.step === 2 ? [`Get ${reach} clear`, dist(m.left)] : [m.still ? 'Keep moving' : 'Stay clear', m.left + ' s'];
-    this.set('#pTask', text); this.set('#pLeft', left); this.set('#pCaught', `scaleX(${bust.toFixed(3)})`, 'transform');
+      `m` is what Chase.mission says. While they are boxing you in, that takes over, with `grip` seconds to break out. */
+  pursuit(m, bust = 0, away = 0, grip = 0, dist = x => x + ' m') {
+    if (!m) { this.set('#pursuit', '', 'className'); this.task = this.gap = null; return; }
+    const caught = bust > 0.04, [task, left, unit] = caught ? ['Break out', grip + ' s', 'to escape'] : m.step === 1 ? ['Survive', m.left + ' s', 'left'] : m.step === 2 ? ['Break away', dist(m.left), 'to go'] : [m.still ? 'Keep moving' : 'Stay clear', m.left + ' s', 'left'];
+    /* Losing ground turns the number red. It takes a real swing to flip it, so it never flickers. */
+    if (m.step !== 2 || this.gap == null) { this.gap = m.step === 2 ? m.bar : null; this.losing = false; } else if (this.losing ? m.bar < this.gap : m.bar > this.gap) this.gap = m.bar; else if (Math.abs(m.bar - this.gap) > 0.06) { this.losing = !this.losing; this.gap = m.bar; }
+    this.set('#pursuit', `step${m.step}${caught ? ' bust' : ''}${caught && bust > 0.7 ? ' last' : ''}${this.losing && !caught ? ' losing' : ''}`, 'className');
+    this.set('#pTask', task); this.set('#pLeft', left); this.set('#pUnit', unit); this.set('#pCaught', `scaleX(${bust.toFixed(3)})`, 'transform');
     [1, 2, 3].forEach(n => this.set(`#pursuit li:nth-child(${n}) i`, `scaleX(${(n < m.step ? 1 : n === m.step ? m.bar : n === 3 ? away : 0).toFixed(3)})`, 'transform'));
+    if (this.task !== task) { if (this.task && !matchMedia('(prefers-reduced-motion: reduce)').matches) $('#pTask').animate([{ opacity: 0, transform: 'translateY(.35em)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.23, 1, .32, 1)' }); this.task = task; }
   }
   suns(box, won = {}) { box.replaceChildren(...Object.entries(SUNS).map(([k, text]) => el('span', { className: won[k] ? 'won' : '', title: text, textContent: text }))); }
   /** Two short lines while the camera circles the grid. */
   brief(day, goal) { $('#brief b').textContent = day; $('#brief span').textContent = goal; $('#brief').classList.toggle('on', !!(day || goal)); }
   /** The word that lands when it is over, between two film bars. `tone` is busted, away or empty. */
   finale(word, line, tone) { const f = $('#finale'); $('#finale b').textContent = word; $('#finale span').textContent = line; f.className = 'on ' + tone; }
-  sun(h) { const from = this.sunH ?? 0, t0 = performance.now(), s = $('#sun'); this.sunH = h; const id = (this.sunId = (this.sunId || 0) + 1); const f = () => { if (id !== this.sunId) return; const u = clamp((performance.now() - t0) / 1100), e = 1 - Math.pow(1 - u, 3.4), x = from ? from + (h - from) * e : h; s.style.left = dayX(x) * 100 + '%'; s.style.top = dayY(x) * 100 + '%'; if (u < 1 && from) requestAnimationFrame(f); }; f(); }
+  /** Move the sun to that time, along the curve. The browser runs it, so it stays smooth while the next road loads. */
+  sun(time) {
+    const s = $('#sun'), to = slot(time), was = this.glide, k = was?.a.playState === 'running' ? was.a.effect.getComputedTiming().progress : 1, from = was ? was.from + (was.to - was.from) * k : to; if (was?.to === to) return; was?.a.cancel();
+    s.style.left = to * 100 + '%'; s.style.top = `calc(var(--curve) * ${dayY(to).toFixed(4)})`; const w = $('#day').offsetWidth, h = $('#day svg').clientHeight, still = from === to || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const path = Array.from({ length: 25 }, (_, i) => { const x = from + (to - from) * i / 24; return { transform: `translate(${((x - to) * w).toFixed(1)}px, ${((dayY(x) - dayY(to)) * h).toFixed(1)}px)` }; });
+    this.glide = { from, to, a: s.animate(path, { duration: still ? 0 : 300 + 260 * Math.abs(to - from), easing: 'cubic-bezier(.77, 0, .175, 1)' }) };
+  }
   car(i, p, sk, trial, locked, chase) { $('#kSkill span').textContent = chase ? 'Police' : 'Rivals'; const c = CARS[i]; $('#kName').textContent = c.name; $('#kKind').textContent = c.kind; $('#kBlurb').textContent = c.blurb; Object.values(c.stats).forEach((v, k) => { $('#kStats').querySelectorAll('i')[k].style.transform = `scaleX(${v})`; }); this.cars.forEach((b, k) => b.setAttribute('aria-pressed', k === i)); this.paints.forEach((b, k) => { const no = locked(k), l = LIVERIES[k]; b.setAttribute('aria-pressed', k === p); b.classList.toggle('shut', no); b.title = no ? `${l.name}, ${l.suns} suns` : l.name; b.setAttribute('aria-label', b.title); }); this.skills.forEach((b, k) => b.setAttribute('aria-pressed', k === sk)); $('#kSkill').style.display = trial ? 'none' : ''; $('#car .go').textContent = trial ? 'Start time trial' : chase ? 'Start chase' : 'Start race'; }
   settings(S, change) {
     const f = $('#fields'); f.textContent = ''; const seg = (name, key, opts) => { const row = el('div', { className: 'row' }), bs = opts.map(([v, n]) => { const b = el('button', { type: 'button', textContent: n }); b.setAttribute('aria-pressed', S[key] === v); b.onclick = () => { change(key, v); bs.forEach(x => x.setAttribute('aria-pressed', x === b)); }; return b; }); row.append(...bs); f.append(el('div', { className: 'f' }, name, row)); };
-    const rng = (name, key) => { const r = el('input', { type: 'range', min: 0, max: 1, step: 0.05 }); r.value = S[key]; r.oninput = () => change(key, +r.value); r.onpointermove = e => { if (!stage.turned || !e.buttons) return; const b = r.getBoundingClientRect(); r.value = (e.clientY - b.top) / b.height; r.oninput(); }; /* browsers only follow sideways drags, and a turned slider runs down the screen */ f.append(el('label', {}, name, r)); }; if (stage.touch) { const show = () => { feel.style.display = S.steer === 'arrows' ? 'none' : ''; }, was = change; change = (k, v) => { was(k, v); if (k === 'steer') show(); }; seg('Steer with', 'steer', [['wheel', 'Wheel'], ['arrows', 'Arrows']]); rng('Wheel sensitivity', 'sense'); const feel = f.lastChild; show(); } rng('Music', 'music'); rng('Car and effects', 'sfx'); if (stage.canFill) seg('Full screen', 'full', [[true, 'On'], [false, 'Off']]); seg('Picture', 'quality', [['auto', 'Auto'], ['high', 'High'], ['low', 'Low']]); seg('Speed in', 'units', [['kmh', 'km/h'], ['mph', 'mph']]); seg('Oncoming traffic', 'traffic', [[0, 'Off'], [1, 'Light'], [2, 'Busy']]); seg('Steering help', 'help', [[true, 'On'], [false, 'Off']]); seg('Camera shake', 'shake', [[true, 'On'], [false, 'Off']]);
+    const rng = (name, key) => { const r = el('input', { type: 'range', min: 0, max: 1, step: 0.05 }); r.value = S[key]; r.oninput = () => change(key, +r.value); r.onpointermove = e => { if (!stage.turned || !e.buttons) return; const b = r.getBoundingClientRect(); r.value = (e.clientY - b.top) / b.height; r.oninput(); }; /* browsers only follow sideways drags, and a turned slider runs down the screen */ f.append(el('label', {}, name, r)); }; if (stage.touch) { const show = () => { feel.style.display = S.steer === 'arrows' ? 'none' : ''; }, was = change; change = (k, v) => { was(k, v); if (k === 'steer') show(); }; seg('Steer with', 'steer', [['wheel', 'Wheel'], ['arrows', 'Arrows']]); rng('Wheel sensitivity', 'sense'); const feel = f.lastChild; show(); } rng('Music', 'music'); rng('Car and effects', 'sfx'); seg('Driver voices', 'voices', [[true, 'On'], [false, 'Off']]); if (stage.canFill) seg('Full screen', 'full', [[true, 'On'], [false, 'Off']]); seg('Picture', 'quality', [['auto', 'Auto'], ['high', 'High'], ['low', 'Low']]); seg('Speed in', 'units', [['kmh', 'km/h'], ['mph', 'mph']]); seg('Oncoming traffic', 'traffic', [[0, 'Off'], [1, 'Light'], [2, 'Busy']]); seg('Steering help', 'help', [[true, 'On'], [false, 'Off']]); seg('Camera shake', 'shake', [[true, 'On'], [false, 'Off']]);
   }
   results(title, sub, rows, next, again, same, suns, note, scene) { $('#results').className = 'screen veil' + (scene ? ' scene ' + scene : ''); $('#rSuns').hidden = !suns && !note; this.suns($('#rSuns div'), suns || {}); $('#rSuns p').textContent = note || ''; $('#rSame').style.display = again && same ? '' : 'none'; $('#rAgain').textContent = same ? 'New day' : 'Race again'; $('#rTitle').textContent = title; $('#rSub').textContent = sub; const t = $('#rTable'); t.textContent = ''; for (const r of rows) t.append(el('tr', { className: r.me ? 'me' : '' }, ...r.cells.map(x => el('td', { textContent: x })))); $('#rNext').textContent = next || ''; $('#rNext').style.display = next ? '' : 'none'; $('#rAgain').style.display = again ? '' : 'none'; }
   /** Which page of the guide shows in Settings. */

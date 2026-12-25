@@ -101,16 +101,19 @@
       <p class="kicker" id="cMode"></p>
       <h2 id="cName"></h2>
       <p id="cBlurb"></p>
-      <p class="facts" id="cFacts"></p>
-      <div id="cDay">
-        <i id="cSky" aria-hidden="true"></i>
-        <div class="forecast"><h3 id="cTitle"></h3><p id="cTip"></p><p id="cWanted"></p><p id="cGoal"></p></div>
-        <div class="row" id="cDeal" role="group" aria-label="Day"><button type="button" data-day="today">Today</button><button type="button" data-day="roll">New day</button><button type="button" data-day="classic">Classic</button></div>
-        <div class="sunline"><div class="suns" id="cSuns"></div><span id="cTarget"></span></div>
-      </div>
+      <dl id="cStats"></dl>
+      <p id="cFacts"></p>
     </div>
-    <div class="day" id="day"><svg viewBox="0 0 1000 220" preserveAspectRatio="none" aria-hidden="true"><path id="dayNight" class="below"/><path id="dayCurve" class="curve"/><line x1="0" x2="1000" y1="110" y2="110" class="hz"/></svg><i id="sun"></i></div>
-    <button class="go" data-go="toCar">Choose a car</button>
+    <div class="day" id="day"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="dayInk" gradientUnits="userSpaceOnUse" x1="0" x2="1000" y1="0" y2="0"><stop offset="0" stop-color="#6f7fd6"/><stop offset=".09" stop-color="#ff9f8a"/><stop offset=".24" stop-color="#ffdc9a"/><stop offset=".42" stop-color="#fff6d8"/><stop offset=".62" stop-color="#ffd58a"/><stop offset=".78" stop-color="#ff8a3c"/><stop offset=".9" stop-color="#6f7fd6"/><stop offset="1" stop-color="#4b5aa8"/></linearGradient></defs><path id="dayNight" class="below"/><path id="dayCurve" class="curve"/></svg><i id="sun"></i></div>
+    <div class="side">
+      <div id="cDay">
+        <div id="cDeal" role="group" aria-label="Day"><button type="button" data-day="today">Today</button><button type="button" data-day="roll">New day</button><button type="button" data-day="classic">Classic</button></div>
+        <div class="forecast"><i id="cSky" aria-hidden="true"></i><div><h3 id="cTitle"></h3><p id="cTip"></p></div></div>
+        <p id="cWanted"></p>
+        <ul id="cGoals"></ul>
+      </div>
+      <button class="go" data-go="toCar">Choose a car</button>
+    </div>
   </section>
 
   <section id="car" class="screen">
@@ -215,7 +218,7 @@
   <div class="place"><b id="hPos">1</b><span id="hOf"></span><em id="hLap"></em></div>
   <ol id="hList"></ol>
   <div class="clock"><b id="hTime"></b><em id="hGoal"></em><span id="hBest"></span></div>
-  <div id="pursuit"><p><span id="pTask"></span><strong id="pLeft"></strong></p><ol><li><i></i>Survive</li><li><i></i>Break away</li><li><i></i>Stay clear</li></ol><u><b id="pCaught"></b></u></div>
+  <div id="pursuit"><p><span id="pTask"></span><strong><b id="pLeft"></b> <small id="pUnit"></small></strong></p><div><ol><li><i></i></li><li><i></i></li><li><i></i></li></ol><u><b id="pCaught"></b></u></div></div>
   <div id="toast"></div><div id="drivers"></div>
   <div id="count"></div><div id="repair"></div>
   <div id="nitro">
