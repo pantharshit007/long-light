@@ -269,7 +269,7 @@ export class CarView extends THREE.Group {
   brake(on, night) { this.uniforms.uTail.value.setRGB(on ? 13 : night ? 4 : 2.2, on ? 0.5 : 0.09, on ? 0.3 : 0.06); }
   /** k is 0 to 1 and lets the flame grow and die instead of popping. */
   flame(k, col) { const on = k > 0.02; if (on) { this.fl.uA.value.setRGB(...col.core).multiplyScalar(0.3); this.fl.uB.value.setRGB(...col.edge).multiplyScalar(0.34); this.fl.uK.value.x = k; } for (const m of this.flames) { m.visible = on; if (on) { const r = Math.min(this.body.pipeR, 0.085) * (1 + col.size * 0.35); m.scale.set(r, r, (0.45 + col.size * 1.15) * k); } } }
-  dispose() { this.paintMat.dispose(); this.glassMat.dispose(); this.flameMat.dispose(); if (this.trim) this.body.spare.push(this.trim); this.trim = null; }
+  dispose() { this.paintMat.dispose(); this.glassMat.dispose(); this.flameMat.dispose(); this.blob.geometry.dispose(); this.beam?.geometry.dispose(); if (this.trim) this.body.spare.push(this.trim); this.trim = null; }
 }
 
 /** Parts that have come off, tumbling down the road behind the car. */
