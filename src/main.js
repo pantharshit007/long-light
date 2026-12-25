@@ -18,7 +18,7 @@ import { CAMERAS, UI, $ } from './ui.js';
 import { stage } from './stage.js';
 import { tierFor, Scaler } from './quality.js';
 import { NAMES, fullName, lineup } from './rivals.js';
-import { makeDay, courseFor, dayKey, recordKey, today, shuffle, describe, goalText, targets, sunCount, GOALS, SKIES } from './day.js';
+import { makeDay, courseFor, dayKey, recordKey, today, shuffle, otherSky, describe, goalText, targets, sunCount, GOALS, SKIES } from './day.js';
 import { Mirror, reflective } from './mirror.js';
 import { Traffic } from './traffic.js';
 import { TrafficView } from './traffic-view.js';
@@ -87,7 +87,7 @@ class Game {
       case 'start': this.save(); if (this.kind === 'tour') this.tour = { i: 0, pts: Object.fromEntries(['You', ...NAMES].map(n => [n, 0])) }; this.startRace(); break;
       case 'resume': this.mode = 'race'; ui.show('none'); ui.hud(true); this.input.playing = this.me.done == null; this.audio.hush(false); break;
       case 'restart': this.startRace(); break;
-      case 'again': if (this.loading) break; if (this.seed !== 0) { this.seed = shuffle(); await this.load(this.world.course.id); } this.startRace(); break;
+      case 'again': if (this.loading) break; if (this.seed !== 0) { this.seed = otherSky(this.world.course, this.day.sky); await this.load(this.world.course.id); } this.startRace(); break;
       case 'quit': if (this.lan.room) return this.lan.leave(); this.audio.hush(true); this.attract(); this.toTitle(); break;
       case 'next': if (this.lan.room) return this.lan.backToRoom(); if (this.loading) break; if (this.tour) { this.tour.i++; await this.load(COURSES[this.tour.i].id); this.startRace(); } else { if (this.seed) this.seed = shuffle(); const i = ALL_COURSES.findIndex(c => c.id === this.world.course.id); await this.load(ALL_COURSES[(i + 1) % ALL_COURSES.length].id); this.startRace(); } break;
       case 'settings': this.prevScreen = ui.screen; ui.tab(this.mode === 'paused' && this.chase ? 'police' : 'drive'); ui.settings(S, (k, v) => { S[k] = v; if (k === 'sfx') this.audio.setVol(k, v); if (k === 'music') this.setMusic(v > 0, false); if (k === 'voices') this.audio.voices = v; if (k === 'steer' || k === 'sense') this.input.tune(S.steer, S.sense); if (k === 'full') v ? stage.fill() : stage.unfill(); if (k === 'quality') { this.scale = 1; this.shed = false; this.scaler.reset(); this.resize(); this.world.shade(this.tier); } this.save(); }); ui.show('settings'); break;
@@ -119,7 +119,7 @@ class Game {
   /* ---------- the day, suns and goals ---------- */
   dayOf(id) { return makeDay(this.seed ?? today(), courseById(id)); }
   async visit(id) { const w = this.world; await this.load(id); if (this.world !== w) this.attract(); }
-  async deal(k) { if (this.loading) return; this.seed = k === 'today' ? null : k === 'classic' ? 0 : shuffle(); await this.visit(this.world.course.id); this.toCourse(); }
+  async deal(k) { if (this.loading) return; this.seed = k === 'today' ? null : k === 'classic' ? 0 : otherSky(this.world.course, this.day.sky); await this.visit(this.world.course.id); this.toCourse(); }
   locked(i) { return (LIVERIES[i].suns || 0) > sunCount(store.get('suns', {})); }
   /** Mark one of a road's three suns. The first time, returns what to add to the message on screen. */
   award(key) {
@@ -236,7 +236,7 @@ class Game {
     this.phase = 'done'; const C = this.chase, id = this.world.course.id, won = C.over === 'away', n = Math.round(C.bounty), all = store.get('bounty', {}), old = all[id] || 0, best = won && n > old; if (best) { all[id] = n; store.set('bounty', all); }
     const row = (k, v, me) => ({ me, cells: ['', k, v] });
     this.ui.results(won ? 'You got away' : 'Busted', won ? `${this.world.course.name}. ${best && old ? 'Your best bounty here' : best ? 'Your first getaway here' : `Best bounty here ${old.toLocaleString('en')}`}.` : `${this.world.course.name}. ${this.me.health ? 'Boxed in' : 'Your car gave out'}, so the bounty is lost.`,
-      [row(won ? 'Bounty' : 'Bounty lost', n.toLocaleString('en'), won), row('Chase', fmtTime(C.time)), row('Top heat', `${C.heat} of 5`), row('Takedowns', C.takedowns), row('Roadblocks beaten', C.dodged + C.smashed), row('Car health left', this.endHealth + '%')], 'Next course', true, this.seed !== 0, null, null, C.over); this.ui.show('results');
+      [row(won ? 'Bounty' : 'Bounty lost', n.toLocaleString('en'), won), row('Chase', fmtTime(C.time)), row('Top heat', `${C.heat} of 5`), row('Takedowns', C.takedowns), row('Roadblocks beaten', C.dodged + C.smashed), row('Car health left', this.endHealth + '%')], 'Next road', true, this.seed !== 0, null, null, C.over); this.ui.show('results');
   }
   collect(me, p) {
     if (me === this.me) {
@@ -295,7 +295,7 @@ class Game {
       this.world.course.name + ' · ' + (win ? 'All seven rivals eliminated' : 'Standings at ' + fmtTime(this.raceT)),
       rows.map((c, i) => ({ me: c === this.me, cells: [i + 1, fullName(c.name),
         c.out ? 'Out · ' + fmtTime((rows.length + 1 - c.out) * CUT_INTERVAL) : win ? 'Winner' : 'Racing'] })),
-      'Next course', true, this.seed !== 0, store.get('suns', {})[this.world.course.id], this.earned && `New paint: ${this.earned}`);
+      'Next road', true, this.seed !== 0, store.get('suns', {})[this.world.course.id], this.earned && `New paint: ${this.earned}`);
     this.ui.show('results');
   }
   progress() {
@@ -326,7 +326,7 @@ class Game {
     const suns = store.get('suns', {})[c.id], note = [this.goalLine() + (T.done ? '' : ' · missed'), this.earned && `New paint: ${this.earned}`].filter(Boolean).join('. ');
     if (this.tour && this.tour.i === 3) { const st = Object.entries(this.tour.pts).sort((a, b) => b[1] - a[1] || (a[0] === 'You' ? -1 : 1)), p = st.findIndex(x => x[0] === 'You') + 1, mine = this.tour.pts.You, old = store.get('tour', null); if (!old || mine > old.pts) store.set('tour', { pts: mine, pos: p }); ui.results(p === 1 ? 'The day is yours' : `${ORD(p)} for the day`, `You finished ${ORD(pos)} at ${c.name} and ${mine} points in all.`, st.map(([n, v], i) => ({ me: n === 'You', cells: [i + 1, fullName(n), v + (v === 1 ? ' point' : ' points')] })), null, false, false, suns, note); }
     else if (this.tour) { const st = Object.entries(this.tour.pts).sort((a, b) => b[1] - a[1]), p = st.findIndex(x => x[0] === 'You') + 1, nx = COURSES[this.tour.i + 1]; cells.forEach((r, i) => r.cells.push(this.tour.pts[rows[i].k.name] + (this.tour.pts[rows[i].k.name] === 1 ? ' point' : ' points'))); ui.results(pos === 1 ? 'First' : ORD(pos), `Best lap ${fmtTime(best)}. You are ${ORD(p)} for the day.`, cells, `On to ${nx.name}, ${nx.hour}`, false, false, suns, note); }
-    else ui.results(pos === 1 ? 'You win' : ORD(pos), `Best lap ${fmtTime(best)} at ${c.name}.`, cells, 'Next course', true, this.seed !== 0, suns, note); ui.show('results');
+    else ui.results(pos === 1 ? 'You win' : ORD(pos), `Best lap ${fmtTime(best)} at ${c.name}.`, cells, 'Next road', true, this.seed !== 0, suns, note); ui.show('results');
   }
   /* ---------- particles, marks, sounds ---------- */
   sparks(x, y, z, c, n) { for (let i = 0; i < n; i++) this.parts.add({ x, y, z, vx: Math.sin(c.dir) * c.v * 0.7 + (Math.random() - 0.5) * 9, vy: 2 + Math.random() * 5, vz: Math.cos(c.dir) * c.v * 0.7 + (Math.random() - 0.5) * 9, s: 0.028, grow: -0.015, life: 0.3 + Math.random() * 0.4, r: 12, g: 6, b: 2, a: 1, add: 1, grav: 16, drag: 0.6 }); }

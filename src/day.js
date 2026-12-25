@@ -42,6 +42,8 @@ export function makeDay(seed, course) {
   const goals = ['clean', 'drift', 'pass', 'perfect', 'podium', ...(course.routes ? ['route'] : []), ...(sky === 'rain' || sky === 'frost' ? ['slide', 'slide'] : [])];
   return { seed, reverse, sky, phase, rival, goal: pick(goals) };
 }
+/** A new seed whose weather on this road is not `sky`. */
+export const otherSky = (course, sky) => { let seed; do seed = shuffle(); while (makeDay(seed, course).sky === sky); return seed; };
 export const goalText = day => GOALS[day.goal].text(GOALS[day.goal].need);
 /** Two days with the same key are the same road to drive, even if the goal differs. Phase 0 is the original
     layout. Any other day is laid out by its seed. */

@@ -9,7 +9,7 @@ import { stage } from './stage.js';
 import { clamp, lerp } from './util.js';
 import { SOUNDS } from './sounds.js';
 import { pack } from '../server/pack.js';
-import { describe, makeDay, shuffle, today } from './day.js';
+import { describe, makeDay, otherSky, today } from './day.js';
 
 function label(tag, text) {
   const e = document.createElement(tag);
@@ -59,7 +59,7 @@ export class Lan {
     $('#lanForm').onsubmit = e => { e.preventDefault(); this.connect(); };
     this.routes = choices('#routes', COURSES.map(c => c.word), i => this.setup({ course: COURSES[i].id }));
     this.laps = choices('#laps', ['1 lap', '2 laps', '3 laps'], i => this.setup({ laps: i + 1 }));
-    this.days = choices('#roomDay', ['Classic', 'Today', 'New day'], i => this.setup({ seed: [() => 0, () => today(), shuffle][i]() }));
+    this.days = choices('#roomDay', ['Classic', 'Today', 'New weather'], i => this.setup({ seed: [() => 0, () => today(), () => { const c = courseById(this.room.course); return otherSky(c, makeDay(this.room.seed, c).sky); }][i]() }));
     this.flow = choices('#roomTraffic', ['No traffic', 'Light traffic', 'Busy traffic'], traffic => this.setup({ traffic }));
     this.cars = choices('#garage', CARS.map(c => c.name), car => this.send('car', { car }));
     this.paints = choices('#colours', LIVERIES.map(() => ''), paint => this.send('car', { car: this.me.car, paint }));

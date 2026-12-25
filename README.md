@@ -37,7 +37,7 @@ Steering help in Settings leans the car into bends and eases it off walls.
 
 ## A different day
 
-Every race happens on a day, shown on the course screen. **Today** follows the calendar, so everyone on the same date gets the same one, even offline. **New day** deals another. **Classic** is the original dry road, and time trial starts there.
+Every race happens on a day, shown on the road screen. **Today** follows the calendar, so everyone on the same date gets the same one, even offline. **New weather** deals another: the sky, the direction, what is on the road and the goal. **Classic** is the original dry road, and time trial starts there.
 
 A day sets:
 
@@ -55,7 +55,7 @@ On a computer the two cars nearest to you are named on the road during a race, w
 
 Each road has three suns: win a race, beat the target lap and complete a goal. Suns open four extra paints. Every car and road is open from the start. Lap records and ghosts are kept separately for each direction and kind of weather.
 
-After a race, **New day** changes the setup and **Same day** runs it again.
+After a race, **Try again** runs the same one again, **New weather** keeps the road and deals a new day, and **Next road** moves on.
 
 ## Police chase
 

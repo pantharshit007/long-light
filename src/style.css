@@ -103,9 +103,9 @@ body.touch .keysOnly, body:not(.touch) .touchOnly { display: none !important; }
 #cFacts { margin-top: 12px; font-size: 16px; font-weight: 600; }
 .side { grid-area: side; align-self: end; display: grid; gap: 14px; }
 #cDay { padding: clamp(16px, 1.5cqw, 24px); background: var(--card); border-radius: 10px; } #cDay[hidden] { display: none; }
-#cDeal { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px; background: #fff1; border-radius: 8px; }
+#cDeal { position: relative; display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 3px; padding: 3px; background: #fff1; border-radius: 8px; }
 #cDeal button { min-height: 40px; border-radius: 6px; font-size: clamp(15px, 1.1cqw, 18px); font-weight: 680; white-space: nowrap; transition: transform .16s var(--out), color .18s; } #cDeal button:active, .stop:not(:disabled):active { transform: scale(.97); } #cDeal button:is(:focus-visible, .sel) { background: #fff2; } #cDeal button[aria-pressed=true] { background: none; color: var(--ink); }
-#cDeal::before { content: ''; position: absolute; left: 3px; top: 3px; bottom: 3px; width: calc((100% - 12px) / 3); border-radius: 6px; background: var(--paper); transition: transform .22s cubic-bezier(.77, 0, .175, 1); } #cDeal button { position: relative; } #cDeal:has(:nth-child(2)[aria-pressed=true])::before { transform: translateX(calc(100% + 3px)); } #cDeal:has(:nth-child(3)[aria-pressed=true])::before { transform: translateX(calc(200% + 6px)); } #cDeal button[aria-pressed=true]:is(:focus-visible, .sel) { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--accent); }
+#cDeal::before { --one: calc((100% - 6px) / 3.5); content: ''; position: absolute; inset: 3px; background: var(--paper); clip-path: inset(0 calc(100% - var(--one)) 0 0 round 6px); transition: clip-path .22s cubic-bezier(.77, 0, .175, 1); } #cDeal button { position: relative; } #cDeal:has(:nth-child(2)[aria-pressed=true])::before { clip-path: inset(0 calc(var(--one) + 3px) 0 calc(var(--one) + 3px) round 6px); } #cDeal:has(:nth-child(3)[aria-pressed=true])::before { clip-path: inset(0 0 0 calc(100% - var(--one)) round 6px); } #cDeal button[aria-pressed=true]:is(:focus-visible, .sel) { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--accent); }
 .forecast { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; margin-top: 18px; }
 #cSky { width: 46px; height: 46px; background: var(--accent); mask: var(--sky) center / contain no-repeat; }
 .forecast h3 { font-size: clamp(20px, 1.6cqw, 26px); line-height: 1.15; font-weight: 780; font-stretch: 112%; letter-spacing: -.02em; } .forecast p, #cWanted { font-size: clamp(15px, 1.05cqw, 17px); line-height: 1.35; text-wrap: pretty; } .forecast p { margin-top: 2px; } #cWanted { margin-top: 14px; font-weight: 700; }
@@ -300,7 +300,7 @@ body.hud #musicBtn { right: calc(max(var(--corner), var(--sr)) + 50px); }
 #results tr.me { color: var(--ink); background: var(--accent); }
 #results td:first-child { padding-left: 12px; }
 #results td:last-child { padding-right: 12px; }
-#results .menu button:first-child, #pause [data-go=resume] { color: var(--accent); }
+#rAgain, #rNext.lead, #pause [data-go=resume] { color: var(--accent); }
 #grid li { background: linear-gradient(90deg, #fff1, transparent); padding-left: 8px; }
 #grid li.you { box-shadow: inset 3px 0 var(--accent); }
 #lan #grid .waiting { color: var(--paper); font-weight: 500; opacity: .7; }
@@ -618,4 +618,5 @@ body[data-screen=photo] #photo { pointer-events: none; } body[data-screen=photo]
 #drivers span.cop { padding: 0; border: 0; width: 54px; height: 7px; background: #0a0a12c9; outline: 1px solid #fff6; transform-origin: center; overflow: hidden; } #drivers span.cop i { display: block; height: 100%; transform-origin: left; background: linear-gradient(90deg, #ff4438, #ffb347); }
 @container stage (max-width: 560px) and (min-height: 561px) { .clock { top: calc(max(var(--top), var(--st)) + 54px); } #pursuit { top: calc(max(var(--top), var(--st)) + 112px); } } /* the buttons take the top row */
 #results td { white-space: nowrap; }
-@container stage (max-width: 760px) and (max-height: 560px) { #results table { font-size: 13.5px; } #results td { padding-right: 10px; } }
+@container stage (max-width: 760px) and (max-height: 560px) { #results:not(.scene) { grid-template-rows: auto auto 1fr auto; row-gap: 6px; padding-block: 12px 6px; } #results:not(.scene) table { margin-top: 46px; } #rSuns { align-content: start; } #results:not(.scene) td { padding-block: 2px; } #results:not(.scene) .menu { grid-area: 4 / 1 / 5 / -1; flex-flow: row; gap: 0 26px; margin: 0; } #results:not(.scene) .menu button { font-size: 18px; min-height: 44px; white-space: nowrap; }
+  #results table { font-size: 13.5px; } #results td { padding-right: 10px; } }
