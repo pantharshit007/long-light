@@ -2,13 +2,13 @@
 
 An arcade racer about one day of driving. Seven roads from dawn to midnight, including the island circuit at Marea Keys.
 No two days are the same: weather, direction, rivals and ramps change with the date.
-The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are generated in code. The two boost bottles and the boost icon are pictures in `src/art`, made with an image model and packed into the single file. The horns, one of the splashes and the drops on the windscreen in `src/sound` are real recordings from [BigSoundBank](https://bigsoundbank.com) (CC0). The other two splashes are made from public-domain recordings. The drivers' voices are synthetic, made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0).
+The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are generated in code. The two boost bottles and the boost icon are pictures in `src/art`, made with an image model and packed into the single file. The passing cars, the horns and the drivers' voices in `src/sound` are recordings supplied by the project's owner. One splash and the drops on the windscreen are from [BigSoundBank](https://bigsoundbank.com) (CC0), and the other two splashes are made from public-domain recordings.
 
-[Play in your browser](https://pantharshit007.github.io/long-light/) or open `dist/index.html` directly after building for offline play.
+[Play in your browser](https://pantharshit007.github.io/long-light/) or open `dist/index.html` directly after building for offline play. Opened as a file, the browser won't let it load the recordings in `dist/sound`, so you hear plain generated horns and whooshes and no voices. `npm run lan` plays offline with every sound.
 
 ## Race friends on Wi-Fi
 
-1. One driver downloads **LAN race → Download host** or uses `dist/long-light.cjs` from this project. On a computer with Node.js 20 or newer, run `node long-light.cjs` in the file's folder. This single file includes the game and server.
+1. One driver downloads **LAN race → Download host** or uses `dist/long-light.cjs` from this project. On a computer with Node.js 20 or newer, run `node long-light.cjs` in the file's folder. This single file includes the game, its sounds and the server.
 2. Open the printed Wi-Fi address in a browser. Enter a driver name, leave the room code blank and choose **Create room**.
 3. Friends on the same network scan the room QR code or open the displayed link, enter their own names and choose **Join room**. They only need a browser with WebGL 2. A room code also works from the same host's start screen.
 4. Pick a car and paint. The room host chooses one of seven tracks, one to three laps and the day: Classic, Today or a new one. Changing the race resets readiness. When all guests are ready, the host can start a race for 2–8 people.
@@ -126,12 +126,13 @@ Pushes to `main` build both files and deploy `dist/` to GitHub Pages. The game r
 ## Development
 
     npm ci
-    npm run build          # produces dist/index.html and dist/long-light.cjs
+    npm run build          # produces dist/index.html, dist/sound and dist/long-light.cjs
     npm run watch          # rebuilds both files on source changes
     npm run lan            # builds and runs the LAN host
 
 The driving model and rival strategy live in `src/physics.js`, shared pickup rules in `src/charges.js` and pass and launch rewards in `src/race.js`.
 Oncoming traffic is in `src/traffic.js` (rules, shared with the LAN host) and `src/traffic-view.js` (how it looks).
+The sounds of passing cars and their horns are timed in `src/passing.js`, what drivers shout is in `src/drivers.js`, and `src/recordings.js` loads every recording once. To add one, put it in `src/sound` and list it in `src/sounds.js`.
 Side roads and shortcuts are laid out in `src/routes.js`, and the finish and arrest scenes are in `src/scene.js`.
 Police chase rules and pursuit driving are in `src/chase.js`, the siren in `src/siren.js`, patrol car looks in `src/police.js`, and car wear and falling parts in `src/car.js`.
 `src/day.js` turns one seed into a day, `src/surface.js` lays out what is on the road for the tyres, the rivals and the picture alike, and `src/rivals.js` holds each driver's habits. The LAN host and the browser build the same day from the same seed, so only the seed is sent.

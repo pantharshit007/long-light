@@ -13,10 +13,16 @@ const index = (i, list) => Number.isInteger(i) && list[i] ? i : 0;
 export const addresses = () => Object.values(networkInterfaces()).flat()
   .filter(n => n.family === 'IPv4' && !n.internal).map(n => n.address);
 
-export function createHost(html) {
+/** `sounds` holds the recordings by file name, see pack.js. */
+export function createHost(html, sounds = {}) {
   const rooms = new Map();
   const server = createServer((req, res) => {
-    if (req.method !== 'GET' || req.url.split('?')[0] !== '/') return res.writeHead(404).end();
+    const path = req.url.split('?')[0], name = path.startsWith('/sound/') && path.slice(7);
+    if (req.method === 'GET' && name && Object.hasOwn(sounds, name)) {
+      res.writeHead(200, { 'Content-Type': name.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg', 'Content-Length': sounds[name].length, 'Cache-Control': 'max-age=600' });
+      return res.end(sounds[name]);
+    }
+    if (req.method !== 'GET' || path !== '/') return res.writeHead(404).end();
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(html);
   });

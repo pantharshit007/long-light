@@ -299,7 +299,7 @@ class Game {
       if (!trial && lap >= LAPS && c.done == null) { const at = this.wasT ?? this.raceT; /* where between the last two frames it crossed */ c.done = this.raceT - (this.raceT - at) * clamp((c.progress - LAPS * N) / Math.max(1e-6, c.progress - (c.was ?? c.progress))); if (c === me) { this.phase = 'finish'; this.phaseT = 0; this.slow = 0.35; this.finalPos = order.indexOf(me) + 1; this.ui.hud(false); this.input.playing = false; this.ui.finale(this.finalPos === 1 ? 'You win' : `${ORD(this.finalPos)} place`, sun ? 'Target lap beaten' + sun : this.world.course.name, this.finalPos === 1 ? 'away' : ''); this.audio.chime(this.finalPos < 4); this.audio.play(this.world.course.id, 1); me.ai = new Driver(0.8, Math.random); me.input.drift = me.input.direct = false; this.film = new Film(); } } } }
     for (const c of this.cars) c.was = c.progress; this.wasT = this.raceT;
     this.lapNo = clamp(Math.floor(me.progress / N) + 1, 1, trial ? 99 : LAPS); if (this.phase !== 'race') return;
-    this.teach(); if (this.pos !== this.lastPos && this.raceT > 3) { if (this.pos < this.lastPos) this.audio.pass(); this.lastPos = this.pos; }
+    this.teach(); if (this.pos !== this.lastPos && this.raceT > 3) { if (this.pos < this.lastPos) { const o = order[this.pos], R = this.camera.matrixWorld.elements, dx = o.x - me.x, dz = o.z - me.z; this.audio.overtake((dx * R[0] + dz * R[2]) / (Math.hypot(dx, dz) || 1)); } this.lastPos = this.pos; }
     if (trial && me.best != null) { const lt = this.raceT - this.lapStart; if (this.rec.length < 1500 && lt >= this.rec.length * 0.1) this.rec.push([+me.x.toFixed(2), +me.y.toFixed(2), +me.z.toFixed(2), +wrapPi(me.yaw).toFixed(3)]); }
   }
   /** Three short hints on someone's first drive, each shown when it is useful. */
@@ -402,14 +402,14 @@ class Game {
   shouted(id, cost) { const v = this.traffic?.list[id], me = this.me, R = this.camera.matrixWorld.elements; if (!v || this.mode !== 'race' || this.phase !== 'race') return; const dx = v.x - me.x, dz = v.z - me.z; this.audio.shout(v, cost, (dx * R[0] + dz * R[2]) / (Math.hypot(dx, dz) || 1)); }
   /** Horns, the rush of air as they go by, and smoke from the wrecks. */
   others(dt) {
-    const T = this.traffic, me = this.me; if (!T || !me || !this.live || this.mode !== 'race') return; const R = this.camera.matrixWorld.elements;
+    const T = this.traffic, me = this.me; if (!T || !me || !this.live || this.mode !== 'race') return; const R = this.camera.matrixWorld.elements, near = [];
     for (const v of T.list) {
-      const dx = v.x - me.x, dz = v.z - me.z, d = Math.hypot(dx, dz); if (d > 200) { v.honk = false; v.said = 0; v.ahead = 0; continue; }
-      if (v.tossed) { if (Math.random() < 14 * dt) this.parts.add({ x: v.x, y: v.y + 0.9, z: v.z, vx: Math.random() - 0.5, vy: 2.2, vz: Math.random() - 0.5, s: 0.5, grow: 1.5, life: 1.2, r: 0.09, g: 0.09, b: 0.1, a: 0.6, grav: -0.4, drag: 0.4 }); v.ahead = 0; continue; }
-      const along = dx * Math.sin(me.dir) + dz * Math.cos(me.dir), side = -dx * Math.cos(me.dir) + dz * Math.sin(me.dir), across = Math.abs(side), pan = (dx * R[0] + dz * R[2]) / (d || 1), quiet = this.phase !== 'race' || me.repair || me.route;
-      if (!quiet && !v.honk && me.v > 14 && along > 0 && along < (me.v + v.v) * 1.5 && Math.abs(me.r.lat - v.lat) < 2.1) { v.honk = true; this.audio.horn(v, pan, Math.sign(side), along / (me.v + v.v), me.v + v.v); }
-      if (!quiet && v.ahead > 0 && along <= 0 && across < 7 && me.v > 18) this.audio.pass(); v.ahead = along;
+      const dx = v.x - me.x, dz = v.z - me.z, d = Math.hypot(dx, dz); if (d > 200) { v.honk = v.whoosh = false; v.said = 0; continue; }
+      if (v.tossed) { if (Math.random() < 14 * dt) this.parts.add({ x: v.x, y: v.y + 0.9, z: v.z, vx: Math.random() - 0.5, vy: 2.2, vz: Math.random() - 0.5, s: 0.5, grow: 1.5, life: 1.2, r: 0.09, g: 0.09, b: 0.1, a: 0.6, grav: -0.4, drag: 0.4 }); continue; }
+      const ahead = T.gap(v.p, me.f), across = Math.abs(me.r.lat - v.lat), way = Math.max(1, me.v + v.v) * this.slow; // the clock may be running slow, the sound card's is not
+      near.push({ v, d, eta: ahead / way, across, pan: (dx * R[0] + dz * R[2]) / (d || 1), lane: me.v > 14 && across < 2.1 });
     }
+    this.audio.traffic(near, this.phase === 'race' && me.v > 14 && !me.repair && !me.route);
   }
   /** Say why nothing happens when a full car stands in a canister's ring. */
   noRoom() {

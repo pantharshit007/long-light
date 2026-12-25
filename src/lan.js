@@ -7,6 +7,8 @@ import { setStartLights } from './road.js';
 import { $, store, fmtTime } from './ui.js';
 import { stage } from './stage.js';
 import { clamp, lerp } from './util.js';
+import { SOUNDS } from './sounds.js';
+import { pack } from '../server/pack.js';
 import { describe, makeDay, shuffle, today } from './day.js';
 
 function label(tag, text) {
@@ -33,8 +35,10 @@ export class Lan {
     $('#lanForm').hidden = !__LAN_HOST__;
     if (!__LAN_HOST__) {
       $('#downloadHost').onclick = async () => {
-        const filename = 'long-light.cjs', data = new Blob([__HOST_DOWNLOAD__], { type: 'application/octet-stream' });
+        const filename = 'long-light.cjs';
         try {
+          const files = await Promise.all(SOUNDS.map(name => fetch('sound/' + name).then(async r => r.ok && [name, new Uint8Array(await r.arrayBuffer())]).catch(() => {}))); // without them that host uses the plain sounds
+          const data = new Blob(pack(__HOST_DOWNLOAD__, Object.fromEntries(files.filter(Boolean))), { type: 'application/octet-stream' });
           if (game.files) return await game.files.save({ filename, data });
           const a = document.createElement('a');
           a.href = URL.createObjectURL(data);
