@@ -8,6 +8,7 @@ import van from './sound/van.mp3';
 import truck from './sound/truck.mp3';
 import bus1 from './sound/bus-1.mp3';
 import bus2 from './sound/bus-2.mp3';
+import { unpack } from './recordings.js';
 import { clamp } from './util.js';
 
 /* The horns of oncoming traffic: recordings of real cars, a truck and two buses, from BigSoundBank.com (CC0). Every vehicle keeps
@@ -25,11 +26,7 @@ const LOUD = 0.62;
 
 export class Horns {
   constructor(ctx) {
-    this.ctx = ctx; this.takes = {};
-    for (const [name, url] of Object.entries(FILES)) {
-      const bytes = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), c => c.charCodeAt(0));
-      try { ctx.decodeAudioData(bytes.buffer, b => { this.takes[name] = b; }, () => {})?.catch?.(() => {}); } catch { /* the plain horn in audio.js stands in */ }
-    }
+    this.ctx = ctx; this.takes = unpack(ctx, FILES);
   }
   /** One driver's horn. `eta` is how many seconds until they pass, `closing` how fast you near each other in m/s, and `side`
       which side they pass on. False when there is no recording to play. */

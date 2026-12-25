@@ -2,7 +2,7 @@
 
 An arcade racer about one day of driving. Seven roads from dawn to midnight, including the island circuit at Marea Keys.
 No two days are the same: weather, direction, rivals and ramps change with the date.
-The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are generated in code. The two boost bottles and the boost icon are pictures in `src/art`, made with an image model and packed into the single file. The horns of oncoming traffic in `src/sound` are real recordings from [BigSoundBank](https://bigsoundbank.com) (CC0).
+The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are generated in code. The two boost bottles and the boost icon are pictures in `src/art`, made with an image model and packed into the single file. The horns and one of the splashes in `src/sound` are real recordings from [BigSoundBank](https://bigsoundbank.com) (CC0). The other two splashes are made from public-domain recordings.
 
 [Play in your browser](https://pantharshit007.github.io/long-light/) or open `dist/index.html` directly after building for offline play.
 
@@ -42,7 +42,7 @@ Every race happens on a day, shown on the course screen. **Today** follows the c
 A day sets:
 
 - **Direction.** Any road can run in reverse.
-- **Weather.** Rain leaves standing water, frost puts ice in the bends that melts as the race goes on, and blown sand covers one side of the road. Slippery patches cut your grip but pay extra charge if you drift through them. Rivals see them coming too.
+- **Weather.** Rain leaves standing water that splashes up as you hit it, frost puts ice in the bends that melts as the race goes on, and blown sand covers one side of the road. Slippery patches cut your grip but pay extra charge if you drift through them. Rivals see them coming too.
 - **Canisters, ramps and barrels**, which move around the road.
 - **Rivals who suit it.** Ines is quickest on a dry road and careful on a slippery one. Tomo barely lifts in the wet. Wren takes every shortcut. Bela covers the inside line. Oskar brakes late and runs wide on the last lap. Yuki saves boost for the last lap. Dario is fast off the line and fades.
 - **A goal**, such as three clean passes or a race without damage. Your progress shows under the clock.
@@ -94,6 +94,7 @@ Cars, vans and trucks come the other way in the left-hand lane, in every mode an
 - Running into the back of one costs less, and a glancing touch costs up to 22%. Skim past at speed without touching and you gain 10% boost.
 - **Wrecks are solid.** Drive into one, or into a rival or police car that has crashed, and you shove it aside. You lose some speed but no health.
 - Rivals and police steer around it, and sometimes get it wrong. In a chase, drivers hear the sirens when you are about 125 m away: they indicate, slow down and move to the side of their lane, just inside the white line.
+- **Busy** roads have more cars, and some come in pairs: one close behind another, or two side by side as one creeps past the other. They keep to their own half of the road, so there is always a way through on yours. Hit the first of two close cars and the second runs into it.
 - **Oncoming traffic** in Settings switches between Off, Light and Busy from the next start. LAN hosts choose it for the room.
 - The cars are in the same places every time you start a given road and day. Best laps and ghosts are kept separately for each traffic setting.
 
