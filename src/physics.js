@@ -48,7 +48,7 @@ export class Racer {
     this.pendingImpact = null;
     if (!impact || this.contactTime > 0) return;
     // A single impact can span many substeps. Charge only its strongest impulse.
-    const cost = Math.round(MAX_IMPACT_DAMAGE * clamp(impact.severity) ** 2);
+    const cost = Math.round(MAX_IMPACT_DAMAGE * (this.frail || 1) * clamp(impact.severity) ** 2);
     if (!this.impactTime) this.impactCost = 0;
     this.impactTime = 0.75;
     if (cost <= this.impactCost) return;
@@ -216,7 +216,8 @@ export function collide(cars, onHit) {
     if (pw <= 0 || pl <= 0) continue;
     // Even a quiet nudge can slide a car into a barrier. Protect both drivers
     // without ghosting them or disabling steering, pickups or ramp jumps.
-    a.contactTime = b.contactTime = CONTACT_GRACE;
+    // Police mean to hit you, so a chase has no such protection.
+    if (!a.rough || !b.rough) a.contactTime = b.contactTime = CONTACT_GRACE;
     const ma = a.ai ? 1 : 1.25, mb = b.ai ? 1 : 1.25, ka = mb / (ma + mb), kb = ma / (ma + mb);
     if (pw < pl * 0.6) { const sd = Math.sign(lat) || 1, nx = -fz * sd, nz = fx * sd, push = pw + 0.01; a.x -= nx * push * ka; a.z -= nz * push * ka; b.x += nx * push * kb; b.z += nz * push * kb; const va = (Math.sin(a.dir) * a.v + a.kx) * nx + (Math.cos(a.dir) * a.v + a.kz) * nz, vb = (Math.sin(b.dir) * b.v + b.kx) * nx + (Math.cos(b.dir) * b.v + b.kz) * nz, rel = va - vb; if (rel > 0) { const im = rel * 0.75 + 0.6; a.kx -= nx * im * ka; a.kz -= nz * im * ka; b.kx += nx * im * kb; b.kz += nz * im * kb; if (rel > 1.5) onHit(a, b, clamp(rel / 14)); } }
     else { const sd = Math.sign(lon) || 1, push = pl + 0.01; a.x -= fx * sd * push * ka; a.z -= fz * sd * push * ka; b.x += fx * sd * push * kb; b.z += fz * sd * push * kb; const [back, front] = sd > 0 ? [a, b] : [b, a], rel = back.v - front.v; if (rel > 0) { const im = rel * 0.62; back.v -= im * 0.72; front.v += im * 0.6; if (rel > 2) onHit(a, b, clamp(rel / 16)); } }

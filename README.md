@@ -51,6 +51,17 @@ Each road has three suns: win a race, beat the target lap and complete a goal. S
 
 After a race, **New day** changes the setup and **Same day** runs it again.
 
+## Police chase
+
+You are wanted, and the police want a word. Pick **Police chase** on the title screen, then a road and a car. The Police setting in the garage sets how good they are.
+
+- **Get away** by staying about 110 metres clear until the green bar fills. It takes 7 to 10 seconds, and only counts once the chase has run for 35.
+- **Busted** if you are held almost still with police beside you until the red bar fills, or if your car gives out. Police ram you, and there are no repairs.
+- **Shake them off** by threading the gap in a roadblock or taking a ramp shortcut. Either one leaves them scrambling for 10 to 13 seconds, which is your moment to boost.
+- **Fight back.** Shove patrol cars into walls and barrels. They wreck sooner than you do.
+- **Heat** climbs from 1 to 5. More cars join, some come at you from in front, and roadblocks come more often.
+- **Bounty** grows faster at higher heat. You keep it only if you get away, so choose when to run.
+
 ## Finding speed
 
 - Accelerate in the last half-second before Go for a faster launch and a 20% refill.
@@ -72,6 +83,7 @@ At a shortcut sign, line up with the marked ramp at speed (about 100 km/h or 60 
 - Single race lasts three laps. The full day tour combines the original four courses. Time trial lets you chase your best lap.
 - In solo Elimination, the last car drops out every 20 seconds. Stay ahead of the cut seven times to win.
 - Both drivers are protected from damage during car contact and for one second afterward. Hard wall strikes and fast barrel hits otherwise cost up to 8% health per impact. At zero health the car stops for three seconds while the race continues. Repairs restore full health and give you 1.5 seconds of protection to rejoin the pack. Manual recovery cannot skip repairs.
+- A hurt car shows it: scratched paint, dents, cracked glass, a dead headlight, parts that rattle and then fall off, smoke and finally flames. It is only for show and never slows you down.
 - Take turquoise ramps for a straight jump and normal airtime boost. Pink ramps have a raised outer edge that launches a barrel roll. Land it for an extra 25% boost. Orange barrels slow you down when smashed and return after 12 seconds.
 
 ## Publishing
@@ -86,6 +98,7 @@ Pushes to `main` build both files and deploy `dist/` to GitHub Pages. The game r
     npm run lan            # builds and runs the LAN host
 
 The driving model and rival strategy live in `src/physics.js`, shared pickup rules in `src/charges.js` and pass and launch rewards in `src/race.js`.
+Police chase rules and pursuit driving are in `src/chase.js`, patrol car looks in `src/police.js`, and car wear and falling parts in `src/car.js`.
 `src/day.js` turns one seed into a day, `src/surface.js` lays out what is on the road for the tyres, the rivals and the picture alike, and `src/rivals.js` holds each driver's habits. The LAN host and the browser build the same day from the same seed, so only the seed is sent.
 Graphics settings per device are in `src/quality.js`. Ambient occlusion and mist are in `src/post.js`, shadows in `src/shadows.js`, reflections in `src/mirror.js` and the shared roughness map in `src/atmos.js`.
 `src/main.js` coordinates the game and `src/stage.js` keeps it landscape on touchscreens. Size UI in `cqw` and `cqh`, not `vw` and `vh`, so it stays right when the stage is turned. The LAN browser client is in `src/lan.js`, the WebSocket room logic in `server/server.js` and the authoritative simulation in `server/race.js`.

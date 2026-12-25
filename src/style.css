@@ -510,3 +510,15 @@ body:not([data-screen=none]) #brief { opacity: 0; }
 }
 @container stage (min-width: 1000px) { #routes { grid-template-columns: repeat(4, max-content); } } /* makes room for the day row */
 #map i.foe { box-shadow: 0 0 0 2px #160c22, 0 0 0 4px var(--accent); }
+
+/* Police chase */
+#map i.cop { background: #f33; animation: beacon .7s steps(1) infinite; }
+@keyframes beacon { 50% { background: #39f; } }
+#pursuit { left: 50%; top: 13%; width: clamp(170px, 24cqw, 340px); transform: translateX(-50%); text-align: center; font-weight: 800; font-size: clamp(14px, 1.3cqw, 19px); opacity: 0; transition: opacity .2s; }
+#pursuit:is(.away, .bust) { opacity: 1; }
+#pursuit i { display: block; margin-top: 5px; height: 9px; transform: skewX(-18deg); overflow: hidden; background: #080a14bf; outline: 1px solid #ffffff52; }
+#pursuit b { display: block; height: 100%; transform-origin: left; background: #6fe3a5; }
+#pursuit.bust b { background: #ff4a3d; }
+#pursuit.bust span { color: #ffb0a8; }
+#cSuns[hidden] { display: none; }
+@container stage (max-height: 560px) and (min-width: 761px) and (max-width: 900px) { .modes button:not(:first-child) svg { display: none; } .modes button { padding-inline: .9em; } } /* six modes on one row */
