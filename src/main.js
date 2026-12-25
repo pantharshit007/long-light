@@ -16,11 +16,12 @@ import { Audio } from './audio.js';
 import { UI, $ } from './ui.js';
 import { stage } from './stage.js';
 import { tierFor, Scaler } from './quality.js';
-import { NAMES, RIVALS, lineup } from './rivals.js';
+import { NAMES, lineup } from './rivals.js';
 import { makeDay, courseFor, dayKey, recordKey, today, shuffle, describe, goalText, targets, sunCount, GOALS, SKIES } from './day.js';
 import { Mirror, reflective } from './mirror.js';
 import { Traffic } from './traffic.js';
 import { TrafficView } from './traffic-view.js';
+import { Callouts } from './callouts.js';
 import { Film, Arrest } from './scene.js';
 import { clamp, lerp, damp, smooth, wrapPi, mod, rng, store, fmtTime, TAU } from './util.js';
 
@@ -42,7 +43,7 @@ class Game {
     this.canvas = $('#view'); this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false }); const r = this.renderer; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; r.setPixelRatio(1);
     Promise.resolve(window.claude?.use?.('downloads')).then(d => { this.files = d || null; }, () => {}); this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; initAtmos(); this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(62, 1, 0.25, 6500); this.post = new Post(r); this.mirror = new Mirror(); this.seed = null; /* null follows the calendar */ this.audio = new Audio(); this.audio.vol.music = S.musicOn ? S.music : 0; this.audio.vol.sfx = S.sfx; this.input = new Input(); this.ui = new UI(this.audio); this.parts = new Particles(); this.scene.add(this.parts.mesh); this.trails = Array.from({ length: 8 }, () => new Trails()); for (const t of this.trails) this.scene.add(t.mesh); this.wheels = new Wheels(9); this.scene.add(reflective(this.wheels.mesh)); this.debris = new Debris(); this.scene.add(this.debris.group);
     this.ghost = this.makeGhost(); this.time = 0; this.scale = 1; this.slow = 1; this.mode = 'menu'; this.cars = []; this.views = []; this.camVel = V(); this.shake = 0; this.fov = 62; this.cp = V(0, 50, 0); this.ct = V(); this.scaler = new Scaler();
-    this.input.bindTouch($('#touch')); this.input.tune(S.steer, S.sense); document.body.classList.toggle('touch', this.input.isTouch); this.lan = new Lan(this, S); this.bind(); addEventListener('resize', () => this.resize()); this.resize();
+    this.input.bindTouch($('#touch')); this.input.tune(S.steer, S.sense); document.body.classList.toggle('touch', this.input.isTouch); this.lan = new Lan(this, S); this.callouts = new Callouts($('#drivers'), this.camera); this.bind(); addEventListener('resize', () => this.resize()); this.resize();
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.mode === 'race') this.pause(); this.audio.ctx?.suspend(); } else this.audio.ctx?.resume(); });
   }
   get tier() { return tierFor(S.quality, this.input.isTouch, navigator.hardwareConcurrency || 8); }
@@ -97,9 +98,9 @@ class Game {
     }
   }
   toTitle() { const b = store.get('tour', null); this.ui.title(this.world.course, b ? `Best full day · ${b.pts} pts · ${ORD(b.pos)}` : ''); this.ui.show('title'); this.audio.play(this.world.course.id, 0); }
-  toCourse() { this.ui.show('course'); const hunted = this.kind === 'chase'; const id = this.world.course.id, v = store.get('versus', {})[this.day.rival] || [0, 0], suns = store.get('suns', {})[id] || {}, [gold, long] = targets(id, this.day);
+  toCourse() { this.ui.show('course'); const hunted = this.kind === 'chase'; const id = this.world.course.id, suns = store.get('suns', {})[id] || {}, [gold, long] = targets(id, this.day);
     this.ui.course(this.world.course, this.kind, this.world.track.length, S.units, hunted ? this.mission().join('. ') + '.' : store.get('best.' + this.recordOf(id), null)?.lap);
-    this.ui.forecast({ on: this.seed == null ? 'today' : this.seed ? 'roll' : 'classic', sky: this.day.sky, title: describe(this.day), tip: SKIES[this.day.sky].tip, rival: hunted ? `Wanted for ${CRIMES[id]}.` : this.kind === 'trial' ? '' : `Watch ${this.day.rival}. ${RIVALS[this.day.rival].note}` + (v[0] + v[1] ? ` You: ${v[0]} won, ${v[1]} lost.` : ''), goal: hunted || this.kind === 'trial' || this.kind === 'elimination' ? '' : goalText(this.day), suns: hunted ? null : suns, target: hunted ? this.bestBounty(id) : this.kind === 'elimination' ? '' : suns.lap && !suns.long ? `Long Light lap ${fmtTime(long)}` : `Target lap ${fmtTime(gold)}`, tour: this.kind === 'tour' });
+    this.ui.forecast({ on: this.seed == null ? 'today' : this.seed ? 'roll' : 'classic', sky: this.day.sky, title: describe(this.day), tip: SKIES[this.day.sky].tip, wanted: hunted ? `Wanted for ${CRIMES[id]}.` : '', goal: hunted || this.kind === 'trial' || this.kind === 'elimination' ? '' : goalText(this.day), suns: hunted ? null : suns, target: hunted ? this.bestBounty(id) : this.kind === 'elimination' ? '' : suns.lap && !suns.long ? `Long Light lap ${fmtTime(long)}` : `Target lap ${fmtTime(gold)}`, tour: this.kind === 'tour' });
   }
   /** Times with other cars on the road are kept apart from those on an empty one. */
   recordOf(id) { return recordKey(id, this.day) + (S.traffic ? '.traffic' + S.traffic : ''); }
@@ -129,7 +130,7 @@ class Game {
   /** The goal in a few words, for the race display. */
   goalNow() {
     const T = this.tally, key = this.day.goal, g = GOALS[key]; if (!T || T.done || this.lan.racing || !['race', 'tour'].includes(this.kind)) return '';
-    if (key === 'clean') return T.hurt ? 'Goal missed' : 'Goal: no damage'; if (key === 'rival') return `Goal: beat ${this.day.rival}`;
+    if (key === 'clean') return T.hurt ? 'Goal missed' : 'Goal: no damage'; if (key === 'podium') return 'Goal: top three';
     return `${g.hud} ${Math.min(g.need, Math.floor(T[key]))}/${g.need}${key === 'drift' ? ' s' : ''}`;
   }
   async pickCourse(id) { if (this.loading || this.world?.course.id === id) return; this.ui.sun(courseById(id).time); await this.load(id); this.attract(); this.toCourse(); }
@@ -141,7 +142,7 @@ class Game {
   /* ---------- fields of cars ---------- */
   /** Put the oncoming traffic on the road. The LAN room has its own setting. */
   populate(level) { if (!level) return; const w = this.world; this.traffic = w.track.traffic = new Traffic(w.track, w.hazards, level, !!this.chase); this.flow = new TrafficView(this.traffic, !!w.course.lamps || this.day.sky === 'rain' || this.day.sky === 'sand'); this.scene.add(this.flow.group); }
-  clearCars() { if (this.flow) { this.scene.remove(this.flow.group); this.flow.dispose(); } this.flow = this.traffic = null; if (this.world) this.world.track.traffic = null; this.foe = this.chase = null; this.arrest?.dispose(); this.arrest = null; this.slowT = 0; this.copBars = null;  this.debris.clear(); for (const v of this.views) { this.scene.remove(v); v.dispose(); } for (let i = 0; i < 9; i++) this.wheels.hide(i); this.views = []; for (const t of this.trails) t.reset(); this.world?.pickups.reset(); this.world?.hazards.reset(); this.cars = []; this.me = null; this.ghost.visible = false; }
+  clearCars() { if (this.flow) { this.scene.remove(this.flow.group); this.flow.dispose(); } this.flow = this.traffic = null; if (this.world) this.world.track.traffic = null; this.chase = null; this.arrest?.dispose(); this.arrest = null; this.slowT = 0; this.copBars = null;  this.debris.clear(); for (const v of this.views) { this.scene.remove(v); v.dispose(); } for (let i = 0; i < 9; i++) this.wheels.hide(i); this.views = []; for (const t of this.trails) t.reset(); this.world?.pickups.reset(); this.world?.hazards.reset(); this.cars = []; this.me = null; this.ghost.visible = false; }
   field(n, withPlayer, seed) {
     this.clearCars(); const t = this.world.track, r = rng(seed), night = !!this.world.course.lamps, liv = LIVERIES.map((_, i) => i).filter(i => !LIVERIES[i].suns && (!withPlayer || i !== S.paint)), rivals = lineup(this.day, seed, S.skill);
     for (let i = 0; i < n; i++) { const you = withPlayer && i === n - 1, spec = you ? CARS[S.car] : CARS[Math.floor(r() * 4)], livery = LIVERIES[you ? S.paint : liv[i % liv.length]], c = new Racer(spec, t, { name: you ? 'You' : rivals[i].name, livery, grip: PACE[S.skill].grip, ai: you ? null : rivals[i].ai }); if (c.ai) c.ai.laps = LAPS; c.reset(-(9 + i * 8.5) / t.ds, (i % 2 ? 1 : -1) * t.W * 0.42); const v = reflective(new CarView(spec, livery, night)); this.scene.add(v); this.cars.push(c); this.views.push(v); if (you) this.me = c; }
@@ -171,8 +172,8 @@ class Game {
       });
     } else if (this.kind === 'chase') this.posse((Date.now() & 0xffff) + 1);
     else this.field(trial ? 1 : 8, true, (Date.now() & 0xffff) + 1); this.populate(grid ? this.lan.room.traffic : S.traffic); const hunted = !!this.chase;
-    // Name the day's rival on the road and ring them on the map.
-    this.foe = grid || trial || hunted ? null : this.cars.find(c => c.name === this.day.rival) || null; $('#drivers').replaceChildren(); if (this.foe) { const tag = this.foeTag = document.createElement('span'); tag.textContent = this.foe.name; tag.style.borderColor = this.foe.livery.c[0]; tag.hidden = true; $('#drivers').append(tag); }
+    // The nearest cars are named on the road and ringed on the map. Police and an empty road have nobody to name.
+    $('#drivers').replaceChildren(); this.callouts.clear(); this.named = !trial && !hunted;
     this.cutAt = CUT_INTERVAL;
     ui.set('#hLap', '', 'className');
     this.input.presses = 0; this.finishNote = ''; this.order = null; this.pos = this.cars.indexOf(this.me) + 1; this.lapNo = 1; this.revT = null; this.revving = false;
@@ -304,9 +305,8 @@ class Game {
   finishUp() {
     if (this.chase) return this.chaseUp(); this.phase = 'done'; const N = this.world.track.N, c = this.world.course, ui = this.ui; const rows = this.order.map(k => ({ k, t: k.done ?? this.raceT + (LAPS * N - k.progress) * this.world.track.ds / 52 })).sort((a, b) => a.t - b.t), win = rows[0].t, pos = this.finalPos;
     if (this.tour) rows.forEach((r, i) => { this.tour.pts[r.k.name] += POINTS[i]; }); const cells = rows.map((r, i) => ({ me: r.k === this.me, cells: [i + 1, r.k.name, i ? '+' + (r.t - win).toFixed(2) : fmtTime(r.t), ...(this.tour ? ['+' + POINTS[i]] : [])] })), best = Math.min(...this.laps);
-    const T = this.tally, foe = rows.find(r => r.k.name === this.day.rival), versus = store.get('versus', {}); if (pos === 1) this.award('win');
-    for (const [i, r] of rows.entries()) if (r.k !== this.me) { const v = versus[r.k.name] ||= [0, 0]; v[i > rows.findIndex(q => q.k === this.me) ? 0 : 1]++; } store.set('versus', versus);
-    if (!T.done && (this.day.goal === 'clean' ? !T.hurt : this.day.goal === 'rival' && foe && rows.indexOf(foe) > rows.findIndex(q => q.k === this.me))) { T.done = true; this.award('goal'); }
+    const T = this.tally; if (pos === 1) this.award('win');
+    if (!T.done && (this.day.goal === 'clean' ? !T.hurt : this.day.goal === 'podium' && pos <= 3)) { T.done = true; this.award('goal'); }
     const suns = store.get('suns', {})[c.id], note = [this.goalLine() + (T.done ? '' : ' · missed'), this.earned && `New paint: ${this.earned}`].filter(Boolean).join('. ');
     if (this.tour && this.tour.i === 3) { const st = Object.entries(this.tour.pts).sort((a, b) => b[1] - a[1] || (a[0] === 'You' ? -1 : 1)), p = st.findIndex(x => x[0] === 'You') + 1, mine = this.tour.pts.You, old = store.get('tour', null); if (!old || mine > old.pts) store.set('tour', { pts: mine, pos: p }); ui.results(p === 1 ? 'The day is yours' : `${ORD(p)} for the day`, `You finished ${ORD(pos)} at ${c.name} and ${mine} points in all.`, st.map(([n, v], i) => ({ me: n === 'You', cells: [i + 1, n, v + (v === 1 ? ' point' : ' points')] })), null, false, false, suns, note); }
     else if (this.tour) { const st = Object.entries(this.tour.pts).sort((a, b) => b[1] - a[1]), p = st.findIndex(x => x[0] === 'You') + 1, nx = COURSES[this.tour.i + 1]; cells.forEach((r, i) => r.cells.push(this.tour.pts[rows[i].k.name] + (this.tour.pts[rows[i].k.name] === 1 ? ' point' : ' points'))); ui.results(pos === 1 ? 'First' : ORD(pos), `Best lap ${fmtTime(best)}. You are ${ORD(p)} for the day.`, cells, `On to ${nx.name}, ${nx.hour}`, false, false, suns, note); }
@@ -326,7 +326,8 @@ class Game {
         if (you) this.bang(0.45);
       }
       if (e[0] === 'headon') this.headOn(c, this.traffic?.list[e[1]], e[2]);
-      if (e[0] === 'scuff') { const v = this.traffic?.list[e[1]]; if (v) this.sparks((c.x + v.x) / 2, c.y + 0.6, (c.z + v.z) / 2, c, 14); if (you) this.bang(0.5); }
+      if (e[0] === 'scuff') { const v = this.traffic?.list[e[1]]; if (v) this.sparks((c.x + v.x) / 2, c.y + 0.6, (c.z + v.z) / 2, c, 14); if (you) this.bang(e[2]); }
+      if (e[0] === 'shunt') { this.sparks(c.x + Math.sin(c.yaw) * c.spec.L * 0.45, c.y + 0.5, c.z + Math.cos(c.yaw) * c.spec.L * 0.45, c, 4 + e[1] * 14); if (you) this.bang(e[1] * 0.7); }
       if (e[0] === 'wreck') this.sparks(c.x, c.y + 0.6, c.z, c, 45);
       if (e[0] === 'wall') { const sd = e[2]; this.sparks(c.x + c.r.rx * sd * s.hw, c.y + 0.5, c.z + c.r.rz * sd * s.hw, c, 5 + e[1] * 22); if (you) this.bang(e[1]); } if (!you || this.mode !== 'race') continue; if (e[0] === 'repaired') { this.say('Repaired · Shield active', 1.5); this.audio.beep(true); }
       if (e[0] === 'damage' && this.running) this.tally.hurt++;
@@ -436,7 +437,7 @@ class Game {
     });
   }
   hud(dt) {
-    const ui = this.ui, c = this.me, t = this.world.track; if (!c || !['race', 'paused'].includes(this.mode)) return; if (dt) this.noRoom(); const trial = this.kind === 'trial', kmh = Math.abs(c.v) * 3.6 * 1.12, sp = Math.round(S.units === 'kmh' ? kmh : kmh * 0.6214); ui.set('#hSpeed', String(sp)); ui.set('#hRev', `scaleX(${clamp(c.v / (c.spec.vmax * 1.3)).toFixed(3)})`, 'transform'); ui.set('#hCharge', Math.round(c.boost * 100) + '%'); ui.set('#hBoost', `scaleX(${c.boost.toFixed(3)})`, 'transform'); const m = c.mark, bs = `boost l${c.level}${c.boost >= 0.995 ? ' full' : ''}${m ? ' marked' : ''}${c.perfect ? ' now' : ''}${(this.gotT = Math.max(0, (this.gotT || 0) - dt)) > 0 ? ' got' : ''}`; ui.set('#boost', bs, 'className'); ui.set('#nitro', 'n' + c.level, 'className'); if (m) { ui.set('#hMark', (m[0] * 100).toFixed(1) + '%', 'left'); ui.set('#hMark', ((m[1] - m[0]) * 100).toFixed(1) + '%', 'width'); }
+    const ui = this.ui, c = this.me, t = this.world.track; if (!c || !['race', 'paused'].includes(this.mode)) return; if (dt) this.noRoom(); const trial = this.kind === 'trial', kmh = Math.abs(c.v) * 3.6 * 1.12, sp = Math.round(S.units === 'kmh' ? kmh : kmh * 0.6214); ui.set('#hSpeed', String(sp)); ui.dial(S.units, sp); ui.set('#hCharge', Math.round(c.boost * 100) + '%'); ui.set('#hBoost', `scaleX(${c.boost.toFixed(3)})`, 'transform'); const m = c.mark, bs = `boost l${c.level}${c.boost >= 0.995 ? ' full' : ''}${m ? ' marked' : ''}${c.perfect ? ' now' : ''}${(this.gotT = Math.max(0, (this.gotT || 0) - dt)) > 0 ? ' got' : ''}`; ui.set('#boost', bs, 'className'); ui.set('#nitro', 'n' + c.level, 'className'); if (m) { ui.set('#hMark', (m[0] * 100).toFixed(1) + '%', 'left'); ui.set('#hMark', ((m[1] - m[0]) * 100).toFixed(1) + '%', 'width'); }
     let routeHint = '';
     if (c.route) routeHint = c.road.name;
     else if (this.live && c.v > 0) {
@@ -462,7 +463,13 @@ class Game {
     this.noteT = Math.max(0, (this.noteT || 0) - dt); if (c.repair) ui.drift('', '', false); else if (c.perfect) ui.drift('', 'Tap again for perfect boost', true);
     else if (this.phase === 'count' && this.lastCount === 3 && !c.input.throttle && !this.input.isTouch) ui.drift('', 'Accelerate just before Go', true);
     else if (!c.level && c.boost >= 0.995 && !c.drifting && !this.noteT) ui.drift('', 'Double tap for full blast', true);
-    else if (this.noteT > 0) ui.drift('', this.note, true); else if (c.drifting) { this.driftHold = 0; ui.drift(Math.round(c.driftScore).toLocaleString('en'), c.boost > 0.99 ? 'Boost full' : c.slick > 0.4 && this.day.sky !== 'sand' ? 'Extra charge' : 'Charging boost', c.driftTime > 0.25); } else { this.driftHold = Math.max(0, (this.driftHold || 0) - dt); if (this.driftHold > 0) ui.drift(Math.round(c.driftScore).toLocaleString('en'), 'Clean exit', true); else ui.drift('', c.draft > 0.45 ? 'Slipstream' : '', c.draft > 0.45); } if (c.wrong > 1.2) ui.toast('Wrong way', 500); ui.map(this.cars, c, this.ghost.visible ? this.ghost : null, this.foe, dt, this.traffic);
+    else if (this.noteT > 0) ui.drift('', this.note, true); else if (c.drifting) { this.driftHold = 0; ui.drift(Math.round(c.driftScore).toLocaleString('en'), c.boost > 0.99 ? 'Boost full' : c.slick > 0.4 && this.day.sky !== 'sand' ? 'Extra charge' : 'Charging boost', c.driftTime > 0.25); } else { this.driftHold = Math.max(0, (this.driftHold || 0) - dt); if (this.driftHold > 0) ui.drift(Math.round(c.driftScore).toLocaleString('en'), 'Clean exit', true); else ui.drift('', c.draft > 0.45 ? 'Slipstream' : '', c.draft > 0.45); } if (c.wrong > 1.2) ui.toast('Wrong way', 500); ui.map(this.cars, c, this.ghost.visible ? this.ghost : null, this.callouts.cars, dt, this.traffic);
+  }
+  /** Name the nearest cars, with their place and how far off they are. */
+  names() {
+    if (!this.named || this.mode !== 'race' || !['count', 'race'].includes(this.phase) || this.introCam || this.me.done != null) { if (this.mode !== 'paused' || this.ph3) this.callouts.hide(); return; }
+    const me = this.me, order = this.order?.includes(me) ? this.order : [...this.cars].sort((a, b) => b.progress - a.progress), fx = Math.sin(me.yaw), fz = Math.cos(me.yaw);
+    this.callouts.update(me, this.cars, c => { const d = Math.hypot(c.x - me.x, c.z - me.z), along = (c.x - me.x) * fx + (c.z - me.z) * fz; return `${ORD(order.indexOf(c) + 1)} · ${Math.abs(along) < 4 ? 'alongside' : this.dist(d) + (along > 0 ? ' ahead' : ' behind')}`; });
   }
   /** A small health bar over each police car you have hurt. */
   marks() {
@@ -471,7 +478,7 @@ class Game {
   }
   tick(real) {
     const paused = this.mode === 'paused', dt = Math.min(real, 0.05) * (paused ? 0 : this.slow); if (!this.world || this.loading) return; this.time += dt; U.uTime.value = this.time; U.uThaw.value = this.world.track.surface.scale; this.input.pollPad(); if (this.ph3) this.fly(Math.min(real, 0.05)); if (!paused) this.sim(dt); this.world.pickups.update(this.time, dt); this.world.pickups.group.visible = !(this.mode === 'race' && (this.phase === 'finish' || this.phase === 'done')); this.world.hazardView.update(); this.views3d(dt); this.glow(dt); this.updateGhost(); this.cam(paused ? 0 : dt); if (!paused) { this.parts.update(dt); this.debris.update(dt); }
-    const focus = tmp.copy(this.ct).sub(this.camera.position); focus.y = 0; focus.normalize().multiplyScalar(this.world.span * 0.55).add(this.camera.position); if (this.mode === 'show' || this.ph3) focus.copy(this.ct); this.world.update(this.time, focus, this.camVel); this.lan.labels(); if (this.foe) this.lan.place(this.foeTag, this.foe, 130); if (this.chase && this.phase === 'race') this.marks(); this.hud(dt); this.sound(dt);
+    const focus = tmp.copy(this.ct).sub(this.camera.position); focus.y = 0; focus.normalize().multiplyScalar(this.world.span * 0.55).add(this.camera.position); if (this.mode === 'show' || this.ph3) focus.copy(this.ct); this.world.update(this.time, focus, this.camVel); this.names(); if (this.chase && this.phase === 'race') this.marks(); this.hud(dt); this.sound(dt);
   }
   sound(dt) { const c = this.me; if (!c || this.mode !== 'race') return; const R = this.camera.matrixWorld.elements, l = this.cars.filter(o => o !== c && !o.out).map(o => { const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz) || 1; return { car: o, d, pan: (dx * R[0] + dz * R[2]) / d, closing: ((Math.sin(c.dir) * c.v - Math.sin(o.dir) * o.v) * dx + (Math.cos(c.dir) * c.v - Math.cos(o.dir) * o.v) * dz) / d }; }).sort((a, b) => a.d - b.d); this.audio.drive(c, l, S.cam === 2, dt || 0.016); const siren = this.chase && this.phase !== 'done' && !this.arrest && l.find(o => o.car.police && !o.car.repair && !o.car.tossed); this.audio.siren(siren ? siren.d : 1e9, siren?.pan || 0, siren?.closing || 0, dt || 0.016); if (this.phase === 'count' && c.input.throttle) c.wheelspin = 0.8; }
   draw() { if (!this.world || this.loading) return; this.renderer.info.reset(); this.reflect(); this.post.render(this.scene, this.camera, this.world.course.shafts, this.world); this.world.skids.endFrame(); if (this.wantSnap) { this.wantSnap = false; this.ui.flash(0.8); const show = () => { this.draw(); $('#print img').src = this.canvas.toDataURL('image/jpeg', 0.94); $('#print').hidden = false; }; if (this.files) { this.canvas.toBlob(b => { if (b) this.files.save({ filename: `long-light-${this.world.course.id}.png`, data: b }).catch(show); }, 'image/png'); return; } if (self.origin === 'null' || self !== top) return show(); this.canvas.toBlob(b => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `long-light-${this.world.course.id}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png'); } }

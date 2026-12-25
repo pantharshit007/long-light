@@ -1,5 +1,5 @@
 import { clamp, mod, wrapPi } from './util.js';
-import { Driver, thrown } from './physics.js';
+import { Driver, knocked, shunt, thrown } from './physics.js';
 
 /* Police chase. One car runs, the police hunt it. Lose them for long enough and you are away; get boxed in or
    wreck the car and you are busted. Rules only: nothing here draws, so it can run without a browser. */
@@ -119,7 +119,7 @@ export class Chase {
     for (const b of [...this.blockers, ...this.patrols]) {
       if (b.out || (b.ai && !b.tossed)) continue;
       if (b.tossed) { // knocked away: fly, tumble, slide and settle on the road
-        thrown(b, b.road, h); continue;
+        thrown(b, b.road, h); for (const c of this.moving) if (!c.repair && c.route === (b.route || 0)) knocked(c, shunt(c, b, b.spec.hw, b.spec.L)); continue; // and solid while it lies there
       }
       for (const c of this.moving) {
         if (c.ghosted || c.route || Math.abs(c.y - b.y) > 1.5 || (c.x - b.x) ** 2 + (c.z - b.z) ** 2 > 36) continue;

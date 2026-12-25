@@ -44,8 +44,10 @@ A day sets:
 - **Direction.** Any road can run in reverse.
 - **Weather.** Rain leaves standing water, frost puts ice in the bends that melts as the race goes on, and blown sand covers one side of the road. Slippery patches cut your grip but pay extra charge if you drift through them. Rivals see them coming too.
 - **Canisters, ramps and barrels**, which move around the road.
-- **A rival to watch**, with a name tag on the road and a ring on the map. Ines is quickest on a dry road and careful on a slippery one. Tomo barely lifts in the wet. Wren takes every shortcut. Bela covers the inside line. Oskar brakes late and runs wide on the last lap. Yuki saves boost for the last lap. Dario is fast off the line and fades.
+- **Rivals who suit it.** Ines is quickest on a dry road and careful on a slippery one. Tomo barely lifts in the wet. Wren takes every shortcut. Bela covers the inside line. Oskar brakes late and runs wide on the last lap. Yuki saves boost for the last lap. Dario is fast off the line and fades.
 - **A goal**, such as three clean passes or a race without damage. Your progress shows under the clock.
+
+During a race the two cars nearest to you are named on the road, with their place and how far off they are, and ringed on the map.
 
 Each road has three suns: win a race, beat the target lap and complete a goal. Suns open four extra paints. Every car and road is open from the start. Lap records and ghosts are kept separately for each direction and kind of weather.
 
@@ -88,9 +90,10 @@ At a shortcut sign, line up with the marked ramp at speed (about 100 km/h or 60 
 
 Cars, vans and trucks come the other way in the left-hand lane, in every mode and in LAN rooms.
 
-- **A head-on crash wrecks your car at once.** In a race you lose a few seconds to repairs. In a police chase you are busted.
-- A glancing touch costs 8 to 22% health. Skim past at speed without touching and you gain 10% boost.
-- Rivals and police steer around it, and sometimes get it wrong. In a chase, drivers slow down and pull over when they hear the sirens.
+- **How fast you meet decides the damage.** Nose to nose with a hatchback, you lose about 14% health at 18 km/h and half of it at 100. From about 145 km/h, or 110 against a truck, the car is a wreck. In a race that costs a few seconds of repairs. In a police chase you are busted.
+- Running into the back of one costs less, and a glancing touch costs up to 22%. Skim past at speed without touching and you gain 10% boost.
+- **Wrecks are solid.** Drive into one, or into a rival or police car that has crashed, and you shove it aside. You lose some speed but no health.
+- Rivals and police steer around it, and sometimes get it wrong. In a chase, drivers hear the sirens when you are about 125 m away: they indicate, slow down and move to the side of their lane, just inside the white line.
 - **Oncoming traffic** in Settings switches between Off, Light and Busy from the next start. LAN hosts choose it for the room.
 - The cars are in the same places every time you start a given road and day. Best laps and ghosts are kept separately for each traffic setting.
 

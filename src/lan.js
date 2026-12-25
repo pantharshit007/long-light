@@ -225,13 +225,6 @@ export class Lan {
     g.introCam = false;
     g.ui.hud(true);
     g.ui.toast('Waiting for drivers', 90000);
-    this.tags = this.room.players.map(p => {
-      const tag = label('span', p.name);
-      tag.style.borderColor = LIVERIES[p.paint].c[0];
-      tag.hidden = true;
-      return tag;
-    });
-    $('#drivers').replaceChildren(...this.tags);
     this.send('loaded');
   }
   menu() {
@@ -303,12 +296,7 @@ export class Lan {
       g.finishNote = msg;
     }
   }
-  labels() {
-    const g = this.game;
-    if (!this.racing) return;
-    g.cars.forEach((c, i) => this.place(this.tags[i], c, 85));
-  }
-  /** Hold a name tag over a car, up to `reach` metres away. */
+  /** Hold a health bar over a car, up to `reach` metres away. */
   place(tag, c, reach) {
     const g = this.game, p = this.point.set(c.x, c.y + 2.35, c.z), distance = p.distanceTo(g.camera.position);
     p.project(g.camera);

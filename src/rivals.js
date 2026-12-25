@@ -3,13 +3,13 @@ import { Driver, PACE } from './physics.js';
 
 /* Seven regulars, each with one habit you can learn and use. */
 export const RIVALS = {
-  Ines: { note: 'Quickest on a dry road, careful on a slippery one.', dry: 0.008, slick: 0.9 },
-  Tomo: { note: 'Barely lifts in the wet.', dry: -0.004, slick: 1.12 },
-  Wren: { note: 'Takes every shortcut going.', forks: true, forkCost: 0.0066 },
-  Bela: { note: 'Covers the inside line. Pass on the outside.', covers: true, dry: 0.002 },
-  Oskar: { note: 'Brakes late, and runs wide on the last lap.', late: 2.6, errs: true, dry: 0.004 },
-  Yuki: { note: 'Saves boost for the last lap.', saves: true, dry: 0.018 },
-  Dario: { note: 'Fast off the line, fades later.', launch: true, fade: 0.014, dry: 0.014 },
+  Ines: { dry: 0.008, slick: 0.9 }, // Quickest on a dry road, careful on a slippery one.
+  Tomo: { dry: -0.004, slick: 1.12 }, // Barely lifts in the wet.
+  Wren: { forks: true, forkCost: 0.0066 }, // Takes every shortcut going.
+  Bela: { covers: true, dry: 0.002 }, // Covers the inside line. Pass on the outside.
+  Oskar: { late: 2.6, errs: true, dry: 0.004 }, // Brakes late, and runs wide on the last lap.
+  Yuki: { saves: true, dry: 0.018 }, // Saves boost for the last lap.
+  Dario: { launch: true, fade: 0.014, dry: 0.014 }, // Fast off the line, fades later.
 };
 export const NAMES = Object.keys(RIVALS);
 

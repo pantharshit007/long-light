@@ -101,7 +101,7 @@
       <p class="facts" id="cFacts"></p>
       <div id="cDay">
         <i id="cSky" aria-hidden="true"></i>
-        <div class="forecast"><h3 id="cTitle"></h3><p id="cTip"></p><p id="cRival"></p><p id="cGoal"></p></div>
+        <div class="forecast"><h3 id="cTitle"></h3><p id="cTip"></p><p id="cWanted"></p><p id="cGoal"></p></div>
         <div class="row" id="cDeal" role="group" aria-label="Day"><button type="button" data-day="today">Today</button><button type="button" data-day="roll">New day</button><button type="button" data-day="classic">Classic</button></div>
         <div class="sunline"><div class="suns" id="cSuns"></div><span id="cTarget"></span></div>
       </div>
@@ -134,7 +134,7 @@
       <button data-go="restart">Restart</button>
       <button data-go="photo">Take a photo</button>
       <button data-go="settings">Settings</button>
-      <button data-go="quit">Quit to title</button>
+      <button data-go="quit">Quit to menu</button>
     </nav>
   </section>
 
@@ -176,7 +176,7 @@
         <div><dt>Pink ramps</dt><dd>Land the roll for 25%</dd></div>
       </dl>
       <dl data-page="road" hidden>
-        <div><dt>Oncoming cars</dt><dd>They keep left. A head-on crash wrecks your car. A near miss gives 10% boost.</dd></div>
+        <div><dt>Oncoming cars</dt><dd>They keep left. The faster you meet, the worse the damage, and a head-on at high speed wrecks your car. A near miss gives 10% boost.</dd></div>
         <div><dt>Damage</dt><dd>Hard hits cost health. At zero, repairs take 3 seconds.</dd></div>
         <div><dt>Shortcuts</dt><dd>Follow the gold arrows and hit the ramp at speed</dd></div>
         <div><dt>Side roads</dt><dd>Turn off at a wooden signpost. Longer, but with extra bottles.</dd></div>
@@ -214,11 +214,18 @@
   <div id="pursuit"><p><span id="pTask"></span><strong id="pLeft"></strong></p><ol><li><i></i>Survive</li><li><i></i>Break away</li><li><i></i>Stay clear</li></ol><u><b id="pCaught"></b></u></div>
   <div id="toast"></div><div id="drivers"></div>
   <div id="count"></div><div id="repair"></div>
-  <div id="nitro"><div id="drift"><b></b><span></span></div><div class="charge">
+  <div id="nitro">
+    <svg viewBox="0 0 322 254" aria-hidden="true">
+      <defs><mask id="cuts" maskUnits="userSpaceOnUse" x="0" y="0" width="322" height="254"><path id="cut" pathLength="360" stroke="#fff" stroke-width="40" stroke-dasharray="8.4 1.6" fill="none"/></mask></defs>
+      <path class="glass" d="M29 196A148 148 0 1 1 318 150V226Q318 250 294 250H22Q2 250 8 232L14 210Q18 196 34 196Z"/>
+      <path class="tray" d="M66 204H298Q306 204 306 212V228Q306 240 294 240H54M27 206H58Q66 206 63 214L57 233Q54 241 46 241H24Q14 241 17 232L21 213Q23 206 27 206Z"/>
+      <g id="dial"></g><g class="arc" mask="url(#cuts)"><path pathLength="360"/><path pathLength="360"/></g><g class="arc glow"><path pathLength="360"/><path pathLength="360"/></g><path class="hand" d="M260 150H286"/>
+    </svg>
+    <p class="speed"><b id="hSpeed">0</b><span id="hUnit"></span></p><div class="charge">
     <i class="can" aria-hidden="true"></i>
     <div class="boost" id="boost"><i id="hBoost"></i><u id="hMark"></u></div><strong id="hCharge"></strong></div></div>
+  <div id="drift"><b></b><span></span></div>
   <div id="map"><div class="disc"><canvas width="1024" height="1024"></canvas></div><b>N</b><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <div class="speed"><b id="hSpeed">0</b><span id="hUnit"></span><div class="rev"><i id="hRev"></i></div></div>
 </div>
 <div id="touch"><div data-t="steer"><i><b><svg viewBox="0 0 100 100" aria-hidden="true">
   <circle class="rim" cx="50" cy="50" r="42"/><circle class="edge" cx="50" cy="50" r="48.4"/><circle class="edge" cx="50" cy="50" r="35.6"/>

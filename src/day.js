@@ -1,7 +1,7 @@
 import { mod, rng } from './util.js';
 
 /* A day is one race's setup: which way round the road runs, the weather, where canisters and ramps stand, one
-   rival to watch and one goal. It all comes from a single number, so the same seed gives the same day on every
+   favourite and one goal. It all comes from a single number, so the same seed gives the same day on every
    machine. Seed 0 is the classic day, which is the road as it was first built. */
 
 export const SKIES = {
@@ -19,7 +19,7 @@ export const GOALS = {
   perfect: { need: 3, hud: 'Perfect boosts', text: n => `Land ${n} perfect boosts` },
   route: { need: 3, hud: 'Shortcuts', text: n => `Take ${n} shortcuts` },
   slide: { need: 4, hud: 'Patches drifted', text: n => `Drift through ${n} slippery patches` },
-  rival: { need: 1, text: (n, rival) => `Finish ahead of ${rival}` },
+  podium: { need: 1, text: () => 'Finish in the top three' },
 };
 
 /** Today's seed in the player's own calendar, so it works offline and changes at midnight. */
@@ -28,6 +28,7 @@ export const MAX_SEED = 99999999;
 export const shuffle = () => 1 + Math.floor(Math.random() * MAX_SEED);
 export const validSeed = n => Number.isInteger(n) && n >= 0 && n <= MAX_SEED;
 
+/* Whoever suits the day's weather is a touch quicker. It is not shown. */
 const WATCH = { clear: ['Ines', 'Dario', 'Yuki', 'Bela'], rain: ['Tomo', 'Tomo', 'Oskar'], frost: ['Bela', 'Yuki', 'Tomo'], sand: ['Oskar', 'Dario', 'Bela'] };
 
 export function makeDay(seed, course) {
@@ -38,10 +39,10 @@ export function makeDay(seed, course) {
   // A clear, forward day keeps the original layout, so lap records there stay comparable.
   const phase = reverse || sky !== 'clear' ? 0.12 + r() * 0.76 : 0;
   const rival = pick(course.routes ? [...WATCH[sky], 'Wren'] : WATCH[sky]);
-  const goals = ['clean', 'drift', 'pass', 'perfect', 'rival', ...(course.routes ? ['route'] : []), ...(sky === 'rain' || sky === 'frost' ? ['slide', 'slide'] : [])];
+  const goals = ['clean', 'drift', 'pass', 'perfect', 'podium', ...(course.routes ? ['route'] : []), ...(sky === 'rain' || sky === 'frost' ? ['slide', 'slide'] : [])];
   return { seed, reverse, sky, phase, rival, goal: pick(goals) };
 }
-export const goalText = day => GOALS[day.goal].text(GOALS[day.goal].need, day.rival);
+export const goalText = day => GOALS[day.goal].text(GOALS[day.goal].need);
 /** Two days with the same key are the same road to drive, even if the goal differs. Phase 0 is the original
     layout. Any other day is laid out by its seed. */
 export const dayKey = (id, d) => `${id}|${d.reverse ? 'r' : 'f'}|${d.sky}|${d.phase && d.seed}`;

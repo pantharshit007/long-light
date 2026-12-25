@@ -144,7 +144,7 @@ export class Racer {
     if (this.out) return;
     this.contactTime = Math.max(0, this.contactTime - dt);
     this.impactTime = Math.max(0, this.impactTime - dt);
-    this.shield = Math.max(0, this.shield - dt);
+    this.shield = Math.max(0, this.shield - dt); this.knockT = Math.max(0, (this.knockT || 0) - dt);
     if (this.repair > 0) {
       this.held = I.boost;
       I.boostPresses = 0;
@@ -244,10 +244,32 @@ export function thrown(b, t, h) {
   const y = b.r.y0 + b.r.lat * b.r.slope + 0.04; if (b.y < y) { b.y = y; b.vy = b.vy < -4 ? -b.vy * 0.25 : 0; } b.roll = damp(b.roll, 0, 3, h); b.tumble = damp(b.tumble, b.flip, 2.6, h); if (Math.abs(b.flip - b.tumble) < 0.05) b.tumble = b.flip;
 }
 
+/** Change a car's velocity by an amount on the map: what lies along its nose changes its speed, the rest slides it. */
+export function kick(c, dx, dz) {
+  const fx = Math.sin(c.dir), fz = Math.cos(c.dir), along = dx * fx + dz * fz, v = Math.max(c.v + along, Math.min(c.v, -6)), used = v - c.v; c.v = v; c.kx += dx - fx * along; c.kz += dz - fz * along; return used;
+}
+/** A car drives into a wreck `b`, `hw` half as wide and `L` long. The wreck is shoved out of the way, and the driver
+    loses some speed but no health. Returns how hard they met. */
+export function shunt(c, b, hw, L, mass = 1) {
+  const reach = (c.spec.L + L) / 2 + 1; if (Math.abs(c.y - b.y) > 1.5 || (c.x - b.x) ** 2 + (c.z - b.z) ** 2 > reach * reach) return 0;
+  const cs = Math.sin(c.yaw), cc = Math.cos(c.yaw), bs = Math.sin(b.yaw), bc = Math.cos(b.yaw), R = c.spec.hw + hw; let deep = 0, nx = 0, nz = 0;
+  for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) { const u = i * (c.spec.L / 2 - c.spec.hw), w = j * (L / 2 - hw), x = c.x + cs * u - b.x - bs * w, z = c.z + cc * u - b.z - bc * w, d = Math.hypot(x, z); if (R - d > deep) { deep = R - d; nx = d ? x / d : -cs; nz = d ? z / d : -cc; } }
+  if (!deep) return 0; if (!b.tossed) Object.assign(b, { tossed: true, kx: 0, kz: 0, vy: 0, whirl: 0, tumble: 0, flip: 0 });
+  c.x += nx * deep * 0.25; c.z += nz * deep * 0.25; b.x -= nx * deep * 0.75; b.z -= nz * deep * 0.75;
+  const vx = Math.sin(c.dir) * c.v + c.kx, vz = Math.cos(c.dir) * c.v + c.kz, into = -((vx - b.kx) * nx + (vz - b.kz) * nz); if (into <= 0) return 0;
+  const m = mass * 0.35, j = into * 1.1 / (0.8 + 1 / m), side = Math.sign((b.x - c.x) * cc - (b.z - c.z) * cs) || 1, off = into * 0.3 + 0.5; // it slides well, and always off to the side it was hit on
+  kick(c, nx * j * 0.8, nz * j * 0.8); b.kx += -nx * j / m + cc * side * off; b.kz += -nz * j / m - cs * side * off; b.whirl = clamp((b.whirl || 0) + side * into * 0.05, -4, 4);
+  return into;
+}
+/** The noise of it, once per knock. */
+export const knocked = (c, hit) => { if (hit > 2 && !(c.knockT > 0)) { c.knockT = 0.5; c.events.push(['shunt', clamp(hit / 40, 0.1, 1)]); } };
+
 /** Push overlapping cars apart along the shallow side. */
 export function collide(cars, onHit) {
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
-    const a = cars[i], b = cars[j], dx = b.x - a.x, dz = b.z - a.z; if (a.ghosted || b.ghosted || dx * dx + dz * dz > 30 || Math.abs(a.y - b.y) > 1.6) continue;
+    const a = cars[i], b = cars[j], dx = b.x - a.x, dz = b.z - a.z;
+    if ((a.repair > 0) !== (b.repair > 0)) { const [c, w] = a.repair > 0 ? [b, a] : [a, b]; if (!c.out && !w.out && !w.left && c.route === w.route) knocked(c, shunt(c, w, w.spec.hw, w.spec.L)); continue; }
+    if (a.ghosted || b.ghosted || dx * dx + dz * dz > 30 || Math.abs(a.y - b.y) > 1.6) continue;
     const yaw = a.yaw + wrapPi(b.yaw - a.yaw) / 2, fx = Math.sin(yaw), fz = Math.cos(yaw), lon = dx * fx + dz * fz, lat = -dx * fz + dz * fx, w = a.spec.hw + b.spec.hw + 0.04, l = (a.spec.L + b.spec.L) / 2 * 0.98, pw = w - Math.abs(lat), pl = l - Math.abs(lon);
     if (pw <= 0 || pl <= 0) continue;
     // Even a quiet nudge can slide a car into a barrier. Protect both drivers
@@ -303,7 +325,7 @@ export class Driver {
     const t = c.road, I = c.input, H = habit(this, c, this.laps); this.t += dt; const ahead = 5 + c.v * 0.42; t.sample(c.f + ahead / t.ds, q);
     /* pick a side to pass on */
     let want = 0; const fx = Math.sin(c.dir), fz = Math.cos(c.dir); let lift = 1;
-    for (const o of cars) { if (o === c || o.ghosted || o.route !== c.route) continue; const dx = o.x - c.x, dz = o.z - c.z, lon = dx * fx + dz * fz, lat = -dx * fz + dz * fx; if (lon > -4.5 && lon < 8 + Math.max(0, c.v - o.v) * 1.6 && Math.abs(lat) < 2.9) { const room = o.r.lat > 0 ? -1 : 1; if (lon > 3.6) { want += room * 3.4; if (lon < 9 && Math.abs(lat) < 1.6 && c.v > o.v) lift = Math.min(lift, 0.6); } else want -= Math.sign(lat || 1) * 1.8; } }
+    for (const o of cars) { if (o === c || (o.ghosted && !(o.repair > 0 && !o.out)) || o.route !== c.route) continue; const dx = o.x - c.x, dz = o.z - c.z, lon = dx * fx + dz * fz, lat = -dx * fz + dz * fx; if (lon > -4.5 && lon < 8 + Math.max(0, c.v - o.v) * 1.6 && Math.abs(lat) < 2.9) { const room = o.r.lat > 0 ? -1 : 1; if (lon > 3.6) { want += room * 3.4; if (lon < 9 && Math.abs(lat) < 1.6 && c.v > o.v) lift = Math.min(lift, 0.6); } else want -= Math.sign(lat || 1) * 1.8; } }
     this.off = damp(this.off, clamp(want, -4.5, 4.5), 1.8, dt); const wob = Math.sin(this.t * 0.6 + this.ph) * 0.5, cover = H?.covers ? this.cover(c, cars, q.k) : 0;
     const line = clamp(q.line * 0.92 + cover + this.bias * (1 - Math.min(1, Math.abs(q.k) * 45)) + this.off + wob, -t.W + 1.4, t.W - 1.4);
     let lane = want || Math.abs(this.off) > 0.6 ? line : this.pickupLane(c, cars, pickups, line, q.k);

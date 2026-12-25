@@ -50,8 +50,8 @@ export class UI {
     if (!tour && c.trails) $('#cMode').textContent += ' · ' + c.trails.length + ' side roads';
     $('#cName').textContent = c.name; $('#cBlurb').textContent = tour ? 'Four roads, dawn to midnight. Points at every finish, one winner.' : c.blurb; $('#cFacts').textContent = tour ? 'Starts at Kumo Ridge, 05:40' : kind === 'chase' ? best : kind === 'elimination' ? 'Every 20 seconds, the last car drops out. Survive seven cuts to win.' : best ? `Your best lap ${fmtTime(best)}${store.volatile ? ', kept until you close this tab' : ''}` : 'No lap set yet'; this.stops.forEach((b, i) => { b.hidden = tour && i >= COURSES.length; b.disabled = tour; b.setAttribute('aria-pressed', ALL_COURSES[i].id === c.id); b.classList.toggle('locked', tour); }); this.sun(c.time); }
   /** The day's card: weather, who to watch, what to try for, and the suns already won here. */
-  forecast({ on, sky, title, tip, rival, goal, suns, target, tour }) {
-    $('#cDay').hidden = tour; $('#cSky').dataset.sky = sky; $('#cTitle').textContent = title; $('#cTip').textContent = tip; $('#cRival').textContent = rival; $('#cGoal').textContent = goal && 'Goal: ' + goal; $('#cTarget').textContent = target;
+  forecast({ on, sky, title, tip, wanted, goal, suns, target, tour }) {
+    $('#cDay').hidden = tour; $('#cSky').dataset.sky = sky; $('#cTitle').textContent = title; $('#cTip').textContent = tip; $('#cWanted').textContent = wanted; $('#cGoal').textContent = goal && 'Goal: ' + goal; $('#cTarget').textContent = target;
     document.querySelectorAll('#cDeal button').forEach(b => b.setAttribute('aria-pressed', b.dataset.day === on)); $('#cSuns').hidden = !suns; this.suns($('#cSuns'), suns || {});
   }
   /** The task in a chase: which of the three steps you are on, how much of it is left, and how far along each one is.
@@ -85,6 +85,17 @@ export class UI {
   /** A short message. One marked `keep` stays its full time: only another like it replaces it. */
   toast(t, ms = 1500, keep = false) { if (!keep && performance.now() < (this.kept || 0)) return; clearTimeout(this.tw); const wait = (this.countEnd || 0) - performance.now(); if (wait > 0) { this.tw = setTimeout(() => this.toast(t, ms, keep), wait + 60); return; } this.kept = keep ? performance.now() + ms : 0; const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => e.classList.remove('on'), ms); }
   count(t) { this.kept = 0; const e = $('#count'); e.textContent = t; e.classList.remove('pop'); void e.offsetWidth; clearTimeout(this.ct); clearTimeout(this.tw); this.countEnd = 0; $('#toast').classList.remove('on'); if (!t) return; e.classList.add('pop'); this.countEnd = performance.now() + 850; this.ct = setTimeout(() => { e.classList.remove('pop'); e.textContent = ''; }, 850); }
+  /** The speed dial. The scale is drawn once for each unit; after that only two numbers change. */
+  dial(units, speed) {
+    const top = units === 'mph' ? 240 : 360, at = clamp(speed / top) * 360;
+    if (this.units !== units) {
+      this.units = units; const P = (r, a) => `${(170 + r * Math.cos(a)).toFixed(1)} ${(150 + r * Math.sin(a)).toFixed(1)}`, A = u => (170 + 200 * u) * Math.PI / 180, arc = `M${P(106, A(0))}A106 106 0 1 1 ${P(106, A(1))}`; let g = '', d = '';
+      for (let i = 0; i <= 6; i++) { const a = A(i / 6); g += `<text x="${170 + 130 * Math.cos(a)}" y="${150 + 130 * Math.sin(a) + 4.5}">${top / 6 * i}</text>`; }
+      for (let i = 0; i <= 24; i++) d += `M${P(i % 4 ? 91 : 87, A(i / 24))}L${P(94, A(i / 24))}`;
+      $('#dial').innerHTML = `<path d="${d}"/>${g}`; for (const p of document.querySelectorAll('#cut, #nitro .arc path')) p.setAttribute('d', arc);
+    }
+    this.set('#nitro', String(Math.round(at / 10) * 10), '--lit'); this.set('#nitro', (170 + at / 1.8).toFixed(0) + 'deg', '--at');
+  }
   drift(score, label, on) { $('#drift').classList.toggle('on', on); if (on) { this.set('#drift b', score); this.set('#drift span', label); } }
   flash(a) { const f = $('#flash'); f.style.transition = 'none'; f.style.opacity = a; void f.offsetWidth; f.style.transition = 'opacity .5s'; f.style.opacity = 0; }
   list(rows) { const key = rows.map(r => r.join()).join('|'); if (key === this.lk) return; this.lk = key; const o = $('#hList'); o.textContent = ''; for (const [p, n, g, me] of rows) o.append(el('li', { className: me ? 'me' : '' }, el('span', { textContent: p }), el('span', { textContent: n }), el('span', { textContent: g }))); }
@@ -107,15 +118,15 @@ export class UI {
     this.dots ||= [...document.querySelectorAll('#map i')]; this.turn = null;
   }
   /** Your heading is always up. The picture is drawn once and only moves as a transform, so the map costs nothing to
-      paint. Police and the rival to watch wait at the rim when they are further away than it shows. */
-  map(cars, me, ghost, foe, dt = 0, traffic) {
+      paint. The cars named on the road have a ring. Police wait at the rim when they are further away than it shows. */
+  map(cars, me, ghost, near, dt = 0, traffic) {
     const q = this.m, D = this.dots; if (!q) return; let n = 0; const turn = this.turn = this.turn == null ? me.dir : this.turn + wrapPi(me.dir - this.turn) * (1 - Math.exp(-9 * dt)), wide = this.wide = damp(this.wide ?? 300, 270 + clamp(me.v / 80) * 130, 1.5, dt), k = 100 / wide, th = turn - Math.PI, cs = Math.cos(th), sn = Math.sin(th), CY = 64;
     $('#map canvas').style.transform = `translate(50cqw, ${CY}cqw) rotate(${th.toFixed(4)}rad) scale(${(q.size * k / 100).toFixed(4)}) translate(${(-(me.x - q.x0) / q.size * 100).toFixed(3)}cqw, ${(-(me.z - q.z0) / q.size * 100).toFixed(3)}cqw)`;
     const dot = (o, cls, bg, pin) => {
       const dx = (o.x - me.x) * k, dz = (o.z - me.z) * k; let x = 50 + dx * cs - dz * sn, y = CY + dx * sn + dz * cs, out = Math.hypot(x - 50, y - 50); if (out > 46) { if (!pin) return; x = 50 + (x - 50) * 47 / out; y = 50 + (y - 50) * 47 / out; cls += ' far'; }
       const d = D[n++]; if (!d) return; if (d.className !== cls) d.className = cls; if (d.bg !== bg) d.style.background = d.bg = bg; d.style.transform = `translate(${x.toFixed(2)}cqw, ${y.toFixed(2)}cqw)`;
     };
-    if (ghost) dot(ghost, 'gh', ''); for (const o of cars) if (o !== me && !o.out && !o.left && !o.tossed) dot(o, o === foe ? 'on foe' : o.police ? 'on cop' : 'on', o.police ? '' : o.livery?.c[0] || '#fff', o === foe || o.police); dot(me, 'me', ''); if (traffic) for (const v of traffic.list) if (!v.tossed) dot(v, 'on way', ''); while (n < D.length) { if (D[n].className) D[n].className = ''; n++; }
+    if (ghost) dot(ghost, 'gh', ''); for (const o of cars) if (o !== me && !o.out && !o.left && !o.tossed) dot(o, near.includes(o) ? 'on near' : o.police ? 'on cop' : 'on', o.police ? '' : o.livery?.c[0] || '#fff', o.police); dot(me, 'me', ''); if (traffic) for (const v of traffic.list) if (!v.tossed) dot(v, 'on way', ''); while (n < D.length) { if (D[n].className) D[n].className = ''; n++; }
     $('#map > b').style.transform = `translate(${(50 + 46 * sn).toFixed(2)}cqw, ${(50 - 46 * cs).toFixed(2)}cqw) translate(-50%, -50%)`;
   }
 }

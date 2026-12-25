@@ -1,6 +1,6 @@
-import { thrown } from './physics.js';
+import { kick, knocked, shunt, thrown } from './physics.js';
 import { RAMP_HALF_WIDTH, RAMP_LENGTH } from './hazards.js';
-import { clamp, lerp, mod, rng, wrapPi } from './util.js';
+import { clamp, lerp, mod, rng, smooth, wrapPi } from './util.js';
 
 /* Oncoming traffic. Ordinary people driving the other way round in the left-hand lane, on their own side of the line.
    Rules only: nothing here draws, so the LAN host runs the same code. Where everyone starts depends only on the road and
@@ -13,12 +13,12 @@ export const KINDS = [
 export const COLOURS = 6;
 /** By the setting: off, light, busy. Metres of road per car. */
 export const SPACING = [0, 400, 230];
-const CRUISE = 15, HEAD_ON = 14, FIRST = 260, LAST = 190, WRECK_TIME = 6, NEAR = 1.1;
+const CRUISE = 15, SLOW = 14, WRECK = 52, FIRST = 260, LAST = 190, WRECK_TIME = 6, NEAR = 1.1, HEARD = 125, MOVE = 1.1;
 
 export class Traffic {
-  /** With `sirens` they hear the chase coming, slow down and pull over to the side. */
+  /** With `sirens` they hear the chase coming, slow down and move to the side, close enough for the driver to watch it. */
   constructor(track, hazards, level = 1, sirens = false) {
-    this.track = track; this.stop = null; this.sirens = sirens; this.verge = Math.min(0, 1.35 - track.edge + track.W * 0.5); const r = rng(track.course.seed * 53 + 11), N = track.N, room = track.length - FIRST - LAST, n = Math.max(2, Math.round(room / SPACING[level]));
+    this.track = track; this.stop = null; this.sirens = sirens; const r = rng(track.course.seed * 53 + 11), N = track.N, room = track.length - FIRST - LAST, n = Math.max(2, Math.round(room / SPACING[level]));
     this.lane = this.#lane(hazards.items);
     this.list = Array.from({ length: n }, (_, id) => {
       const k = r(), kind = KINDS[k < 0.55 ? 0 : k < 0.85 ? 1 : 2], start = mod((FIRST + (id + 0.5 + (r() - 0.5) * 0.5) * room / n) / track.ds, N);
@@ -37,11 +37,11 @@ export class Traffic {
     const R = Math.round(14 / t.ds); for (let pass = 0; pass < 2; pass++) { const s = a.slice(); for (let i = 0; i < N; i++) { let q = 0; for (let j = -R; j <= R; j++) q += s[mod(i + j, N)]; a[i] = q / (2 * R + 1); } }
     return a;
   }
-  /** How far over a car that has made way stands. Not where the lane bends round something. */
-  aside(v, lane) { return v.over ? this.verge * v.over * clamp(1 - Math.abs(lane + this.track.W * 0.5) / 0.5) : 0; }
+  /** How far over a car making way is: at most until its wheels are just inside the white line. Not where the lane bends round something. */
+  aside(v, lane, over = v.over) { return over ? Math.min(0, 0.8 + v.kind.hw - this.track.W * 0.5) * smooth(0, 1, over) * clamp(1 - Math.abs(lane + this.track.W * 0.5) / 0.5) : 0; }
   laneAt(f) { const N = this.track.N, g = mod(f, N), i = Math.floor(g) % N; return lerp(this.lane[i], this.lane[(i + 1) % N], g - Math.floor(g)); }
   reset() { for (const v of this.list) { v.home = v.start; this.place(v, v.start); } this.stop = null; }
-  place(v, p) { Object.assign(v, { p, v: CRUISE, tossed: false, t: 0, tumble: 0, flip: 0, roll: 0, pitch: 0, bump: 0, over: 0 }); this.pose(v); }
+  place(v, p) { Object.assign(v, { p, v: CRUISE, tossed: false, t: 0, tumble: 0, flip: 0, roll: 0, pitch: 0, bump: 0, over: 0, heard: 0 }); this.pose(v); }
   pose(v) {
     const t = this.track, q = v.r, lane = this.laneAt(v.p), lat = v.lat = lane + this.aside(v, lane); t.sample(v.p, q); q.lat = lat; q.y = q.y0 + lat * q.slope; v.f = q.f;
     v.x = q.x + q.rx * lat; v.z = q.z + q.rz * lat; v.y = q.y + 0.05; v.yaw = q.yaw + Math.PI - Math.atan((this.laneAt(v.p + 1) - lane) / t.ds); v.pitch = Math.atan(q.grade); v.roll = Math.atan(q.slope);
@@ -52,8 +52,11 @@ export class Traffic {
   clear(c, lat) {
     if (c.route) return lat; const speed = Math.max(8, c.v), inside = clamp(-this.track.k[Math.round(mod(c.f, this.track.N)) % this.track.N] * (5 + speed * 0.42) ** 2 * 0.25, 0, this.sirens ? 3 : 1); // aiming at a point ahead cuts the inside of a left-hand bend
     for (const v of this.list) {
-      if (v.tossed) continue; const d = this.gap(v.p, c.f), reach = 14 + (speed + v.v) * 2.1; if (d < -6 || d > reach) continue;
-      const lane = this.laneAt(c.f + Math.max(0, d) * speed / (speed + v.v) / this.track.ds), at = lane + this.aside(v, lane), room = v.kind.hw + c.spec.hw + 2.1 + inside; /* they swing wide of the lane they aim for */ if (lat < at + room) lat = Math.min(at + room, Math.max(lat, this.track.W - 2.6));
+      if (v.tossed) { // a wreck lies still: go round it on the roomier side
+        const d = this.gap(v.f, c.f), at = v.r.lat; if (d > 0 && d < 12 + speed * 1.6 && Math.abs(lat - at) < 3) lat = at + (at > 0 ? -3 : 3); continue;
+      }
+      const d = this.gap(v.p, c.f), reach = 14 + (speed + v.v) * 2.1; if (d < -6 || d > reach) continue;
+      const lane = this.laneAt(c.f + Math.max(0, d) * speed / (speed + v.v) / this.track.ds), at = lane + this.aside(v, lane, this.sirens ? 1 : 0), room = v.kind.hw + c.spec.hw + 2.1 + inside; /* they swing wide of the lane they aim for */ if (lat < at + room) lat = Math.min(at + room, Math.max(lat, this.track.W - 2.6));
     }
     return lat;
   }
@@ -63,39 +66,50 @@ export class Traffic {
     for (const v of list) {
       v.home = mod(v.home - CRUISE * dt / t.ds, t.N); v.bump = Math.max(0, v.bump - dt);
       if (v.tossed) {
-        thrown(v, t, dt); v.t += dt;
+        thrown(v, t, dt); v.t += dt; if (!harmless) for (const c of cars) this.touch(v, c, dt);
         // Back on its way once the wreck has been left behind and nobody is there to see it appear.
         if (v.t > WRECK_TIME && cars.every(c => c.out || (Math.abs(this.gap(v.home, c.f)) > 230 && Math.abs(this.gap(v.f, c.f)) > 60)) && list.every(o => o === v || o.tossed || Math.abs(this.gap(v.home, o.p)) > 40)) this.place(v, v.home);
         continue;
       }
-      let want = CRUISE; if (this.sirens) { const near = cars.some(c => { const d = this.gap(v.p, c.f); return d > -25 && d < 190; }); v.over = clamp(v.over + (near ? dt : -dt) / 1.4); want -= 9 * v.over; } const wait = d => { want = Math.min(want, Math.sqrt(Math.max(0, d) * 18)); };
+      let want = CRUISE; if (this.sirens) { const near = cars.some(c => { const d = this.gap(v.p, c.f); return d > -25 && d < HEARD; }); v.heard = near ? v.heard + dt : 0; v.over = clamp(v.over + (near ? dt : -dt) / MOVE); want -= 9 * v.over; } const wait = d => { want = Math.min(want, Math.sqrt(Math.max(0, d) * 18)); };
       for (const o of list) if (o !== v) { const d = this.gap(v.p, o.tossed ? o.f : o.p); if (d > 0 && d < 40 && Math.abs((o.tossed ? o.r.lat : o.lat) - v.lat) < 2.4) wait(d - (v.kind.L + o.kind.L) / 2 - 3); }
       if (this.stop != null) { const d = this.gap(v.p, this.stop); if (d > 0 && d < 90) wait(d - 45); }
       for (const c of cars) { // they pull up for a car that is standing in their lane, not for one coming at them
         if (c.out || c.route || Math.abs(c.r.lat - v.lat) > v.kind.hw + c.spec.hw + 0.4) continue; const d = this.gap(v.p, c.f); if (d > 0 && d < 40 && c.v * Math.cos(c.dir - c.r.yaw) < 8) wait(d - v.kind.L / 2 - c.spec.L / 2 - 2.5);
       }
-      v.v += clamp(want - v.v, -17 * dt, 5 * dt); if (v.v < 0.05 && want < 0.3) v.v = 0; v.p = mod(v.p - v.v * dt / t.ds, t.N); this.pose(v);
+      v.v += clamp(want - v.v, -17 * dt, 5 * dt); if (v.v < 0.05 && want < 0.3) v.v = 0; v.p = mod(v.p - v.v * dt / t.ds, t.N); const lane = this.laneAt(v.p); this.pose(v);
+      if (v.over > 0 && v.over < 1) v.yaw += Math.atan((this.aside(v, lane) - this.aside(v, lane, clamp(v.over - (v.heard ? dt : -dt) / MOVE))) / dt / Math.max(6, v.v)); // it steers there, it does not slide
       if (!harmless) for (const c of cars) if (!v.tossed) this.touch(v, c, dt);
     }
   }
   touch(v, c, dt) {
-    if (c.ghosted || c.out || c.done != null || c.route || c.tossed) return; const dx = c.x - v.x, dz = c.z - v.z; if (dx * dx + dz * dz > 90) { if (c.brush === v) c.brush = null; return; }
-    const K = v.kind, fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), lon = dx * fx + dz * fz, lat = -dx * fz + dz * fx, turn = c.yaw - v.yaw, cs = Math.abs(Math.cos(turn)), sn = Math.abs(Math.sin(turn));
+    if (c.repair > 0 || c.out || c.done != null || c.route) return; const dx = c.x - v.x, dz = c.z - v.z; if (dx * dx + dz * dz > 90) { if (c.brush === v) c.brush = null; return; }
+    const K = v.kind; if (v.tossed) { knocked(c, shunt(c, v, K.hw, K.L, K.mass)); return; }
+    const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), lon = dx * fx + dz * fz, lat = -dx * fz + dz * fx, turn = c.yaw - v.yaw, cs = Math.abs(Math.cos(turn)), sn = Math.abs(Math.sin(turn));
     const vx = Math.sin(c.dir) * c.v + c.kx, vz = Math.cos(c.dir) * c.v + c.kz, rel = vx * fx + vz * fz - v.v, side = Math.abs(lat) - K.hw - c.spec.hw * cs - c.spec.L * 0.5 * sn, end = Math.abs(lon) - K.L / 2 - c.spec.L * 0.49 * cs - c.spec.hw * sn;
     if (Math.abs(c.y - v.y) > K.H) return; // jumped clean over it
     const closing = -rel * Math.sign(lon || 1), was = lon - rel * dt;
-    if (side > 0 || end > 0) { if (side > 0 && side < NEAR && was > 0 && lon <= 0 && -rel > 32 && c.v > 24 && !c.offroad) { if (c.brush !== v) { c.boost = Math.min(1, c.boost + 0.1); c.events.push(['near', v.id]); } } return; }
+    if (side > 0 || end > 0) { if (side > 0 && side < NEAR && was > 0 && lon <= 0 && -rel > 32 && c.v > 24 && !c.offroad && !c.shield) { if (c.brush !== v) { c.boost = Math.min(1, c.boost + 0.1); c.events.push(['near', v.id]); } } return; }
     c.brush = v; // touched on this pass, so it is no near miss
-    if (closing > HEAD_ON && side < -0.4 && lon > 0) { // square on, nose to nose: both are wrecks. Running into the back of one is a knock.
-      const k = clamp(closing / 85, 0.35, 1), s = Math.sign(lat || 1), m = K.mass;
+    // How hard they meet decides everything: `force` is 1 where a square hit, nose to nose, leaves nothing of either car. A truck gets there sooner.
+    const force = Math.max(0, closing) * (0.85 + 0.15 * K.mass) / WRECK, square = side < -0.4, m = K.mass, s = Math.sign(lat || 1);
+    if (square && lon > 0 && force >= 1 && !c.shield) {
+      const k = clamp(closing / 85, 0.35, 1);
       c.crash(vx * 0.24 / m ** 0.5 - fz * s * 5 * k, vz * 0.24 / m ** 0.5 + fx * s * 5 * k, 4.5 + 4 * k, s); if (c.police) c.by = c.shoved > 0 ? 'ram' : 'self';
       Object.assign(v, { tossed: true, t: 0, v: 0, kx: vx * 0.5 / m + fz * s * 4 * k, kz: vz * 0.5 / m - fx * s * 4 * k, vy: (4 + 5 * k) / m ** 0.4, whirl: s * (1.5 + 3 * k) / m, tumble: 0, flip: s * Math.PI * (K.mass > 2 ? 0.5 : v.id % 2 ? 1 : 2) });
       c.events.push(['headon', v.id, k]); return;
     }
-    // A glancing touch: pushed apart, and it costs you.
-    if (side > end) { const s = Math.sign(lat || 1), out = -side + 0.02, sx = -fz * s, sz = fx * s; c.x += sx * out; c.z += sz * out; const into = -(vx * sx + vz * sz); if (into > 0) { c.kx += sx * (into * 1.2 + 1); c.kz += sz * (into * 1.2 + 1); } }
-    else if (lon < 0 || closing <= HEAD_ON) { const s = Math.sign(lon || 1), out = -end + 0.02; c.x += fx * s * out; c.z += fz * s * out; if (closing > 0) c.v *= 0.5; }
-    if (v.bump) return; v.bump = 0.8; const hard = clamp(closing / 70); if (closing > HEAD_ON) { c.v *= 0.9; c.scraped(Math.round(8 + 14 * hard)); } c.events.push(['hit', 0.25 + hard * 0.6], ['scuff', v.id]);
+    let cost = 0;
+    if (end > side && (square || lon < 0 || closing <= SLOW)) { // nose or tail: both bounce off, and a good hit knocks the other car out of its lane
+      const e = Math.sign(lon || 1), out = -end + 0.02; c.x += fx * e * out; c.z += fz * e * out;
+      if (closing > 0) {
+        const j = closing * 1.2 / (0.8 + 1 / m), after = v.v - e * j / m; kick(c, fx * e * j * 0.8, fz * e * j * 0.8); if (closing > 5) cost = (e > 0 ? 70 : 40) * force ** 2;
+        if (closing > 18) Object.assign(v, { tossed: true, t: 0, v: 0, kx: fx * after + fz * s * closing * 0.12, kz: fz * after - fx * s * closing * 0.12, vy: 0.8 + closing * 0.04, whirl: s * closing * 0.05 / m, tumble: 0, flip: 0 }); else v.v = Math.max(0, after);
+      }
+    } else { // along the side: pushed apart
+      const out = -side + 0.02, sx = -fz * s, sz = fx * s; c.x += sx * out; c.z += sz * out; const into = -(vx * sx + vz * sz); if (into > 0) { c.kx += sx * (into * 1.2 + 1); c.kz += sz * (into * 1.2 + 1); } if (closing > SLOW) { cost = 22 * clamp(closing / 70); if (!v.bump) c.v *= 0.95; }
+    }
+    if (v.bump) return; v.bump = 0.8; if (cost >= 1 && !c.shield) c.scraped(cost); c.events.push(['hit', 0.25 + clamp(force) * 0.7], ['scuff', v.id, 0.3 + clamp(force) * 0.7]);
   }
   /** The LAN host sends this, and the players' screens read it back. */
   frame() { const r = (x, k = 100) => Math.round(x * k) / k; return this.list.map(v => v.tossed ? [r(v.x), r(v.y), r(v.z), r(v.yaw, 1000), r(v.tumble, 1000), r(v.roll, 1000)] : [r(v.p), r(v.v)]); }

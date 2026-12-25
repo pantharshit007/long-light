@@ -44,11 +44,11 @@ export class TrafficView {
       const m = new THREE.Mesh(shape(v.kind.id, v.colour), this.mat), blob = m.blob = new THREE.Mesh(new THREE.PlaneGeometry(v.kind.hw * 2 + 0.9, v.kind.L + 1).rotateX(-Math.PI / 2), groundShadow()); m.castShadow = m.receiveShadow = true; m.rotation.order = 'YXZ'; blob.position.y = 0.035; m.add(blob); this.group.add(m); return m;
     });
     /* Headlights: a soft flare on each lamp, so you see them coming from far off. */
-    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = n * 2;
-    this.at = new THREE.InstancedBufferAttribute(new Float32Array(n * 8), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP', this.at);
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = n * 3; // and an amber one that blinks while a car makes way
+    this.at = new THREE.InstancedBufferAttribute(new Float32Array(n * 12), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP', this.at);
     this.flare = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, premultipliedAlpha: true, uniforms: { k: { value: dark ? 1 : 0.34 } },
-      vertexShader: 'attribute vec4 aP; varying vec2 v; varying float a; void main(){ v = position.xy; vec4 e = viewMatrix*vec4(aP.xyz, 1.); float d = -e.z; e.xy += v*(.42 + d*.0085)*step(.001, aP.w); e.z += .3; a = aP.w*smoothstep(2., 14., d)*exp(-d*.0016); gl_Position = projectionMatrix*e; }',
-      fragmentShader: 'varying vec2 v; varying float a; uniform float k; void main(){ float r = length(v), c = max(0., 1. - r); gl_FragColor = vec4(vec3(1., .93, .78)*(pow(c, 2.4)*1.6 + pow(c, 9.)*6.)*a*k, 0.); }' }));
+      vertexShader: 'attribute vec4 aP; varying vec2 v; varying float a, amber; void main(){ v = position.xy; amber = step(1.5, aP.w); vec4 e = viewMatrix*vec4(aP.xyz, 1.); float d = -e.z; e.xy += v*(.42 + d*.0085)*step(.001, aP.w); e.z += .3; a = min(aP.w, 1.6)*smoothstep(2., 14., d)*exp(-d*.0016); gl_Position = projectionMatrix*e; }',
+      fragmentShader: 'varying vec2 v; varying float a, amber; uniform float k; void main(){ float r = length(v), c = max(0., 1. - r); gl_FragColor = vec4(mix(vec3(1., .93, .78), vec3(1.6, .55, .04), amber)*(pow(c, 2.4)*1.6 + pow(c, 9.)*6.)*a*k, 0.); }' }));
     this.flare.frustumCulled = false; this.flare.renderOrder = 6; this.group.add(this.flare); reflective(this.group);
   }
   /** `scene` is a car to keep clear, so nobody is parked in the middle of an arrest. */
@@ -57,7 +57,8 @@ export class TrafficView {
       const m = this.cars[i], K = v.kind, T = v.tumble || 0, [lx, ly, lz] = LIGHTS[K.id]; m.visible = !scene || Math.hypot(v.x - scene.x, v.z - scene.z) > 45; m.position.set(v.x, v.y, v.z);
       if (T) m.position.y += Math.max(0, ...[-1, 1].flatMap(s => [0, K.H].map(h => -(s * K.hw * Math.sin(T) + h * Math.cos(T))))); // rests on whichever side is down
       m.rotation.set(v.pitch, v.yaw, v.roll + T); m.blob.visible = !T; m.updateMatrixWorld(true);
-      for (const j of [0, 1]) { nose.set(j ? lx : -lx, ly, lz + 0.05).applyMatrix4(m.matrixWorld); const dx = eye.x - nose.x, dz = eye.z - nose.z, face = (dx * Math.sin(v.yaw) + dz * Math.cos(v.yaw)) / (Math.hypot(dx, dz) || 1); this.at.setXYZW(i * 2 + j, nose.x, nose.y, nose.z, v.tossed || !m.visible ? 0 : Math.max(0, face) ** 1.5); }
+      for (const j of [0, 1]) { nose.set(j ? lx : -lx, ly, lz + 0.05).applyMatrix4(m.matrixWorld); const dx = eye.x - nose.x, dz = eye.z - nose.z, face = (dx * Math.sin(v.yaw) + dz * Math.cos(v.yaw)) / (Math.hypot(dx, dz) || 1); this.at.setXYZW(i * 3 + j, nose.x, nose.y, nose.z, v.tossed || !m.visible ? 0 : Math.max(0, face) ** 1.5); }
+      const out = Math.cos(v.yaw) * v.r.rx - Math.sin(v.yaw) * v.r.rz > 0 ? -1 : 1; nose.set(out * (K.hw - 0.06), ly + 0.1, lz - 0.1).applyMatrix4(m.matrixWorld); this.at.setXYZW(i * 3 + 2, nose.x, nose.y, nose.z, v.heard > 0 && v.heard % 0.6 < 0.36 && !v.tossed && m.visible ? 2 : 0);
     });
     this.at.needsUpdate = true;
   }
