@@ -28,5 +28,6 @@ export function layLogs(t, items, pickups) {
   }
   return out.sort((a, b) => a.f - b.f);
 }
-/** How far a log is knocked along the road, as an angle. Only for show. */
-export const logKick = (p, time) => { const s = p.kick ? time - p.kick.t : 9; return s < 0 || s > 6 ? 0 : p.kick.push * 0.62 * Math.sin(Math.min(1, s * 9) * s * 2.6) * Math.exp(-s * 0.9) * clamp(s * 12); };
+/** How far a log is knocked along the road, as an angle. Only for show, and no more than about a metre, so the log
+    stays where the next car would hit it. */
+export const logKick = (p, time) => { const s = p.kick ? time - p.kick.t : 9; return s < 0 || s > 6 ? 0 : p.kick.push * 0.05 * Math.sin(Math.min(1, s * 9) * s * 2.6) * Math.exp(-s * 0.9) * clamp(s * 12); };

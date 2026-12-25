@@ -13,7 +13,7 @@ const GEARS = [0, 0.15, 0.3, 0.46, 0.63, 0.81, 1.35];
 const VOICE = { kite: [1, 0.42, 1.0], corso: [0.86, 0.55, 0.85], falco: [1.22, 0.3, 1.15], bruto: [0.62, 0.8, 0.7] };
 
 const BEDS = { jungle: 'bed-jungle', dark: 'bed-fen' };
-export const SWING = 0.55;
+export const SWING = 0.45;
 export class Audio {
   constructor() { this.vol = { music: 0.6, sfx: 0.8 }; this.voices = true; this.gear = 1; }
   start() {
@@ -65,12 +65,12 @@ export class Audio {
   }
   /** The trunk crossing the road just ahead: the air it pushes, and its ropes. Loudest after `SWING` seconds. */
   swing(k, pan = 0) { if (!this.ctx || k < 0.03 || this.#once(this.ropes(), 0.85 * k, { pan, rate: 0.96 + Math.random() * 0.08 })) return; const to = this.#side(pan); this.burst({ f0: 170, f1: 520, d: 1, a: SWING, v: 0.7 * k, q: 1.1, to }); this.burst({ f0: 900, f1: 420, d: 0.9, a: SWING, v: 0.14 * k, q: 0.8, to }); }
-  /** A headlight gone: glass, then a short electric fizz. */
-  lampOut() { if (!this.ctx) return; if (!this.#once('lamp-out', 0.55)) { for (const [f, at] of [[3350, 0], [4700, 0.03], [2750, 0.07], [5600, 0.11]]) this.tone({ f0: f, f1: f * 0.98, d: 0.16, v: 0.035, a: 0.001, at }); this.burst({ f0: 6200, f1: 3000, d: 0.11, v: 0.2, q: 0.8, a: 0.001 }); } for (const at of [0.2, 0.245, 0.31, 0.42]) this.burst({ f0: 2300, f1: 1500, d: 0.028, v: 0.13, q: 2, a: 0.001, at }); this.tone({ f0: 118, f1: 58, d: 0.3, v: 0.06, w: 'sawtooth', lp: 900, lp1: 160, at: 0.16 }); }
+  /** A headlight gone: glass on the road. */
+  lampOut() { if (!this.ctx || this.#once('lamp-out', 0.8)) return; for (const [f, at] of [[3350, 0], [4700, 0.03], [2750, 0.07], [5600, 0.11]]) this.tone({ f0: f, f1: f * 0.98, d: 0.16, v: 0.05, a: 0.001, at }); this.burst({ f0: 6200, f1: 3000, d: 0.14, v: 0.35, q: 0.8, a: 0.001 }); }
   /** What lives beside the road, under everything else: birds in the jungle, crickets and frogs on the fen. */
   async bed(id) {
-    if (!this.ctx || this.place === id) return; this.place = id; const t = this.ctx.currentTime; if (this.wild) { this.wild.a.gain.setTargetAtTime(0, t, 0.4); this.wild.s.stop(t + 3); this.wild = null; }
-    const name = BEDS[id]; if (!name) return; await load(this.ctx); const b = take(name); if (!b || this.place !== id) return; const s = this.ctx.createBufferSource(), a = this.g(0, this.sfx); s.buffer = b; s.loop = true; s.connect(a); s.start(); a.gain.setTargetAtTime(0.34, this.ctx.currentTime, 0.8); this.wild = { s, a };
+    if (!this.ctx || this.place === id) return; this.place = id; const asked = this.asked = (this.asked || 0) + 1; const t = this.ctx.currentTime; if (this.wild) { this.wild.a.gain.setTargetAtTime(0, t, 0.4); this.wild.s.stop(t + 3); this.wild = null; }
+    const name = BEDS[id]; if (!name) return; await load(this.ctx); const b = take(name); if (!b || this.asked !== asked) return; const s = this.ctx.createBufferSource(), a = this.g(0, this.sfx); s.buffer = b; s.loop = true; s.connect(a); s.start(); a.gain.setTargetAtTime(0.34, this.ctx.currentTime, 0.8); this.wild = { s, a };
   }
   land(k) { this.tone({ f0: 95, f1: 36, d: 0.22, v: 0.3 + k * 0.4 }); this.burst({ f0: 500, f1: 180, d: 0.18, v: 0.25, type: 'lowpass' }); }
   boost(l = 1) { const k = l > 1 ? 1.25 : 1; this.burst({ f0: 260, f1: 5200, d: 0.55 * k, v: 0.34 * k, q: 0.9, a: 0.05 }); this.tone({ f0: 80, f1: 230 * k, d: 0.4 * k, v: 0.25, w: 'triangle' }); if (l === 2) [76, 83].forEach((m, i) => this.tone({ f0: mtof(m), d: 0.45, v: 0.07, at: i * 0.06, w: 'triangle', rev: this.rev })); if (l === 4) { this.tone({ f0: 70, f1: 30, d: 0.7, v: 0.5 }); this.burst({ f0: 900, f1: 120, d: 0.8, v: 0.3, q: 0.5, at: 0.04 }); } }

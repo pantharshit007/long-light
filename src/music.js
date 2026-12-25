@@ -35,8 +35,8 @@ export const TRACKS = {
   /* Selva Balam: hand drums and claves under a marimba, with a breathy flute on top at the end */
   jungle: {
     bpm: 126, voice: 'marimba', kit: 'tribal', swing: 0.06, scale: [57, 60, 62, 64, 67, 69, 71, 72, 74, 76, 79, 81, 84],
-    chords: [[45, 57, 60, 64, 67], [45, 57, 60, 64, 69], [38, 57, 60, 62, 66], [40, 55, 59, 62, 64], [41, 57, 60, 64, 69], [36, 55, 60, 64, 67], [43, 55, 59, 62, 67], [40, 56, 59, 62, 64]],
-    tune: ['9--7--5-7--5--4-', '5--4--3-5-------', '8--7--5-7--8--9-', '9-----6-4-------', '9--7--5-7--5--9-', 'a--9--7-9-------', '8--6--4-6--8--a-', '9-----8-6-------'],
+    chords: [[45, 57, 60, 64, 67], [45, 57, 60, 64, 69], [38, 57, 60, 62, 66], [40, 55, 59, 62, 64], [45, 57, 60, 64, 67], [45, 57, 60, 64, 69], [41, 57, 60, 64, 69], [40, 56, 59, 62, 64]],
+    tune: ['9--7--5-7--5--4-', '5--4--3-5-------', '8--7--5-7--8--9-', '9-----6-4-------', '9--7--5-7--5--9-', 'a--9--7-9-------', '9--7--5-4--5----', '6-----3-6--3----'],
     bass: '0..0..1...0.0.1.', arp: '0..2..1..3..2..1', form: ['groove', 'hook', 'groove', 'break', 'drop', 'drop'],
   },
   /* Raven Fen: a slow heartbeat, a very deep bass and one lonely whistle a long way off */
@@ -103,14 +103,15 @@ async function renderPart(T, name, rate) {
   for (let b = 0; b < 8; b++) {
     const t0 = b * 16 * q, at = i => t0 + i * q + (i & 1 ? q * T.swing : 0), ch = T.chords[b], top = ch.slice(1), last = b === 7;
     const openUp = P.rise ? 500 + 3400 * ((b + 1) / 8) ** 2 : name === 'menu' ? 760 : name === 'drop' ? 2600 : 1150; for (const f of padFilt) f.frequency.linearRampToValueAtTime(openUp, t0 + 15 * q);
-    pad(t0, top, 16 * q, P.pad); if (P.crash && b === 0) crash(t0, name === 'drop' ? 1 : 0.6); if (P.rise && b === 4) rise(t0, 64 * q);
-    if (P.drums) { const v = P.drums, half = P.drums < 1, fill = last && !half; for (let i = 0; i < 16; i++) { const t = at(i), hu = 0.72 + rnd() * 0.4; if (!half && K.k[i] === 'x' && !(fill && i > 11)) kick(t, v); if (!half && K.s[i] === 'x' && !(fill && i > 7)) snare(t, v); if (K.g?.[i] === 'x') snare(t, 0.22 * v); if (K.h[i] === 'x' && (i % 2 === 0 || name !== 'groove')) hat(t, hu * v * (i % 4 === 2 ? 1.15 : 0.8)); if (K.o?.[i] === 'x' && (name === 'drop' || name === 'hook')) open(t, hu * v); if (K.c?.[i] === 'x') hand(t, hu * v * 0.8, 345); if (K.d?.[i] === 'x') hand(t, hu * v, 208); if (K.v?.[i] === 'x' && name !== 'groove') stick(t, hu * v); if (K.r?.[i] === 'x') shake(t, hu * v * (i % 4 === 2 ? 1.3 : 0.75));
+    pad(t0, top, 16 * q, P.pad * (T.kit === 'tribal' ? 0.5 : 1)); if (P.crash && b === 0) crash(t0, name === 'drop' ? 1 : 0.6); if (P.rise && b === 4) rise(t0, 64 * q);
+    if (P.drums) { const v = P.drums, half = P.drums < 1, fill = last && !half; for (let i = 0; i < 16; i++) { const t = at(i), hu = 0.72 + rnd() * 0.4; if (!half && K.k[i] === 'x' && !(fill && i > 11)) kick(t, v); if (!half && K.s[i] === 'x' && !(fill && i > 7)) snare(t, v); if (K.g?.[i] === 'x') snare(t, 0.22 * v); if (K.h[i] === 'x' && (i % 2 === 0 || name !== 'groove')) hat(t, hu * v * (i % 4 === 2 ? 1.15 : 0.8)); if (K.o?.[i] === 'x' && (name === 'drop' || name === 'hook')) open(t, hu * v); if (K.c?.[i] === 'x') hand(t, hu * v * 1.25, 345); if (K.d?.[i] === 'x') hand(t, hu * v * 1.6, 208); if (K.v?.[i] === 'x' && name !== 'groove') stick(t, hu * v); if (K.r?.[i] === 'x') shake(t, hu * v * (i % 4 === 2 ? 1.3 : 0.75));
       if (fill && K.fill[i] === 's') snare(t, v * (0.45 + i / 28)); if (fill && K.fill[i] === 't') tom(t, v, [210, 170, 130][Math.floor(i / 3) % 3]); } if (half) for (let i = 0; i < 16; i += b < 4 ? 4 : b < 6 ? 2 : 1) snare(at(i), 0.25 + 0.5 * (b * 16 + i) / 128); }
+    else if (P.rise && T.kit === 'tribal') for (let i = 0; i < 16; i++) { const hu = 0.55 + 0.05 * b + rnd() * 0.3; if (K.c[i] === 'x') hand(at(i), hu, 345); if (K.d[i] === 'x') hand(at(i), hu * 1.3, 208); if (K.v[i] === 'x' && b > 3) stick(at(i), hu); shake(at(i), hu * (i % 4 === 2 ? 1.1 : 0.6)); } // the drums never stop, they only step back
     else if (P.rise && b > 5) for (let i = 0; i < 16; i += b === 6 ? 2 : 1) snare(at(i), 0.2 + 0.4 * ((b - 6) * 16 + i) / 32);
-    if (P.bass) { const root = ch[0] > 40 ? ch[0] - 12 : ch[0]; if (P.bass < 0.5) bass(t0, root, 15 * q, P.bass); else for (const [i, k, n] of runs(T.bass)) bass(at(i), root + k * 12 + (last && i > 13 ? 7 : 0), n * q * (heavy ? 0.95 : T.kit === 'rock' ? 1.5 : 0.92 * (T.kit === 'house' ? 1.5 : 1)), P.bass); }
+    if (P.bass) { const root = ch[0] > 40 ? ch[0] - 12 : ch[0]; if (P.bass < 0.5 && !(T.kit === 'half' && b > 3)) bass(t0, root, 15 * q, P.bass); else for (const [i, k, n] of runs(T.bass)) bass(at(i), root + k * 12 + (last && i > 13 ? 7 : 0), n * q * (heavy ? 0.95 : T.kit === 'rock' ? 1.5 : 0.92 * (T.kit === 'house' ? 1.5 : 1)), P.bass); }
     if (T.riff && P.bass > 0.5) for (const [i, k] of runs(T.riff)) for (const o of [12, 19]) pluck(at(i), ch[0] + o + (k ? k + (k > 2 ? 0 : 0) : 0), k ? q * 1.6 : q * 0.75, 0.5 * P.bass, 0.5, ampIn);
     if (P.arp) for (const [i, k] of runs(T.arp)) { const m = top[k] + 12, v = P.arp * (i % 4 ? 0.7 : 1); T.voice === 'koto' ? pluck(at(i), m, q * 3, 0.24 * v, 0.45, i % 8 < 4 ? wideR : kIn) : T.voice === 'twang' ? pluck(at(i), m, q * 1.5, 0.15 * v, 0.7, wideR) : T.voice === 'marimba' ? marimba(at(i), m, 0.36 * v, wideR) : glass(at(i), m, q * 1.4, (T.voice === 'glass' ? 0.42 : 0.36) * v); }
-    if (P.stab) for (const i of T.kit === 'house' ? [2, 5, 10, 13] : T.kit === 'dnb' ? [0, 6] : T.kit === 'half' ? [0] : T.kit === 'tribal' ? [3, 6, 11, 14] : [0, 6, 12]) stab(at(i), top.map(m => m + (P.high ? 12 : 0)), P.stab);
+    if (P.stab) for (const i of T.kit === 'house' ? [2, 5, 10, 13] : T.kit === 'dnb' ? [0, 6] : T.kit === 'half' ? [0] : T.kit === 'tribal' ? [3, 6, 11, 14] : [0, 6, 12]) stab(at(i), top.map(m => m + (P.high ? 12 : 0)), P.stab * (T.kit === 'tribal' ? 0.3 : 1));
     if (P.tune) for (const [i, k, n] of runs(T.tune[b])) lead(at(i), T.scale[k] + (T.voice === 'twang' || T.voice === 'glass' ? 0 : 0), n * q, P.tune * (0.9 + rnd() * 0.15), !!P.high);
   }
   return C.startRendering();

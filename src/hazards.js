@@ -144,8 +144,8 @@ export class Hazards {
       const k = nose ? clamp((hard - 22) / 55) * lerp(0.7, 1, square) : clamp(Math.abs(v) / 14);
       c.events.push(['log', i, clamp(k, 0.25, 1), p.kick.push]); c.recordImpact(k, 'Log');
     }
-    // Past it without a touch, and not by much.
-    if (m.gap > 0 && gap <= 0 && c.v > 24 && this.time - m.t > 0.9 && m.near < 1.3 && !inactive(c)) { c.boost = Math.min(1, c.boost + 0.08); c.events.push(['ducked', i, high > 0 && over > 0]); }
+    // All of the car is past it without a touch, and not by much. A hit leaves `near` below zero until then.
+    if (m.gap > -reach && gap <= -reach && c.v > 24 && m.near > 0 && m.near < 1.3 && !inactive(c)) { c.boost = Math.min(1, c.boost + 0.08); c.events.push(['ducked', i, high > 0 && over > 0]); }
     if (gap < -reach) m.near = 9;
     m.gap = gap; p.met.set(c, m);
   }

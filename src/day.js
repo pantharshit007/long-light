@@ -72,13 +72,13 @@ function weathered(c, sky) {
   const [far, base, fall, dens] = c.fog;
   if (sky === 'rain') return {
     ...c, sun: { ...c.sun, power: c.sun.power * 0.5, color: mix(c.sun.color, '#dfe6f2', 0.45) },
-    sky: { ...s, ...tint('#66738c', 0.5), cloud: 0.92, cloudLit: mix(s.cloudLit, '#aab4c6', 0.55), cloudShade: mix(s.cloudShade, '#4d566b', 0.6) },
-    hemi: [mix(c.hemi[0], '#aebbd2', 0.5), mix(c.hemi[1], '#6d7078', 0.35), c.hemi[2] * 1.2], fog: [far * 1.55, base, fall, dens * 1.5], shafts: c.shafts * 0.35,
+    sky: { ...s, ...(c.dark ? { cloud: 0.92, stars: 0.08 } : { ...tint('#66738c', 0.5), cloud: 0.92, cloudLit: mix(s.cloudLit, '#aab4c6', 0.55), cloudShade: mix(s.cloudShade, '#4d566b', 0.6) }) },
+    hemi: [mix(c.hemi[0], '#aebbd2', c.dark ? 0.1 : 0.5), mix(c.hemi[1], '#6d7078', c.dark ? 0.08 : 0.35), c.hemi[2] * 1.2], fog: [far * 1.55, base, fall, dens * 1.5], shafts: c.shafts * 0.35,
     weather: { type: 'rain', count: 2400 },
   };
   if (sky === 'frost') return {
-    ...c, sun: { ...c.sun, color: mix(c.sun.color, '#eef4ff', 0.35) }, sky: { ...s, ...tint('#cfe2f5', c.moon ? 0.08 : 0.26) },
-    hemi: [mix(c.hemi[0], '#d5e6fb', 0.4), mix(c.hemi[1], '#9db0c4', 0.4), c.hemi[2]], fog: [far * 1.2, base, fall, dens * 1.35],
+    ...c, sun: { ...c.sun, color: mix(c.sun.color, '#eef4ff', 0.35) }, sky: { ...s, ...tint('#cfe2f5', c.dark ? 0.01 : c.moon ? 0.08 : 0.26) },
+    hemi: [mix(c.hemi[0], '#d5e6fb', c.dark ? 0.12 : 0.4), mix(c.hemi[1], '#9db0c4', c.dark ? 0.12 : 0.4), c.hemi[2]], fog: [far * 1.2, base, fall, dens * 1.35],
     weather: c.moon ? c.weather : { type: 'snow', count: 520 },
     ground: c.moon ? c.ground : c.ground + `
       float ice = smoothstep(.42,.62, nz(p.xz*.031).g*.6 + nz(p.xz*.008).r*.5)*smoothstep(.55,.85,n.y); c = mix(c, vec3(.74,.80,.88), ice*.72); rough = mix(rough, .62, ice);`,
