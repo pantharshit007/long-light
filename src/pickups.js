@@ -5,17 +5,17 @@ import art from './art/nitro.webp'; // blue bottle on the left half, gold on the
 import { createPickups, collectPickups, PICKUP_RADIUS } from './charges.js';
 export { layPickups, SMALL, BACK } from './charges.js';
 
-let tex; const bottles = () => { if (!tex) { tex = new THREE.TextureLoader().load(art); tex.colorSpace = THREE.SRGBColorSpace; tex.premultiplyAlpha = true; tex.anisotropy = 4; tex.userData.shared = true; } return tex; };
+let tex; const bottles = () => { if (!tex) { tex = new THREE.TextureLoader().load(art); tex.premultiplyAlpha = true; tex.anisotropy = 4; tex.userData.shared = true; } return tex; };
 
-/** The bottles are pictures that always face the camera. They sway a little, and a glint runs across them. */
+/** The bottles are pictures of tinted glass that always face the camera, and you can see the road through them. They sway a little, and a glint runs across them. */
 function sprites(list) {
   const g = new THREE.InstancedBufferGeometry(), n = list.length; g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   g.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aK', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(p => [p.big ? 1 : 0, p.spin])), 2)); g.instanceCount = n;
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { ...U, tCan: { value: bottles() } },
     vertexShader: `attribute vec4 aP; attribute vec2 aK; uniform float uTime; varying vec2 v, vK; varying vec3 vW; void main(){ vK = aK; v = position.xy; float h = mix(1.12, 1.5, aK.x)*aP.w, a = sin(uTime*1.7 + aK.y)*.13; vec2 q = vec2(v.x*h*${(200 / 512).toFixed(4)}, v.y*h); q = mat2(cos(a), sin(a), -sin(a), cos(a))*q;
       vec3 r = normalize(vec3(viewMatrix[0][0], 0., viewMatrix[2][0])); vW = aP.xyz + r*q.x + vec3(0., q.y, 0.); gl_Position = projectionMatrix*viewMatrix*vec4(vW, 1.); }`,
-    fragmentShader: `varying vec2 v, vK; varying vec3 vW; uniform sampler2D tCan; ${PARS} void main(){ vec4 t = texture2D(tCan, vec2((v.x*.5 + .5 + vK.x)*.5, v.y*.5 + .5)); if (t.a < .08) discard; vec3 c = t.rgb/pow(t.a, 2.2); // premultiplied before the sRGB decode
-      float top = max(c.r, max(c.g, c.b)), run = fract(uTime*.38 + vK.y*.16)*6. - 1.6; c *= 1.15 + 1.5*smoothstep(.55, 1., top); c += (.05 + c)*exp(-pow((v.x*.4 + v.y - run)*5., 2.))*.9; gl_FragColor = vec4(haze(c, vW)*t.a, t.a); }` }));
+    fragmentShader: `varying vec2 v, vK; varying vec3 vW; uniform sampler2D tCan; ${PARS} void main(){ vec4 t = texture2D(tCan, vec2((v.x*.5 + .5 + vK.x)*.5, v.y*.5 + .5)); if (t.a < .02) discard; vec3 c = pow(t.rgb/t.a, vec3(2.2)); // still sRGB, so soft edges keep their colour
+      float run = fract(uTime*.38 + vK.y*.16)*6. - 1.6; c *= .92 + .4*smoothstep(.8, 1., min(c.r, min(c.g, c.b))); c += (.05 + c)*exp(-pow((v.x*.4 + v.y - run)*5., 2.))*.45; gl_FragColor = vec4(haze(c, vW)*t.a, t.a); }` }));
   m.frustumCulled = false; m.renderOrder = 7; return m;
 }
 
@@ -29,7 +29,7 @@ export class Pickups {
     g.setAttribute('aP', new THREE.InstancedBufferAttribute(this.a, 4).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aC', new THREE.InstancedBufferAttribute(this.b, 4)); g.instanceCount = n * 2;
     this.glow = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: U,
       vertexShader: `attribute vec4 aP, aC; varying vec2 v; varying vec4 c; varying vec3 vW; void main(){ v = position.xy; c = vec4(aC.rgb*aP.w, aC.a); vec4 e = viewMatrix*vec4(aP.xyz, 1.); if (aC.a > .5) e = viewMatrix*vec4(aP.xyz + vec3(position.x, 0., position.y)*${PICKUP_RADIUS.toFixed(2)}, 1.); else e.xy += position.xy*vec2(2.3, 2.6); vW = aP.xyz; gl_Position = projectionMatrix*e; }`,
-      fragmentShader: `varying vec2 v; varying vec4 c; varying vec3 vW; ${PARS} void main(){ float r = length(v); if (r > 1.) discard; float a = c.a > .5 ? smoothstep(1., .92, r)*(smoothstep(.72, .82, r)*.9 + .22) : pow(1. - r, 1.7)*.85; float f = exp(-distance(vW, cameraPosition)*.004); gl_FragColor = vec4(c.rgb*a*f*1.5, a*f*.75*step(.001, c.r + c.g + c.b)); }` }));
+      fragmentShader: `varying vec2 v; varying vec4 c; varying vec3 vW; ${PARS} void main(){ float r = length(v); if (r > 1.) discard; float a = c.a > .5 ? smoothstep(1., .92, r)*(smoothstep(.72, .82, r)*.9 + .22) : pow(1. - r, 1.7)*.5; float f = exp(-distance(vW, cameraPosition)*.004); gl_FragColor = vec4(c.rgb*a*f*1.5, a*f*.75*step(.001, c.r + c.g + c.b)); }` }));
     this.glow.frustumCulled = false; this.glow.renderOrder = 6; this.group.add(this.glow); this.update(0, 0);
   }
   reset() { for (const p of this.list) { p.gone = 0; p.s = 1; } }
