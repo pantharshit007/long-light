@@ -1,0 +1,9 @@
+[
+  {"name": "fenrir", "mild": [[5.543, 0.663, "Hey!"], [6.306, 1.111, "Hey! What was that?!"]], "angry": [[0.13, 0.946, "Hey, you asshole!"], [1.176, 1.441, "What the hell is wrong with you?!"], [2.716, 1.671, "You moron! Learn how to drive!"], [4.487, 0.956, "Are you blind?!"]]},
+  {"name": "bella", "mild": [[12.571, 0.753, "Hey!"], [13.424, 1.198, "Hey! What was that?!"]], "angry": [[7.517, 0.85, "Hey, asshole!"], [8.466, 1.149, "What is wrong with you?!"], [9.715, 0.976, "Are you insane?!"], [10.791, 1.68, "Look at my car, you jerk!"]]},
+  {"name": "puck", "mild": [[19.541, 0.761, "Hey!"], [20.402, 1.149, "Hey! Hey! What was that?!"]], "angry": [[14.722, 0.807, "Hey, asshole!"], [15.629, 1.37, "Watch where you're going, dickhead!"], [17.099, 1.143, "Are you out of your mind?!"], [18.342, 1.098, "Hey! Are you an idiot?!"]]},
+  {"name": "lewis", "mild": [[28.729, 0.755, "Hey!"], [29.584, 1.142, "Oi! Watch it!"]], "angry": [[21.651, 1.239, "Oi, you wanker!"], [22.99, 1.784, "Are you blind, you idiot?!"], [24.874, 1.873, "What the bloody hell was that?!"], [26.847, 1.783, "Learn to drive, dickhead!"]]},
+  {"name": "onyx", "deep": true, "mild": [[37.437, 1.167, "Hey! Watch it!"]], "angry": [[30.826, 1.313, "Hey, you asshole!"], [32.238, 2.043, "You're gonna pay for that, jackass!"], [34.381, 1.358, "What the hell, man?!"], [35.839, 1.498, "Get off the damn road!"]]},
+  {"name": "emma", "mild": [[44.916, 0.776, "Hey!"]], "angry": [[38.704, 1.509, "You absolute idiot!"], [40.313, 1.079, "Are you mad?!"], [41.492, 1.718, "Watch the road, you moron!"], [43.31, 1.506, "What the hell are you doing?!"]]},
+  {"name": "michael", "mild": [[51.988, 0.767, "Hey!"], [52.856, 1.332, "Hey! What are you doing?!"]], "angry": [[45.792, 0.974, "You asshole!"], [46.866, 1.187, "Are you crazy?!"], [48.153, 2.124, "Who gave you a licence, you moron?!"], [50.378, 1.511, "My car! You bastard!"]]}
+]

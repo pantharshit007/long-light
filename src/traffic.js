@@ -147,7 +147,7 @@ export class Traffic {
     } else { // along the side: pushed apart
       const out = -side + 0.02, sx = -fz * s, sz = fx * s; c.x += sx * out; c.z += sz * out; const into = -(vx * sx + vz * sz); if (into > 0) { c.kx += sx * (into * 1.2 + 1); c.kz += sz * (into * 1.2 + 1); } if (closing > SLOW) { cost = 22 * clamp(closing / 70); if (!v.bump) c.v *= 0.95; }
     }
-    if (v.bump) return; v.bump = 0.8; if (cost >= 1 && !c.shield) c.scraped(cost); c.events.push(['hit', 0.25 + clamp(force) * 0.7], ['scuff', v.id, 0.3 + clamp(force) * 0.7]);
+    if (v.bump) return; v.bump = 0.8; if (cost >= 1 && !c.shield) c.scraped(cost); c.events.push(['hit', 0.25 + clamp(force) * 0.7], ['scuff', v.id, 0.3 + clamp(force) * 0.7, Math.round(cost)]);
   }
   /** The LAN host sends this, and the players' screens read it back. */
   frame() { const r = (x, k = 100) => Math.round(x * k) / k; return this.list.map(v => v.tossed ? [r(v.x), r(v.y), r(v.z), r(v.yaw, 1000), r(v.tumble, 1000), r(v.roll, 1000)] : [r(v.p), r(v.v)]); }

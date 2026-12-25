@@ -326,8 +326,8 @@ class Game {
           vz: Math.random() * 15 - 7.5, s: 0.22, grow: -0.15, life: 0.55, r: 1, g: 0.2, b: 0.02, a: 1, grav: 18, drag: 1 });
         if (you) this.bang(0.45);
       }
-      if (e[0] === 'headon') this.headOn(c, this.traffic?.list[e[1]], e[2]);
-      if (e[0] === 'scuff') { const v = this.traffic?.list[e[1]]; if (v) this.sparks((c.x + v.x) / 2, c.y + 0.6, (c.z + v.z) / 2, c, 14); if (you) this.bang(e[2]); }
+      if (e[0] === 'headon') { this.headOn(c, this.traffic?.list[e[1]], e[2]); if (you) this.shouted(e[1], 100); }
+      if (e[0] === 'scuff') { const v = this.traffic?.list[e[1]]; if (v) this.sparks((c.x + v.x) / 2, c.y + 0.6, (c.z + v.z) / 2, c, 14); if (you) { this.bang(e[2]); this.shouted(e[1], e[3]); } }
       if (e[0] === 'shunt') { this.sparks(c.x + Math.sin(c.yaw) * c.spec.L * 0.45, c.y + 0.5, c.z + Math.cos(c.yaw) * c.spec.L * 0.45, c, 4 + e[1] * 14); if (you) this.bang(e[1] * 0.7); }
       if (e[0] === 'wreck') this.sparks(c.x, c.y + 0.6, c.z, c, 45);
       if (e[0] === 'wall') { const sd = e[2]; this.sparks(c.x + c.r.rx * sd * s.hw, c.y + 0.5, c.z + c.r.rz * sd * s.hw, c, 5 + e[1] * 22); if (you) this.bang(e[1]); } if (!you || this.mode !== 'race') continue; if (e[0] === 'repaired') { this.say('Repaired · Shield active', 1.5); this.audio.beep(true); }
@@ -389,11 +389,13 @@ class Game {
     if (!you || this.mode !== 'race') { if (near < 160) this.audio.hit(0.5 * (1 - near / 160)); return; }
     this.shake = 1; this.audio.hit(1); this.audio.land(1); this.input.rumble(1, 420); if (!this.calm) this.ui.flash(0.4); if (!this.lan.racing && !this.calm) { this.slowT = 0.7; this.slow = 0.32; }
   }
+  /** The driver you ran into has something to say about it: a "hey!" for a scrape, worse for a proper crash. */
+  shouted(id, cost) { const v = this.traffic?.list[id], me = this.me, R = this.camera.matrixWorld.elements; if (!v || this.mode !== 'race' || this.phase !== 'race') return; const dx = v.x - me.x, dz = v.z - me.z; this.audio.shout(v, cost, (dx * R[0] + dz * R[2]) / (Math.hypot(dx, dz) || 1)); }
   /** Horns, the rush of air as they go by, and smoke from the wrecks. */
   others(dt) {
     const T = this.traffic, me = this.me; if (!T || !me || !this.live || this.mode !== 'race') return; const R = this.camera.matrixWorld.elements;
     for (const v of T.list) {
-      const dx = v.x - me.x, dz = v.z - me.z, d = Math.hypot(dx, dz); if (d > 200) { v.honk = false; v.ahead = 0; continue; }
+      const dx = v.x - me.x, dz = v.z - me.z, d = Math.hypot(dx, dz); if (d > 200) { v.honk = false; v.said = 0; v.ahead = 0; continue; }
       if (v.tossed) { if (Math.random() < 14 * dt) this.parts.add({ x: v.x, y: v.y + 0.9, z: v.z, vx: Math.random() - 0.5, vy: 2.2, vz: Math.random() - 0.5, s: 0.5, grow: 1.5, life: 1.2, r: 0.09, g: 0.09, b: 0.1, a: 0.6, grav: -0.4, drag: 0.4 }); v.ahead = 0; continue; }
       const along = dx * Math.sin(me.dir) + dz * Math.cos(me.dir), side = -dx * Math.cos(me.dir) + dz * Math.sin(me.dir), across = Math.abs(side), pan = (dx * R[0] + dz * R[2]) / (d || 1), quiet = this.phase !== 'race' || me.repair || me.route;
       if (!quiet && !v.honk && me.v > 14 && along > 0 && along < (me.v + v.v) * 1.5 && Math.abs(me.r.lat - v.lat) < 2.1) { v.honk = true; this.audio.horn(v, pan, Math.sign(side), along / (me.v + v.v), me.v + v.v); }

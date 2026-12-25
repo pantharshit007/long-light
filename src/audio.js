@@ -3,6 +3,7 @@ import { clamp, lerp } from './util.js';
 import { renderTrack } from './music.js';
 import { Siren } from './siren.js';
 import { Horns } from './horns.js';
+import { Drivers } from './drivers.js';
 import { unpack } from './recordings.js';
 import splash1 from './sound/splash-1.mp3';
 import splash2 from './sound/splash-2.mp3';
@@ -33,7 +34,7 @@ export class Audio {
     const osc = (type, to, v) => { const o = c.createOscillator(); if (type instanceof PeriodicWave) o.setPeriodicWave(type); else o.type = type; const a = g(v, to); o.connect(a); o.start(); return { o, f: o.frequency, a: a.gain }; }; this.osc = osc;
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.9; const eg = g(0, this.car); shp.connect(lp); lp.connect(eg); this.eng = { a: osc(wave, shp, 0.32), b: osc(wave, shp, 0.24), sub: osc('triangle', shp, 0.35), lp: lp.frequency, g: eg.gain, intake: loop(900, 'bandpass', 1.2, shp), whine: osc('sine', eg, 0) };
     this.wind = loop(500, 'lowpass', 0.4, this.car); this.tyre = loop(1150, 'bandpass', 3.2, this.car); this.squeal = osc('sawtooth', null, 0); const sq = c.createBiquadFilter(); sq.type = 'bandpass'; sq.frequency.value = 1500; sq.Q.value = 5; this.squeal.o.disconnect(); this.sqG = g(0, this.car); this.squeal.o.connect(sq); sq.connect(this.sqG); this.dirt = loop(260, 'lowpass', 0.7, this.car); this.jet = loop(1700, 'bandpass', 0.7, this.car); this.scrape = loop(2700, 'bandpass', 2.5, this.car);
-    this.rivals = [0, 1, 2].map(() => { const p = c.createStereoPanner ? c.createStereoPanner() : g(1); p.connect(this.car); const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; f.connect(p); const o = osc(wave, f, 0); return { ...o, pan: p.pan, lp: f.frequency }; }); this.wail = new Siren(c, this.car, this.rev); this.horns = new Horns(c); this.wash = loop(2300, 'bandpass', 0.6, this.car); this.water = unpack(c, { splash1, splash2, splash3 }); this.drops = unpack(c, { patter1, patter2 }); if (this.want) this.#need();
+    this.rivals = [0, 1, 2].map(() => { const p = c.createStereoPanner ? c.createStereoPanner() : g(1); p.connect(this.car); const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; f.connect(p); const o = osc(wave, f, 0); return { ...o, pan: p.pan, lp: f.frequency }; }); this.wail = new Siren(c, this.car, this.rev); this.horns = new Horns(c); this.drivers = new Drivers(c); this.wash = loop(2300, 'bandpass', 0.6, this.car); this.water = unpack(c, { splash1, splash2, splash3 }); this.drops = unpack(c, { patter1, patter2 }); if (this.want) this.#need();
   }
   setVol(k, v) { this.vol[k] = v; if (this.ctx) this[k].gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   hush(on) { if (this.ctx) this.car.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, 0.12); }
@@ -74,6 +75,8 @@ export class Audio {
   wade(k) { if (this.ctx) { this.wash.a.setTargetAtTime(k * 0.34, this.ctx.currentTime, k ? 0.03 : 0.1); this.wash.f.setTargetAtTime(1500 + k * 1900, this.ctx.currentTime, 0.05); } }
   /** Vehicle `v` coming the other way sounds its horn, see horns.js. The plain one is for a browser that can't read the recordings. */
   horn(v, pan, side, eta, closing) { if (!this.ctx || this.horns.play(v, pan, side, eta, closing, this.sfx, this.rev)) return; const deep = v.kind.id === 'truck', p = this.ctx.createStereoPanner?.(); if (p) { p.pan.value = clamp(pan, -0.8, 0.8); p.connect(this.sfx); } for (const [f, w] of deep ? [[185, 'sawtooth'], [233, 'square']] : [[415, 'square'], [523, 'square']]) this.tone({ f0: f * 1.04, f1: f * 0.93, sweep: 0.55, d: 0.62, hold: 0.42, a: 0.02, v: 0.075, w, lp: 1900, lp1: 1200, to: p || this.sfx, rev: this.rev }); }
+  /** The driver of `v` shouts at you after a crash that cost `cost` percent of your health. */
+  shout(v, cost, pan) { if (this.ctx) return this.drivers.shout(v, cost, pan, this.sfx, this.rev); }
   beep(go) { if (go) { for (const m of [74, 78, 81]) this.tone({ f0: mtof(m), d: 0.9, v: 0.12, w: 'triangle', hold: 0.35 }); } else this.tone({ f0: mtof(62), d: 0.3, v: 0.22, w: 'triangle', hold: 0.1 }); }
   move() { this.burst({ f0: 2600, f1: 1900, d: 0.035, v: 0.09, q: 2 }); this.tone({ f0: 520, d: 0.05, v: 0.035, w: 'triangle' }); }
   pick() { this.tone({ f0: 330, f1: 495, d: 0.14, v: 0.1, w: 'triangle', sweep: 0.05 }); this.burst({ f0: 3000, f1: 1200, d: 0.06, v: 0.1, q: 1 }); }
