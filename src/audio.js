@@ -32,7 +32,7 @@ export class Audio {
     this.rivals = [0, 1, 2].map(() => { const p = c.createStereoPanner ? c.createStereoPanner() : g(1); p.connect(this.car); const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; f.connect(p); const o = osc(wave, f, 0); return { ...o, pan: p.pan, lp: f.frequency }; }); this.wail = new Siren(c, this.car, this.rev); this.passing = new Passing(c, this.car, { horn: x => this.honk(x), pass: () => this.whoosh() }); this.drivers = new Drivers(c); this.wash = loop(2300, 'bandpass', 0.6, this.car); this.water = bag(['splash-1', 'splash-2', 'splash-3']); this.drops = bag(['patter-1', 'patter-2']); load(c); if (this.want) this.#need();
   }
   setVol(k, v) { this.vol[k] = v; if (this.ctx) this[k].gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
-  hush(on) { if (!this.ctx) return; if (on) this.passing.stop(); this.car.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, 0.12); }
+  hush(on) { if (!this.ctx) return; if (on) { this.passing.stop(); this.drivers.stop(); } this.car.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, 0.12); }
   /** Follow the player's car every frame. */
   drive(p, rivals, inside, dt) {
     if (!this.ctx) return; const t = this.ctx.currentTime, k = 0.03, S = (a, v, tc = k) => a.setTargetAtTime(v, t, tc), [pitch, sub, bright] = VOICE[p.spec.id], u = clamp(Math.abs(p.v) / p.spec.vmax, 0, 1.3), thr = p.input.throttle; let ng = 1; while (ng < 6 && u > GEARS[ng]) ng++; if (ng !== this.gear) { if (ng > this.gear && thr) { this.shiftT = 0.11; if (ng > 2) this.pop(0.1); } this.gear = ng; } this.shiftT = Math.max(0, (this.shiftT || 0) - dt);

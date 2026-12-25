@@ -17,6 +17,8 @@ export class Drivers {
     v.said = mad ? 2 : 1; const from = t + (cost >= 60 ? 1.1 : mad ? 0.4 : 0.22), long = b.duration - at, s = c.createBufferSource(), a = c.createGain(), p = c.createStereoPanner?.(), wet = c.createGain(); // after the bang, not under it
     s.buffer = b; a.gain.setValueAtTime(loud, from); a.gain.linearRampToValueAtTime(loud * (cost >= 60 ? 0.9 : 0.6), from + long); s.connect(a); // they fall behind
     if (p) { p.pan.value = clamp(pan, -0.6, 0.6); a.connect(p); p.connect(out); } else a.connect(out); wet.gain.value = 0.2; a.connect(wet); wet.connect(rev);
-    s.start(from, at); this.now = a; this.mad = mad; this.until = from + long + 0.15; return name;
+    s.start(from, at); this.now = a; this.src = s; this.mad = mad; this.until = from + long + 0.15; return name;
   }
+  /** Paused or over: nobody finishes a sentence, or starts one that was still to come. */
+  stop() { const t = this.ctx.currentTime; if (t >= this.until) return; this.now.gain.cancelScheduledValues(t); this.now.gain.setTargetAtTime(0, t, 0.03); this.src.stop(t + 0.2); this.until = 0; }
 }

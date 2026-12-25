@@ -14,7 +14,7 @@ export const RIVALS = {
 export const NAMES = Object.keys(RIVALS);
 const FULL = { Sam: 'Sam Altman', Elon: 'Elon Musk', Mark: 'Mark Zuckerberg', Sundar: 'Sundar Pichai', Jensen: 'Jensen Huang', Dario: 'Dario Amodei' };
 /** First and last name where there is room for both. Anyone else is called what they are called. */
-export const fullName = name => FULL[name] || name;
+export const fullName = name => Object.hasOwn(FULL, name) ? FULL[name] : name;
 
 /** The order they line up in and how quick each one is today. */
 export function lineup(day, seed, skill) {

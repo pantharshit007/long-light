@@ -26,7 +26,7 @@ export class Traffic {
     this.lane = this.#lane(hazards.items); this.free = this.#free(); this.time = 0;
     this.list = Array.from({ length: n }, (_, id) => {
       const k = r(), kind = KINDS[k < 0.55 ? 0 : k < 0.85 ? 1 : 2], start = mod((FIRST + (id + 0.5 + (r() - 0.5) * 0.5) * room / n) / track.ds, N);
-      return { id, kind, colour: (id + Math.floor(r() * 2) * 3) % COLOURS, start, side: 0, r: {} };
+      return { id, kind, colour: (id + Math.floor(r() * 2) * 3) % COLOURS, start, side: 0, r: {}, bumped: new Map() }; // who hit it last, and when
     });
     if (level > 1) this.#pair(rng(track.course.seed * 71 + 29));
     this.reset();
@@ -37,7 +37,7 @@ export class Traffic {
     for (const a of [...this.list]) {
       if (!hand.length) { hand = [...HAND]; for (let i = hand.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [hand[i], hand[j]] = [hand[j], hand[i]]; } }
       const how = hand.pop(), kind = KINDS[r() < 0.7 ? 0 : 1], colour = Math.floor(r() * COLOURS), phase = r() * 6.28; if (!how) continue;
-      const b = { id: this.list.length, kind, colour: colour === a.colour ? (colour + 1) % COLOURS : colour, side: 0, r: {}, lead: a, mate: a, phase, beside: how === 'beside' && a.kind.id !== 'truck' }; a.mate = b;
+      const b = { id: this.list.length, kind, colour: colour === a.colour ? (colour + 1) % COLOURS : colour, side: 0, r: {}, bumped: new Map(), lead: a, mate: a, phase, beside: how === 'beside' && a.kind.id !== 'truck' }; a.mate = b;
       if (b.beside) { a.side = Math.min(0, 1.1 + a.kind.hw - W / 2); b.side = a.side + a.kind.hw + kind.hw + 1.2; }
       b.start = mod(a.start + this.apart(b) / this.track.ds, this.track.N); this.list.push(b);
     }
@@ -71,7 +71,7 @@ export class Traffic {
   }
   laneAt(f) { const N = this.track.N, g = mod(f, N), i = Math.floor(g) % N; return lerp(this.lane[i], this.lane[(i + 1) % N], g - Math.floor(g)); }
   reset() { this.time = 0; for (const v of this.list) { v.home = v.start; this.place(v, v.start); } this.stop = null; }
-  place(v, p) { Object.assign(v, { p, v: CRUISE, tossed: false, t: 0, tumble: 0, flip: 0, roll: 0, pitch: 0, bump: 0, over: 0, heard: 0 }); this.pose(v); }
+  place(v, p) { Object.assign(v, { p, v: CRUISE, tossed: false, t: 0, tumble: 0, flip: 0, roll: 0, pitch: 0, over: 0, heard: 0 }); v.bumped.clear(); this.pose(v); }
   pose(v) {
     const t = this.track, q = v.r, lane = this.laneAt(v.p), on = this.laneAt(v.p + 1), lat = v.lat = lane + this.aside(v, lane); t.sample(v.p, q); q.lat = lat; q.y = q.y0 + lat * q.slope; v.f = q.f;
     v.x = q.x + q.rx * lat; v.z = q.z + q.rz * lat; v.y = q.y + 0.05; v.yaw = q.yaw + Math.PI - Math.atan((on + this.aside(v, on, v.p + 1) - lat) / t.ds); v.pitch = Math.atan(q.grade); v.roll = Math.atan(q.slope);
@@ -94,7 +94,7 @@ export class Traffic {
   step(cars, dt, harmless = false) {
     const t = this.track, list = this.list; this.time += dt;
     for (const v of list) {
-      v.home = mod(v.home - CRUISE * dt / t.ds, t.N); v.bump = Math.max(0, v.bump - dt);
+      v.home = mod(v.home - CRUISE * dt / t.ds, t.N);
       if (v.tossed) {
         thrown(v, t, dt); v.t += dt; if (!harmless) for (const c of cars) this.touch(v, c, dt); if (v.mate && !v.mate.tossed) this.pile(v, v.mate);
         // Back on its way once the wreck has been left behind and nobody is there to see it appear.
@@ -137,7 +137,7 @@ export class Traffic {
       Object.assign(v, { tossed: true, t: 0, v: 0, kx: vx * 0.5 / m + fz * s * 4 * k, kz: vz * 0.5 / m - fx * s * 4 * k, vy: (4 + 5 * k) / m ** 0.4, whirl: s * (1.5 + 3 * k) / m, tumble: 0, flip: s * Math.PI * (K.mass > 2 ? 0.5 : v.id % 2 ? 1 : 2) });
       c.events.push(['headon', v.id, k]); return;
     }
-    let cost = 0;
+    let cost = 0; const again = this.time - (v.bumped.get(c) ?? -9) < 0.8; // the same knock, still going on
     if (end > side && (square || lon < 0 || closing <= SLOW)) { // nose or tail: both bounce off, and a good hit knocks the other car out of its lane
       const e = Math.sign(lon || 1), out = -end + 0.02; c.x += fx * e * out; c.z += fz * e * out;
       if (closing > 0) {
@@ -145,9 +145,9 @@ export class Traffic {
         if (closing > 18) Object.assign(v, { tossed: true, t: 0, v: 0, kx: fx * after + fz * s * closing * 0.12, kz: fz * after - fx * s * closing * 0.12, vy: 0.8 + closing * 0.04, whirl: s * closing * 0.05 / m, tumble: 0, flip: 0 }); else v.v = Math.max(0, after);
       }
     } else { // along the side: pushed apart
-      const out = -side + 0.02, sx = -fz * s, sz = fx * s; c.x += sx * out; c.z += sz * out; const into = -(vx * sx + vz * sz); if (into > 0) { c.kx += sx * (into * 1.2 + 1); c.kz += sz * (into * 1.2 + 1); } if (closing > SLOW) { cost = 22 * clamp(closing / 70); if (!v.bump) c.v *= 0.95; }
+      const out = -side + 0.02, sx = -fz * s, sz = fx * s; c.x += sx * out; c.z += sz * out; const into = -(vx * sx + vz * sz); if (into > 0) { c.kx += sx * (into * 1.2 + 1); c.kz += sz * (into * 1.2 + 1); } if (closing > SLOW) { cost = 22 * clamp(closing / 70); if (!again) c.v *= 0.95; }
     }
-    if (v.bump) return; v.bump = 0.8; if (cost >= 1 && !c.shield) c.scraped(cost); c.events.push(['hit', 0.25 + clamp(force) * 0.7], ['scuff', v.id, 0.3 + clamp(force) * 0.7, Math.round(cost)]);
+    if (again) return; v.bumped.set(c, this.time); if (cost >= 1 && !c.shield) c.scraped(cost); c.events.push(['hit', 0.25 + clamp(force) * 0.7], ['scuff', v.id, 0.3 + clamp(force) * 0.7, Math.round(cost)]);
   }
   /** The LAN host sends this, and the players' screens read it back. */
   frame() { const r = (x, k = 100) => Math.round(x * k) / k; return this.list.map(v => v.tossed ? [r(v.x), r(v.y), r(v.z), r(v.yaw, 1000), r(v.tumble, 1000), r(v.roll, 1000)] : [r(v.p), r(v.v)]); }
