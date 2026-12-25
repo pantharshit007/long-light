@@ -2,11 +2,12 @@ import { clamp, lerp, smooth, wrapPi } from './util.js';
 import { stage } from './stage.js';
 
 const MAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'boost', ShiftLeft: 'boost', ShiftRight: 'boost', KeyE: 'boost', KeyQ: 'back' };
-const LOCK = 80 * Math.PI / 180; // wheel angle for full steering
+/** How far the wheel turns for full steering, from the sensitivity setting: 160 degrees at 0, 40 at 1. */
+const lockAt = s => 80 * 2 ** (1 - 2 * s) * Math.PI / 180;
 
 export class Input {
   constructor() {
-    this.k = {}; this.pad = null; this.touch = { steer: 0, boost: false, brake: false }; this.isTouch = stage.touch; this.on = {}; this.prev = {};
+    this.k = {}; this.pad = null; this.touch = { steer: 0, boost: false, brake: false }; this.isTouch = stage.touch; this.tune('wheel', 0.6); this.on = {}; this.prev = {};
     this.boostKeys = new Set();
     this.presses = 0;
     addEventListener('keydown', e => {
@@ -31,10 +32,12 @@ export class Input {
       this.on.blur?.();
     });
   }
+  /** Touch steering: a `wheel` with a sensitivity from 0 to 1, or two `arrows`. */
+  tune(steer, sense) { this.arrows = steer === 'arrows'; this.lock = lockAt(sense); this.endSteer?.(); document.body.classList.toggle('arrows', this.arrows); }
   bindTouch(root) {
     const T = this.touch, pad = root.querySelector('[data-t=steer]'), base = pad.firstElementChild, wheel = base.firstElementChild;
     let id = null, cx = 0, cy = 0, R = 1, x = 0, y = 0, turn = 0;
-    const end = e => { if (!e || e.pointerId === id) { id = null; T.steer = 0; wheel.style.transform = base.style.transform = ''; pad.classList.remove('on'); } }; this.endSteer = end;
+    const end = e => { if (!e || e.pointerId === id) { id = null; T.steer = 0; wheel.style.transform = base.style.transform = ''; pad.classList.remove('on'); } }; const endWheel = end;
     pad.addEventListener('pointerdown', e => {
       id = e.pointerId; [x, y] = stage.at(e.clientX, e.clientY); turn = 0; T.steer = 0;
       pad.classList.add('on'); base.style.transform = wheel.style.transform = '';
@@ -51,11 +54,19 @@ export class Input {
       const rim = smooth(0.2, 0.45, Math.min(Math.hypot(x - cx, y - cy), Math.hypot(nx - cx, ny - cy)) / R);
       const swing = wrapPi(Math.atan2(ny - cy, nx - cx) - Math.atan2(y - cy, x - cx));
       // Clamped as it goes, so turning back from full lock answers at once.
-      turn = clamp(turn + lerp((nx - x) / (R * 0.7), swing, rim), -LOCK, LOCK); x = nx; y = ny;
-      const u = turn / LOCK; T.steer = Math.round(Math.sign(u) * Math.pow(Math.abs(u), 1.2) * 100) / 100;
+      turn = clamp(turn + lerp((nx - x) / (R * 0.7), swing, rim), -this.lock, this.lock); x = nx; y = ny;
+      const u = turn / this.lock; T.steer = Math.round(Math.sign(u) * Math.pow(Math.abs(u), 1.2) * 100) / 100;
       wheel.style.transform = `rotate(${turn}rad)`;
     });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, end); // the HUD can hide under the thumb
+    // Two arrows. The whole left half listens, so a thumb only has to be on the right side of the gap, and it can slide across.
+    const keys = root.querySelector('[data-t=arrows]'), [L, Rt] = keys.children, held = new Map(); let mid = 0;
+    const steer = () => { const d = [...held.values()].at(-1) || 0; T.steer = d; L.classList.toggle('on', d < 0); Rt.classList.toggle('on', d > 0); };
+    const side = e => { const d = stage.at(e.clientX, e.clientY)[0] < mid ? -1 : 1; if (held.get(e.pointerId) !== d) { held.delete(e.pointerId); held.set(e.pointerId, d); steer(); } };
+    keys.addEventListener('pointerdown', e => { mid = [L, Rt].reduce((s, b) => { const r = b.getBoundingClientRect(); return s + stage.at(r.left + r.width / 2, r.top + r.height / 2)[0] / 2; }, 0); try { keys.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ } side(e); e.preventDefault(); });
+    keys.addEventListener('pointermove', e => { if (held.has(e.pointerId)) side(e); });
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) keys.addEventListener(n, e => { if (held.delete(e.pointerId)) steer(); });
+    this.endSteer = () => { endWheel(); held.clear(); steer(); };
     for (const k of ['boost', 'brake']) { const b = root.querySelector(`[data-t=${k}]`); const set = v => e => { if (k === 'boost' && v && !T[k] && !this.boostKeys.size) this.presses++; T[k] = v; b.classList.toggle('on', v); e.preventDefault(); }; b.addEventListener('pointerdown', set(true)); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, set(false)); }
   }
   /** Merge keyboard, gamepad and touch into one set of controls. */
@@ -67,7 +78,7 @@ export class Input {
     // Preserve quick taps even when the button is up before the next frame.
     out.boostPresses = Math.min(2, this.presses);
     this.presses = 0;
-    out.steer = steer; out.direct = this.isTouch && steer === T.steer; out.throttle = thr; out.brake = brk; out.drift = drift; out.boost = boost; this.back = back; return out;
+    out.steer = steer; out.direct = this.isTouch && !this.arrows && steer === T.steer; out.throttle = thr; out.brake = brk; out.drift = drift; out.boost = boost; this.back = back; return out;
   }
   gamepad() { try { for (const g of navigator.getGamepads?.() || []) if (g?.connected && g.mapping === 'standard') return g; } catch { /* blocked inside some frames */ } return null; }
   /** Edge-triggered gamepad buttons for menus. */

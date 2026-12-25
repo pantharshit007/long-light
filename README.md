@@ -30,7 +30,7 @@ The computer runs the race clock, collisions, boost pickups and finish order. Th
 | Back on the road, menu | R, Esc | —, Menu |
 
 On phones and tablets the game is always landscape. It goes full screen and locks sideways where the browser allows it. Where it can't, such as on iPhone or with rotation lock on, the picture turns itself, so just hold the phone sideways. Only the LAN join form stays upright, for typing. Turn full screen off in Settings.
-The car accelerates automatically. Turn the steering wheel with your left thumb. It comes to your thumb if you land beside it. Use Drift and Boost on the right.
+The car accelerates automatically. Turn the steering wheel with your left thumb. It comes to your thumb if you land beside it. **Wheel sensitivity** in Settings sets how far you have to turn it. If you prefer buttons, set **Steer with** to Arrows for a left and a right arrow. Use Drift and Boost on the right.
 Steering help in Settings leans the car into bends and eases it off walls.
 
 **Picture** in Settings picks the graphics. High adds soft sun shadows, ambient occlusion, sunlit mist and planar reflections on water and wet roads. Auto uses them on computers with four or more cores, drops them if the frame rate falls, and keeps phones on a lighter set.
@@ -55,7 +55,12 @@ After a race, **New day** changes the setup and **Same day** runs it again.
 
 You are wanted, and the police want a word. Pick **Police chase** on the title screen, then a road and a car. The Police setting in the garage sets how good they are.
 
-- **Get away** by staying about 110 metres clear until the green bar fills. It takes 7 to 10 seconds, and only counts once the chase has run for 35.
+The panel at the top of the screen always shows your task and how much of it is left:
+
+1. **Survive** the first 35 seconds.
+2. **Break away** until every police car is at least 110 m (360 ft) from you.
+3. **Stay clear** for 7 to 10 seconds, depending on the Police setting. If they catch up, this bar drains and you are back at step 2.
+
 - **Busted** if you are held almost still with police beside you until the red bar fills, or if your car gives out. Police ram you, and there are no repairs.
 - **Shake them off** by threading the gap in a roadblock or taking a ramp shortcut. Either one leaves them scrambling for 10 to 13 seconds, which is your moment to boost.
 - **Ram them.** Steer into a patrol car or boost into the back of it. The bar over its roof shows what is left of it, and pushing it into a wall costs it more. Each takedown pays bounty and refills 35% of your boost. A heavier car hits harder.

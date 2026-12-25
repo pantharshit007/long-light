@@ -14,7 +14,9 @@ export const POLICE = [
   { skill: 1.12, grip: 1.7, base: 1.07, catchUp: 0.26, away: 10, frail: 2.3, armor: 1.4, hold: 2, shaken: 0.77, scramble: 10 },
 ];
 const UNITS = [2, 3, 3, 4, 4], BLOCK_EVERY = [99, 24, 20, 17, 14]; // both by heat level
-const HEAT_TIME = 26, REACH = 110, LOST = 230, GRACE = 35, COP_FRAIL = 3, SPREAD = 13;
+/** The way out: last this many seconds, then get this many metres from every police car, and stay there. */
+export const GRACE = 35, REACH = 110;
+const HEAT_TIME = 26, LOST = 230, COP_FRAIL = 3, SPREAD = 13;
 export const CRIMES = {
   dawn: 'taking the shrine bell for a joyride', noon: 'robbing the Redwall gold train', dusk: 'driving off in the mayor’s car',
   night: 'emptying the Vetr Pass vault', sol: 'racing across the salt flats', haku: 'stealing the ferry’s brass horn', keys: 'leaving the casino with all the chips',
@@ -69,6 +71,12 @@ export class Chase {
   /** Every car that moves under its own power right now. */
   get moving() { return [this.me, ...this.patrols.filter(c => !c.out && !c.tossed)]; }
   get active() { return this.patrols.filter(c => !c.out && !c.repair); }
+  /** What to do right now, for the display: step 1 to 3, how much is `left` (seconds, metres, seconds), and the step's bar, 0 to 1. */
+  get mission() {
+    if (this.time <= GRACE) return { step: 1, left: Math.ceil(GRACE - this.time), bar: this.time / GRACE };
+    if (this.near <= REACH) return { step: 2, left: Math.floor(this.near), bar: this.near / REACH };
+    return { step: 3, left: Math.ceil((1 - this.away) * this.set.away), bar: this.away, still: !this.cool };
+  }
   tell(type, text) { this.news.push({ type, text }); }
   /** Hurt a police car. At zero it is thrown clear and the wreck is yours. `vx, vz` is what sends it flying. */
   hurt(c, n, vx, vz, by) {
@@ -144,6 +152,7 @@ export class Chase {
   /** After physics, once a frame: heat, backup, escape and arrest. */
   tick(dt) {
     const me = this.me, set = this.set, t = this.track; if (this.over) { for (const c of this.patrols) if (c.repair) c.repair = 3; if (me.repair) me.repair = 3; for (const b of this.blockers) if (b.tossed) b.repair = 3; return; }
+    if (this.time <= GRACE && this.time + dt > GRACE) this.tell('open');
     this.time += dt; const along = me.v * Math.cos(me.dir - me.r.yaw);
     for (const c of this.patrols) {
       if (c.out) continue; const gap = c.dist - me.dist; c.ramT = Math.max(0, (c.ramT || 0) - dt); c.shoved = Math.max(0, (c.shoved || 0) - dt);
@@ -159,7 +168,7 @@ export class Chase {
     /* a dodged roadblock, an upper road or a side road leaves them scrambling for a while */
     this.shaken = Math.max(0, this.shaken - dt); if (me.route && this.time - (this.pathT ?? -9) > 3) { const dirt = me.road.trail; this.shake(dirt ? 0.55 : 1); this.tell('shake', dirt ? 'Off the road. Some of them missed the turning' : 'They missed the ramp'); } if (me.route) this.pathT = this.time;
     /* out of reach */
-    const lost = this.near > REACH && this.time > GRACE && along > 5; if (lost && !this.cool) this.tell('cool', 'They have lost you. Keep going'); if (!lost && this.cool && this.away > 0.25) this.tell('spotted', 'Spotted again'); this.cool = lost;
+    const lost = this.near > REACH && this.time > GRACE && along > 5; if (lost && !this.cool) this.tell('cool', 'They lost you. Stay clear'); if (!lost && this.cool && this.away > 0.25) this.tell('spotted', 'Spotted again'); this.cool = lost;
     this.away = clamp(this.away + (lost ? dt / set.away : -dt / 2.5)); if (this.away >= 1) return this.end('away');
     /* held still */
     const held = this.time > 5 && Math.abs(me.v) < 9 && this.near < 13; this.bust = clamp(this.bust + (held ? dt / set.hold : -dt / 1.6)); if (this.bust >= 1 || me.repair) return this.end('busted');
