@@ -171,7 +171,7 @@ export class Chase {
     const lost = this.near > REACH && this.time > GRACE && along > 5; if (lost && !this.cool) this.tell('cool', 'They lost you. Stay clear'); if (!lost && this.cool && this.away > 0.25) this.tell('spotted', 'Spotted again'); this.cool = lost;
     this.away = clamp(this.away + (lost ? dt / set.away : -dt / 2.5)); if (this.away >= 1) return this.end('away');
     /* held still */
-    const held = this.time > 5 && Math.abs(me.v) < 9 && this.near < 13; this.bust = clamp(this.bust + (held ? dt / set.hold : -dt / 1.6)); if (this.bust >= 1 || me.repair) return this.end('busted');
+    const held = this.time > 5 && Math.abs(me.v) < 9 && on.some(c => Math.abs(c.y - me.y) < 4 && Math.hypot(c.x - me.x, c.z - me.z) < 13); /* not through a bridge deck */ this.bust = clamp(this.bust + (held ? dt / set.hold : -dt / 1.6)); if (this.bust >= 1 || me.repair) return this.end('busted');
     if (!lost) {
       this.bounty += dt * 45 * this.heat; this.heatT += dt; const heat = Math.min(HEATS, 1 + Math.floor(this.heatT / HEAT_TIME)); if (heat > this.heat) { this.heat = heat; this.callT = Math.min(this.callT, 1); this.tell('heat', `Heat ${heat}. ${['', '', 'Backup is coming', 'Roadblocks up ahead', 'Every unit called in', 'They want you off the road'][heat]}`); }
       if (!this.shaken) this.callT -= dt; const wanted = UNITS[this.heat - 1], spare = this.patrols.find(c => c.out);

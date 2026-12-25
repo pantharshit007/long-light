@@ -70,6 +70,7 @@ export class Race {
     for (const c of this.cars) if (c.done != null && (c.v > 0 || c.repair > 0)) c.step(STEP, false);
     const active = this.cars.filter(c => c.done == null && !c.left);
     for (const c of active) {
+      c.was = c.progress;
       if (this.time - c.lastInput > 0.6) {
         c.level = 0;
         Object.assign(c.input, { throttle: 0, brake: 0, steer: 0, drift: false, boost: false, boostPresses: 0 });
@@ -89,7 +90,8 @@ export class Race {
     collectPickups(this.pickups, active, (c, p) => c.events.push(['can', p.id]));
     for (const c of active) {
       if (c.progress < this.finish) continue;
-      c.done = this.time - (c.progress - this.finish) * this.track.ds / Math.max(5, c.v);
+      // How far into this step the car crossed. A sliding wreck has no speed of its own, so go by the ground it covered.
+      c.done = this.time - STEP * Math.min(1, (c.progress - this.finish) / Math.max(1e-6, c.progress - c.was));
       this.deadline = Math.min(this.deadline, this.time + 30);
     }
   }

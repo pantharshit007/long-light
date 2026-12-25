@@ -79,12 +79,13 @@ export class Traffic {
     }
   }
   touch(v, c, dt) {
-    if (c.ghosted || c.out || c.done != null || c.route || c.tossed) return; const dx = c.x - v.x, dz = c.z - v.z; if (dx * dx + dz * dz > 90) return;
+    if (c.ghosted || c.out || c.done != null || c.route || c.tossed) return; const dx = c.x - v.x, dz = c.z - v.z; if (dx * dx + dz * dz > 90) { if (c.brush === v) c.brush = null; return; }
     const K = v.kind, fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), lon = dx * fx + dz * fz, lat = -dx * fz + dz * fx, turn = c.yaw - v.yaw, cs = Math.abs(Math.cos(turn)), sn = Math.abs(Math.sin(turn));
     const vx = Math.sin(c.dir) * c.v + c.kx, vz = Math.cos(c.dir) * c.v + c.kz, rel = vx * fx + vz * fz - v.v, side = Math.abs(lat) - K.hw - c.spec.hw * cs - c.spec.L * 0.5 * sn, end = Math.abs(lon) - K.L / 2 - c.spec.L * 0.49 * cs - c.spec.hw * sn;
     if (Math.abs(c.y - v.y) > K.H) return; // jumped clean over it
     const closing = -rel * Math.sign(lon || 1), was = lon - rel * dt;
-    if (side > 0 || end > 0) { if (side > 0 && side < NEAR && was > 0 && lon <= 0 && -rel > 32 && c.v > 24 && !c.offroad) { c.boost = Math.min(1, c.boost + 0.1); c.events.push(['near', v.id]); } return; }
+    if (side > 0 || end > 0) { if (side > 0 && side < NEAR && was > 0 && lon <= 0 && -rel > 32 && c.v > 24 && !c.offroad) { if (c.brush !== v) { c.boost = Math.min(1, c.boost + 0.1); c.events.push(['near', v.id]); } } return; }
+    c.brush = v; // touched on this pass, so it is no near miss
     if (closing > HEAD_ON && side < -0.4 && lon > 0) { // square on, nose to nose: both are wrecks. Running into the back of one is a knock.
       const k = clamp(closing / 85, 0.35, 1), s = Math.sign(lat || 1), m = K.mass;
       c.crash(vx * 0.24 / m ** 0.5 - fz * s * 5 * k, vz * 0.24 / m ** 0.5 + fx * s * 5 * k, 4.5 + 4 * k, s); if (c.police) c.by = c.shoved > 0 ? 'ram' : 'self';
