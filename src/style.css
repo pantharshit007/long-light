@@ -126,7 +126,7 @@ table { border-collapse: collapse; width: min(680px, 100%); font-size: clamp(16p
 body.hud #hud { opacity: 1; } #hud > * { position: absolute; }
 .place { top: var(--m); left: var(--m); display: grid; grid-template-columns: auto auto; justify-content: start; align-items: end; column-gap: 6px; } .place b { font-size: clamp(64px, 8.4cqw, 124px); line-height: .76; font-weight: 850; font-stretch: 118%; letter-spacing: -.05em; } .place span { font-size: clamp(20px, 2.2cqw, 32px); font-weight: 650; line-height: 1; opacity: .9; } .place em { grid-column: 1 / -1; font-style: normal; font-weight: 700; font-size: clamp(17px, 1.5cqw, 22px); margin-top: 14px; }
 #hList { top: calc(var(--m) + clamp(112px, 12cqw, 172px)); left: var(--m); list-style: none; padding: 0; font-size: 15px; line-height: 1.5; font-weight: 600; } #hList li { display: grid; grid-template-columns: 1.3em 5em auto; opacity: .84; } #hList li.me { color: var(--accent); opacity: 1; font-weight: 800; }
-.clock { --mid: 50%; left: calc(var(--mid) * 2 - 100%); right: 0; width: fit-content; margin-inline: auto; text-align: center; } .clock b { display: block; font-size: clamp(26px, 3cqw, 44px); font-weight: 750; line-height: 1; font-stretch: 105%; } .clock span { display: block; margin-top: 6px; font-weight: 600; font-size: 16px; white-space: pre-line; }
+.clock { left: 0; right: 0; width: fit-content; margin-inline: auto; text-align: center; } .clock b { display: block; font-size: clamp(26px, 3cqw, 44px); font-weight: 750; line-height: 1; font-stretch: 105%; } .clock span { display: block; margin-top: 6px; font-weight: 600; font-size: 16px; white-space: pre-line; }
 /* The dash: a dial of blocks that lights up with speed, and the boost bar in a tray below it. While you boost it takes the boost's colour. */
 #nitro { right: var(--m); bottom: var(--m); width: clamp(184px, 19cqw, 296px); aspect-ratio: 322 / 254; container-type: inline-size; } .boost { position: relative; width: 100%; transform: skewX(-18deg); overflow: hidden; box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 55%, transparent); transition: transform .3s var(--out); } .boost.got { transform: skewX(-18deg) scale(1.05, 1.5); transition: none; }
 #nitro, #drift { --a: #1673ff; --b: #59d0ff; --t: var(--paper); --rim: var(--accent); } :is(.n1, .n2, .n3, .n4)#nitro { --rim: var(--a); }
@@ -473,8 +473,19 @@ body.arrows #touch [data-t=arrows] { display: block; } body.arrows #touch [data-
 body.touch #hList { display: none; }
 body.touch .place { grid-template-columns: max-content 1fr; left: max(var(--m), var(--sl)); top: max(14px, var(--st)); }
 body.touch .place b { font-size: clamp(54px, 15cqh, 92px); }
-body.touch #map { left: calc(max(var(--m), var(--sl)) + clamp(124px, 17cqw, 190px)); top: max(12px, var(--st)); bottom: auto; width: clamp(104px, 32cqh, 176px); }
-body.touch { --dash: clamp(124px, min(19.5cqw, 35cqh), 210px); } body.touch #nitro { width: var(--dash); right: max(var(--corner), var(--sr)); bottom: auto; top: calc(max(var(--top), var(--st)) + 50px); } body.touch #dial text { font-size: 17px; } body.touch .arc.glow { display: none; }
+body.touch #map { left: auto; right: max(var(--corner), var(--sr)); top: calc(max(var(--top), var(--st)) + 54px); bottom: auto; width: clamp(104px, 32cqh, 176px); }
+/* On a phone the speed stands at the top in the middle, in the hollow of a curved boost bar. The goal is to its left and the clock to its right. */
+body.touch #hud { --mid: 50cqw; --bar: clamp(150px, 31cqw, 320px); --row: max(11px, var(--st)); }
+@container stage (max-width: 760px) { body.touch #hud { --mid: calc(50cqw - 10px); --bar: 29cqw; } }
+@container stage (max-width: 640px) { body.touch #hud { --mid: calc(50cqw - 30px); --bar: 138px; } }
+body.touch #nitro { left: calc(var(--mid) - var(--bar) / 2); right: auto; top: var(--row); bottom: auto; width: var(--bar); height: 62px; aspect-ratio: auto; } body.touch #nitro :is(svg, .can, strong) { display: none; }
+body.touch .speed { left: 50%; top: 2px; width: max-content; transform: translateX(-50%); } body.touch .speed b { font-size: clamp(32px, 16.5cqw, 44px); }
+body.touch .speed span { position: absolute; left: calc(100% + 7px); bottom: 1px; margin: 0; font-size: 12px; } body.touch .speed span::before, body.touch .speed span::after { display: none; }
+body.touch .charge { display: block; left: 0; right: 0; bottom: 0; height: 41px; filter: drop-shadow(0 0 1px #0d0a16) drop-shadow(0 1px 2px #0d0a16aa); } body.touch .charge:has(.l1, .l2, .l3, .l4, .full) { filter: drop-shadow(0 0 1px #0d0a16) drop-shadow(0 0 7px var(--a)); } body.touch .charge:has(.now) { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 7px #7fe6ff); }
+body.touch .boost { height: 100%; transform: none; background: #0d0a1699; clip-path: polygon(0.0% 0.0%, 6.2% 12.0%, 12.5% 22.3%, 18.8% 31.1%, 25.0% 38.2%, 31.2% 43.8%, 37.5% 47.8%, 43.8% 50.2%, 50.0% 51.0%, 56.2% 50.2%, 62.5% 47.8%, 68.8% 43.8%, 75.0% 38.2%, 81.2% 31.1%, 87.5% 22.3%, 93.8% 12.0%, 100.0% 0.0%, 94.0% 42.0%, 88.5% 55.6%, 83.0% 67.4%, 77.5% 77.3%, 72.0% 85.5%, 66.5% 91.8%, 61.0% 96.4%, 55.5% 99.1%, 50.0% 100.0%, 44.5% 99.1%, 39.0% 96.4%, 33.5% 91.8%, 28.0% 85.5%, 22.5% 77.3%, 17.0% 67.4%, 11.5% 55.6%, 6.0% 42.0%); } body.touch .boost.got { transform: scale(1.04, 1.16); }
+body.touch .clock { left: 0; right: 0; top: var(--row); width: auto; height: 46px; margin: 0; } body.touch .clock > * { position: absolute; margin: 0; }
+body.touch .clock b { left: calc(var(--mid) + var(--bar) / 2 + 9px); top: 13px; font-size: clamp(17px, 2.5cqw, 25px); transform: rotate(-6deg); transform-origin: 0 100%; }
+body.touch .clock span { right: calc(100% - var(--mid) + var(--bar) / 2 + 9px); top: 8px; width: max-content; max-width: calc(var(--mid) - var(--bar) / 2 - max(var(--m), var(--sl)) - 116px); font-size: clamp(11px, 1.6cqw, 15px); line-height: 1.15; text-align: right; text-wrap: balance; transform: rotate(6deg); transform-origin: 100% 100%; }
 body.touch #drift { bottom: max(18px, var(--sb)); }
 body.touch #toast { top: 30%; }
 
@@ -555,12 +566,12 @@ body:not([data-screen=none]) #brief { opacity: 0; }
 #pursuit li::before, #pursuit li i { content: ''; grid-area: 1 / 1; background: #ffffff2e; } #pursuit li i { transform-origin: left; background: #6fe3a5; }
 #pursuit.step1 li:nth-child(1), #pursuit.step2 li:nth-child(2), #pursuit.step3 li:nth-child(3) { opacity: 1; }
 #pursuit u { display: none; height: 8px; margin-top: 8px; background: #ffffff2e; } #pursuit u b { display: block; height: 100%; transform-origin: left; background: #ff4a3d; }
-body.touch #pursuit { left: 52.5%; } @container stage (min-width: 761px) { body.touch #hud:has(#pursuit[class]:not([class=''])) .clock { --mid: 52.5%; } }
-@container stage (max-width: 760px) { body.touch #pursuit { left: calc(50% + 44px); width: 220px; } body.touch .clock { --mid: calc(50% + 44px); } }
-@container stage (max-width: 640px) { body.touch #pursuit { left: calc(50% + 57px); top: calc(max(var(--top), var(--st)) + 47px); width: 172px; padding-inline: 8px; } body.touch .clock { --mid: calc(50% + 57px); } body.touch #hud:has(#pursuit[class]:not([class=''])) .clock span { display: none; } body.touch .clock span { font-size: 11.5px; } body.touch #pursuit p { font-size: 14px; } body.touch #pursuit ol { font-size: 10.5px; } }
+body.touch #pursuit { left: var(--mid); top: calc(var(--row) + 69px); padding: 7px 12px 8px; }
+@container stage (max-width: 760px) { body.touch #pursuit { width: 212px; } }
+@container stage (max-width: 640px) { body.touch #pursuit { width: 186px; padding-inline: 9px; } body.touch #pursuit p { font-size: 14px; } body.touch #pursuit ol { font-size: 10.5px; } }
 #settings.veil { background: color-mix(in srgb, var(--ink) 93%, transparent); }
 /* In a chase the clock is one line, with the panel right below it. */
-#hud:has(#pursuit[class]:not([class=''])) .clock { display: flex; align-items: baseline; gap: 12px; white-space: nowrap; } #hud:has(#pursuit[class]:not([class=''])) .clock span { margin: 0; max-width: none; } #hud:has(#pursuit[class]:not([class=''])) #toast { top: 27%; } body.touch #hud:has(#pursuit[class]:not([class=''])) #toast { top: 37%; }
+body:not(.touch) #hud:has(#pursuit[class]:not([class=''])) .clock { display: flex; align-items: baseline; gap: 12px; white-space: nowrap; } body:not(.touch) #hud:has(#pursuit[class]:not([class=''])) .clock span { margin: 0; max-width: none; } #hud:has(#pursuit[class]:not([class=''])) #toast { top: 27%; } body.touch #hud:has(#pursuit[class]:not([class=''])) #toast { top: 41%; }
 #pursuit.bust { background: #4a0c12d9; } #pursuit.bust ol { display: none; } #pursuit.bust u { display: block; }
 /* the photo screen lies over the picture, and drags have to reach the picture */
 body[data-screen=photo] #photo { pointer-events: none; } body[data-screen=photo] :is(#photo .menu, #print) { pointer-events: auto; }
