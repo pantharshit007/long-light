@@ -78,7 +78,7 @@ export class Audio {
   wade(k) { if (this.ctx) { this.wash.a.setTargetAtTime(k * 0.34, this.ctx.currentTime, k ? 0.03 : 0.1); this.wash.f.setTargetAtTime(1500 + k * 1900, this.ctx.currentTime, 0.05); } }
   /** A plain horn for a browser that can't get or read the recordings. */
   honk({ v, pan }) { const deep = v.kind.id === 'truck', p = this.ctx.createStereoPanner?.(); if (p) { p.pan.value = clamp(pan, -0.8, 0.8); p.connect(this.car); } for (const [f, w] of deep ? [[185, 'sawtooth'], [233, 'square']] : [[415, 'square'], [523, 'square']]) this.tone({ f0: f * 1.04, f1: f * 0.93, sweep: 0.55, d: 0.62, hold: 0.42, a: 0.02, v: 0.075, w, lp: 1900, lp1: 1200, to: p || this.car, rev: this.rev }); }
-  /** The driver of `v` shouts at you after a crash that cost `cost` percent of your health. */
+  /** The driver of `v` shouts at you after a crash that cost `cost` percent of your health, or after a close pass (`cost` null). */
   shout(v, cost, pan) { if (!this.ctx) return; const said = this.drivers.shout(v, cost, pan, this.sfx, this.rev); if (said) this.duck(this.drivers.from, this.drivers.until); return said; }
   beep(go) { if (go) { for (const m of [74, 78, 81]) this.tone({ f0: mtof(m), d: 0.9, v: 0.12, w: 'triangle', hold: 0.35 }); } else this.tone({ f0: mtof(62), d: 0.3, v: 0.22, w: 'triangle', hold: 0.1 }); }
   move() { this.burst({ f0: 2600, f1: 1900, d: 0.035, v: 0.09, q: 2 }); this.tone({ f0: 520, d: 0.05, v: 0.035, w: 'triangle' }); }

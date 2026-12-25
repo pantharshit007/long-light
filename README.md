@@ -2,7 +2,7 @@
 
 An arcade racer about one day of driving. Seven roads from dawn to midnight, including the island circuit at Marea Keys.
 No two days are the same: weather, direction, rivals and ramps change with the date.
-The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are generated in code. The two boost bottles and the boost icon are pictures in `src/art`, made with an image model, and the brake pedal is a picture of a 3D model. They are packed into the page. The passing cars, the horns and the drivers' voices in `src/sound` are recordings supplied by the project's owner. One splash and the drops on the windscreen are from [BigSoundBank](https://bigsoundbank.com) (CC0), and the other two splashes are made from public-domain recordings.
+The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are generated in code. The two boost bottles and the boost icon are pictures in `src/art`, made with an image model, and the brake pedal is a picture of a 3D model. They are packed into the page. The passing cars, the horns and six of the drivers' lines in `src/sound` are recordings supplied by the project's owner. The other ten lines are made with [ElevenLabs](https://elevenlabs.io). One splash and the drops on the windscreen are from [BigSoundBank](https://bigsoundbank.com) (CC0), and the other two splashes are made from public-domain recordings.
 
 [Play in your browser](https://pantharshit007.github.io/long-light/) or open `dist/index.html` directly after building for offline play. Opened as a file, the browser won't let it load the recordings in `dist/sound`, so you hear plain generated horns and whooshes and no voices. `npm run lan` plays offline with every sound.
 
@@ -99,7 +99,7 @@ Cars, vans and trucks come the other way in the left-hand lane, in every mode an
 - **Wrecks are solid.** Drive into one, or into a rival or police car that has crashed, and you shove it aside. You lose some speed but no health.
 - Rivals and police steer around it, and sometimes get it wrong. In a chase, drivers hear the sirens when you are about 125 m away: they indicate, slow down and move to the side of their lane, just inside the white line.
 - **Busy** roads have more cars, and some come in pairs: one close behind another, or two side by side as one creeps past the other. They keep to their own half of the road, so there is always a way through on yours. Hit the first of two close cars and the second runs into it.
-- **Angry drivers.** Hit someone and they shout at you: a "Hey!" when it costs you under 10% health, swearing when it costs more.
+- **Angry drivers.** Hit someone and they shout at you: a "Hey!" when it costs you under 10% health, swearing when it costs more. Pass very close at speed and you may get an "Oi, watch it!" or a "Too close!".
 - **Oncoming traffic** in Settings switches between Off, Light and Busy from the next start. LAN hosts choose it for the room.
 - The cars are in the same places every time you start a given road and day. Best laps and ghosts are kept separately for each traffic setting.
 

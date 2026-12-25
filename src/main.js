@@ -347,7 +347,7 @@ class Game {
       if (e[0] === 'route') this.ui.toast(this.world.track.routes[e[1] - 1].name, 1500);
       if (e[0] === 'trail' && Math.abs(this.raceT - (this.trailAt ?? -9)) > 4) this.ui.toast(this.world.track.routes[e[1] - 1].name, 1500); if (e[0] === 'trail') this.trailAt = this.raceT; // a car on the edge can cross back and forth
       if (e[0] === 'stunt') { this.say('Barrel roll  +25%', 1.4); this.audio.chime(true); this.gotT = 0.35; }
-      if (e[0] === 'near') { this.say('Near miss  +10%', 1.1); this.gotT = 0.3; this.audio.pop(0.35); }
+      if (e[0] === 'near') { this.say('Near miss  +10%', 1.1); this.gotT = 0.3; this.audio.pop(0.35); this.shouted(e[1], null); }
       if (e[0] === 'launch') this.ui.toast('Perfect start');
       if (e[0] === 'pass') { this.say('Clean pass  +16%', 1.1); this.gotT = 0.3; this.audio.pop(0.35); }
       if (e[0] === 'land') { this.audio.land(clamp(e[1] / 14)); this.shake = Math.max(this.shake, clamp(e[1] / 22, 0, 0.6)); if (e[2] > 0.55 && this.live) this.ui.toast(`Air ${e[2].toFixed(1)} s`, 1000); } if (e[0] === 'boost') { const l = e[1]; this.audio.boost(l); this.shake = Math.max(this.shake, [0, 0.2, 0.3, 0.34, 0.6][l]); this.input.rumble(l * 0.2, 120 + l * 60); if (l > 1) this.say(['', '', 'Perfect boost', 'Hard boost', 'Full blast'][l], 1.3); if (l === 4) this.ui.flash(0.16); } if (e[0] === 'driftEnd') { this.driftHold = 0.9; this.audio.pop(0.35); this.shake = Math.max(this.shake, 0.12); } }
@@ -398,7 +398,7 @@ class Game {
     if (!you || this.mode !== 'race') { if (near < 160) this.audio.hit(0.5 * (1 - near / 160)); return; }
     this.shake = 1; this.audio.hit(1); this.audio.land(1); this.input.rumble(1, 420); if (!this.calm) this.ui.flash(0.4); if (!this.lan.racing && !this.calm) { this.slowT = 0.7; this.slow = 0.32; }
   }
-  /** The driver you ran into has something to say about it: a "hey!" for a scrape, worse for a proper crash. */
+  /** The driver you ran into has something to say about it: a "hey!" for a scrape, worse for a proper crash. A very close pass (`cost` null) gets an "oi, watch it!" now and then. */
   shouted(id, cost) { const v = this.traffic?.list[id], me = this.me, R = this.camera.matrixWorld.elements; if (!v || this.mode !== 'race' || this.phase !== 'race') return; const dx = v.x - me.x, dz = v.z - me.z; this.audio.shout(v, cost, (dx * R[0] + dz * R[2]) / (Math.hypot(dx, dz) || 1)); }
   /** Horns, the rush of air as they go by, and smoke from the wrecks. */
   others(dt) {
