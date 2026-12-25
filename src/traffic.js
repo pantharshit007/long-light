@@ -94,7 +94,7 @@ export class Traffic {
     }
     // A glancing touch: pushed apart, and it costs you.
     if (side > end) { const s = Math.sign(lat || 1), out = -side + 0.02, sx = -fz * s, sz = fx * s; c.x += sx * out; c.z += sz * out; const into = -(vx * sx + vz * sz); if (into > 0) { c.kx += sx * (into * 1.2 + 1); c.kz += sz * (into * 1.2 + 1); } }
-    else { const s = Math.sign(lon || 1), out = -end + 0.02; c.x += fx * s * out; c.z += fz * s * out; if (closing > 0) c.v *= 0.5; }
+    else if (lon < 0 || closing <= HEAD_ON) { const s = Math.sign(lon || 1), out = -end + 0.02; c.x += fx * s * out; c.z += fz * s * out; if (closing > 0) c.v *= 0.5; }
     if (v.bump) return; v.bump = 0.8; const hard = clamp(closing / 70); if (closing > HEAD_ON) { c.v *= 0.9; c.scraped(Math.round(8 + 14 * hard)); } c.events.push(['hit', 0.25 + hard * 0.6], ['scuff', v.id]);
   }
   /** The LAN host sends this, and the players' screens read it back. */

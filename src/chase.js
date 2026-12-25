@@ -129,7 +129,7 @@ export class Chase {
         // Clipping an end spins the car out of the way. The middle is a wall.
         const k = clamp(Math.abs(c.v) / 60) * (end ? 0.62 : 1), side = Math.sign(c.r.lat - b.r.lat) || 1; b.tossed = true; b.flip = !end && k > 0.6 ? side * Math.PI * 2 : 0; b.health = 0; b.repair = 3; b.kx = Math.sin(c.dir) * c.v * 0.62 - b.r.rx * side * 5; b.kz = Math.cos(c.dir) * c.v * 0.62 - b.r.rz * side * 5; b.vy = 2.5 + k * 3; b.whirl = (end || side) * (2 + k * 5); b.roll = 0.25 * side;
         c.v *= end ? 0.8 : 0.58; c.recordImpact(k * 1.15, 'Roadblock'); c.resolveImpact(); b.events.push(['wreck']);
-        if (c === this.me) { this.smashed++; this.block && (this.block.hit = true); this.earn(250); this.tell('smash', 'Roadblock smashed'); }
+        if (c === this.me && !this.over) { this.smashed++; this.block && (this.block.hit = true); this.earn(250); this.tell('smash', 'Roadblock smashed'); }
       }
     }
   }
