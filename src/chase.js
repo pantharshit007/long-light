@@ -157,6 +157,7 @@ export class Chase {
     for (const c of this.patrols) {
       if (c.out) continue; const gap = c.dist - me.dist; c.ramT = Math.max(0, (c.ramT || 0) - dt); c.shoved = Math.max(0, (c.shoved || 0) - dt);
       if (c.shoved && !c.repair) for (const e of c.events) if (e[0] === 'wall' && e[1] > 0.12 && c.shoved) { c.shoved = 0; if (!this.hurt(c, 18 + 45 * e[1], c.kx + Math.sin(c.dir) * c.v, c.kz + Math.cos(c.dir) * c.v, 'wall')) this.tell('ram', `Into the wall. Police car ${c.health}%`); }
+      if (c.repair && c.tossed && !c.downT) c.by ||= c.shoved ? 'ram' : 'self'; // you drove into it before it was thrown
       if (c.repair && !c.tossed) this.toss(c, ...(c.fling || [0, 0]), c.shoved ? 'ram' : 'self');
       if (c.repair) { // out of the chase: it stays where it stopped until it is well behind
         if (!c.downT) { this.wrecked++; const mine = c.by === 'ram' || c.by === 'wall', n = mine ? 750 : 300; this.earn(n); this.heatT += mine ? 3 : 5; if (mine) { this.takedowns++; me.boost = Math.min(1, me.boost + 0.35); this.shake(0.6); /* the others lift for a moment */ } this.last = c; this.tell(mine ? 'takedown' : 'down', `${mine ? c.by === 'wall' ? 'Wall takedown' : 'Takedown' : 'Police car wrecked'}  +${n * this.heat}`); this.callT = Math.max(this.callT, mine ? 8 : 5); }

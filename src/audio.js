@@ -20,7 +20,7 @@ export class Audio {
   }
   build(c) {
     const g = (v, to) => { const n = c.createGain(); n.gain.value = v; if (to) n.connect(to); return n; }, comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.18; comp.connect(c.destination); this.g = g;
-    this.master = g(0.9, comp); this.sfx = g(this.vol.sfx, this.master); this.car = g(0, this.sfx); this.music = g(this.vol.music, this.master);
+    this.master = g(0.9, comp); this.sfx = g(this.vol.sfx, this.master); this.road = g(1, this.sfx); const top = this.top = c.createBiquadFilter(); top.type = 'highshelf'; top.frequency.value = 230; top.gain.value = 0; top.connect(this.road); this.car = g(0, top); this.tune = g(1, this.master); this.music = g(this.vol.music, this.tune);
     const nb = this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const ir = c.createBuffer(2, c.sampleRate * 2.4, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const q = ir.getChannelData(ch); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / q.length, 3.2); } const rv = c.createConvolver(); rv.buffer = ir; const rg = g(0.45, this.sfx); rv.connect(rg); this.rev = rv;
     const loop = (f, type, q, to) => { const s = c.createBufferSource(); s.buffer = nb; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const a = g(0, to); s.connect(b); b.connect(a); s.start(0, Math.random()); return { f: b.frequency, a: a.gain, src: s }; }; this.loop = loop;
@@ -32,7 +32,7 @@ export class Audio {
     this.rivals = [0, 1, 2].map(() => { const p = c.createStereoPanner ? c.createStereoPanner() : g(1); p.connect(this.car); const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; f.connect(p); const o = osc(wave, f, 0); return { ...o, pan: p.pan, lp: f.frequency }; }); this.wail = new Siren(c, this.car, this.rev); this.passing = new Passing(c, this.car, { horn: x => this.honk(x), pass: () => this.whoosh() }); this.drivers = new Drivers(c); this.wash = loop(2300, 'bandpass', 0.6, this.car); this.water = bag(['splash-1', 'splash-2', 'splash-3']); this.drops = bag(['patter-1', 'patter-2']); load(c); if (this.want) this.#need();
   }
   setVol(k, v) { this.vol[k] = v; if (this.ctx) this[k].gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
-  hush(on) { if (!this.ctx) return; if (on) { this.passing.stop(); this.drivers.stop(); } this.car.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, 0.12); }
+  hush(on) { if (!this.ctx) return; if (on) { this.passing.stop(); this.drivers.stop(); this.unduck(); } this.car.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, 0.12); }
   /** Follow the player's car every frame. */
   drive(p, rivals, inside, dt) {
     if (!this.ctx) return; const t = this.ctx.currentTime, k = 0.03, S = (a, v, tc = k) => a.setTargetAtTime(v, t, tc), [pitch, sub, bright] = VOICE[p.spec.id], u = clamp(Math.abs(p.v) / p.spec.vmax, 0, 1.3), thr = p.input.throttle; let ng = 1; while (ng < 6 && u > GEARS[ng]) ng++; if (ng !== this.gear) { if (ng > this.gear && thr) { this.shiftT = 0.11; if (ng > 2) this.pop(0.1); } this.gear = ng; } this.shiftT = Math.max(0, (this.shiftT || 0) - dt);
@@ -42,6 +42,11 @@ export class Audio {
   }
   /** The nearest police siren, see siren.js. */
   siren(d, pan, closing, dt) { if (this.ctx) this.wail.set(d, pan, closing, dt, this.ctx.currentTime); }
+  /** Someone speaks from `from` to `to`: the road and the music step back so the words come through, and nobody starts to honk. The rumble of the engine, where there
+      are no words, steps back least, so the car doesn't seem to cut out. */
+  duck(from, to) { const t = this.ctx.currentTime; for (const [p, low, full] of this.#beds()) { p.cancelScheduledValues(t); p.setTargetAtTime(low, Math.max(t, from - 0.1), 0.025); p.setTargetAtTime(full, Math.max(t, to), 0.13); } this.passing.rest = Math.max(this.passing.rest, to); }
+  unduck() { const t = this.ctx.currentTime; for (const [p, , full] of this.#beds()) { p.cancelScheduledValues(t); p.setTargetAtTime(full, t, 0.1); } }
+  #beds() { return [[this.road.gain, 0.85, 1], [this.top.gain, -4.5, 0], [this.tune.gain, 0.5, 1]]; }
   /** Two clicks of a police radio. */
   radio() { this.burst({ f0: 2100, f1: 1900, d: 0.07, v: 0.12, q: 3 }); this.burst({ f0: 1700, f1: 1500, d: 0.16, v: 0.08, q: 2, at: 0.09 }); }
   burst(o) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime + (o.at || 0), s = c.createBufferSource(); s.buffer = this.noise; const f = c.createBiquadFilter(); f.type = o.type || 'bandpass'; f.Q.value = o.q ?? 1; f.frequency.setValueAtTime(o.f0, t); f.frequency.exponentialRampToValueAtTime(o.f1 || o.f0, t + o.d); const a = this.g(0, o.to || this.sfx); a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(o.v, t + (o.a || 0.004)); a.gain.exponentialRampToValueAtTime(0.0001, t + o.d); s.connect(f); f.connect(a); s.start(t, Math.random()); s.stop(t + o.d + 0.05); }
@@ -74,7 +79,7 @@ export class Audio {
   /** A plain horn for a browser that can't get or read the recordings. */
   honk({ v, pan }) { const deep = v.kind.id === 'truck', p = this.ctx.createStereoPanner?.(); if (p) { p.pan.value = clamp(pan, -0.8, 0.8); p.connect(this.car); } for (const [f, w] of deep ? [[185, 'sawtooth'], [233, 'square']] : [[415, 'square'], [523, 'square']]) this.tone({ f0: f * 1.04, f1: f * 0.93, sweep: 0.55, d: 0.62, hold: 0.42, a: 0.02, v: 0.075, w, lp: 1900, lp1: 1200, to: p || this.car, rev: this.rev }); }
   /** The driver of `v` shouts at you after a crash that cost `cost` percent of your health. */
-  shout(v, cost, pan) { if (this.ctx) return this.drivers.shout(v, cost, pan, this.sfx, this.rev); }
+  shout(v, cost, pan) { if (!this.ctx) return; const said = this.drivers.shout(v, cost, pan, this.sfx, this.rev); if (said) this.duck(this.drivers.from, this.drivers.until); return said; }
   beep(go) { if (go) { for (const m of [74, 78, 81]) this.tone({ f0: mtof(m), d: 0.9, v: 0.12, w: 'triangle', hold: 0.35 }); } else this.tone({ f0: mtof(62), d: 0.3, v: 0.22, w: 'triangle', hold: 0.1 }); }
   move() { this.burst({ f0: 2600, f1: 1900, d: 0.035, v: 0.09, q: 2 }); this.tone({ f0: 520, d: 0.05, v: 0.035, w: 'triangle' }); }
   pick() { this.tone({ f0: 330, f1: 495, d: 0.14, v: 0.1, w: 'triangle', sweep: 0.05 }); this.burst({ f0: 3000, f1: 1200, d: 0.06, v: 0.1, q: 1 }); }

@@ -20,7 +20,8 @@ function mark(dirt) {
 /** Water and dirt on the windscreen. Positions run from -1 to 1 up the screen, and by the same measure across it. */
 export class Glass {
   constructor() { this.drops = []; this.wide = 1; }
-  clear() { this.drops.length = 0; }
+  /** Dry again, also in the picture: nothing calls update() once you have left the car. */
+  clear(u) { this.drops.length = 0; u.wet.value = 0; }
   add(dirt, k, wait = 0) {
     if (this.drops.length >= MOST) return; const x = (Math.random() < 0.5 ? -1 : 1) * Math.random() ** 0.7 * this.wide, big = Math.random() ** 2.2;
     this.drops.push({ dirt, x, y: Math.random() * 1.9 - 0.95, r: (dirt ? 0.035 + big * 0.065 : 0.026 + big * 0.1) * (0.75 + 0.35 * k) * lerp(0.5, 1, clamp(Math.abs(x) / (this.wide * 0.55))) /* the middle stays clear enough to drive by */, wait, t: 0, hold: 0.35 + Math.random() * 0.95, go: 0.6 + Math.random() * 0.8, beat: Math.random() * 6, run: 0, pic: Math.floor(Math.random() * 4) });

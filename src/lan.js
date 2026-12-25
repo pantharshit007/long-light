@@ -39,6 +39,7 @@ export class Lan {
         try {
           const files = await Promise.all(SOUNDS.map(name => fetch('sound/' + name).then(async r => r.ok && [name, new Uint8Array(await r.arrayBuffer())]).catch(() => {}))); // without them that host uses the plain sounds
           const data = new Blob(pack(__HOST_DOWNLOAD__, Object.fromEntries(files.filter(Boolean))), { type: 'application/octet-stream' });
+          const lost = files.filter(f => !f).length; this.error(lost ? `Saved without ${lost === SOUNDS.length ? 'its' : lost + ' of its'} recorded sounds. Download it from the website to get them all.` : '');
           if (game.files) return await game.files.save({ filename, data });
           const a = document.createElement('a');
           a.href = URL.createObjectURL(data);

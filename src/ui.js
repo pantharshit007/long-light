@@ -93,7 +93,7 @@ export class UI {
   dial(units, speed) {
     const top = units === 'mph' ? 240 : 360, at = clamp(speed / top) * 360;
     if (this.units !== units) {
-      this.units = units; const P = (r, a) => `${(170 + r * Math.cos(a)).toFixed(1)} ${(150 + r * Math.sin(a)).toFixed(1)}`, A = u => (170 + 200 * u) * Math.PI / 180, arc = `M${P(106, A(0))}A106 106 0 1 1 ${P(106, A(1))}`; let g = '', d = '';
+      this.units = units; this.set('#hUnit', units === 'mph' ? 'mph' : 'km/h'); const P = (r, a) => `${(170 + r * Math.cos(a)).toFixed(1)} ${(150 + r * Math.sin(a)).toFixed(1)}`, A = u => (170 + 200 * u) * Math.PI / 180, arc = `M${P(106, A(0))}A106 106 0 1 1 ${P(106, A(1))}`; let g = '', d = '';
       for (let i = 0; i <= 6; i++) { const a = A(i / 6); g += `<text x="${170 + 130 * Math.cos(a)}" y="${150 + 130 * Math.sin(a) + 4.5}">${top / 6 * i}</text>`; }
       for (let i = 0; i <= 24; i++) d += `M${P(i % 4 ? 91 : 87, A(i / 24))}L${P(94, A(i / 24))}`;
       $('#dial').innerHTML = `<path d="${d}"/>${g}`; for (const p of document.querySelectorAll('#cut, #nitro .arc path')) p.setAttribute('d', arc);

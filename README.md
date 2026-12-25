@@ -8,7 +8,7 @@ The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are 
 
 ## Race friends on Wi-Fi
 
-1. One driver downloads **LAN race → Download host** or uses `dist/long-light.cjs` from this project. On a computer with Node.js 20 or newer, run `node long-light.cjs` in the file's folder. This single file includes the game, its sounds and the server.
+1. One driver downloads **LAN race → Download host** or uses `dist/long-light.cjs` from this project. On a computer with Node.js 20 or newer, run `node long-light.cjs` in the file's folder. This single file includes the game, its sounds and the server. Download it from the website: a page opened straight from disk can't add the recorded sounds.
 2. Open the printed Wi-Fi address in a browser. Enter a driver name, leave the room code blank and choose **Create room**.
 3. Friends on the same network scan the room QR code or open the displayed link, enter their own names and choose **Join room**. They only need a browser with WebGL 2. A room code also works from the same host's start screen.
 4. Pick a car and paint. The room host chooses one of seven tracks, one to three laps and the day: Classic, Today or a new one. Changing the race resets readiness. When all guests are ready, the host can start a race for 2–8 people.
@@ -94,7 +94,7 @@ At a shortcut sign, line up with the marked ramp at speed (about 100 km/h or 60 
 
 Cars, vans and trucks come the other way in the left-hand lane, in every mode and in LAN rooms.
 
-- **How fast you meet decides the damage.** Nose to nose with a hatchback, you lose about 14% health at 18 km/h and half of it at 100. From about 145 km/h, or 110 against a truck, the car is a wreck. In a race that costs a few seconds of repairs. In a police chase you are busted.
+- **How fast you meet decides the damage.** Nose to nose with a hatchback, you lose about a fifth of your health at 50 km/h and two fifths at 100. From about 145 km/h, or 110 against a truck, the car is a wreck. In a race that costs a few seconds of repairs. In a police chase you are busted.
 - Running into the back of one costs less, and a glancing touch costs up to 22%. Skim past at speed without touching and you gain 10% boost.
 - **Wrecks are solid.** Drive into one, or into a rival or police car that has crashed, and you shove it aside. You lose some speed but no health.
 - Rivals and police steer around it, and sometimes get it wrong. In a chase, drivers hear the sirens when you are about 125 m away: they indicate, slow down and move to the side of their lane, just inside the white line.
