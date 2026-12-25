@@ -65,8 +65,10 @@ export class Audio {
   whoosh() { this.burst({ f0: 1800, f1: 320, d: 0.42, v: 0.13, q: 0.7, a: 0.07 }); }
   /** Wheels hit standing water. `k` is how hard, 0 to 1, and `d` how many metres away the car is. */
   splash(k, pan = 0, d = 0) {
-    if (!this.ctx) return; const c = this.ctx, near = 1 / (1 + d / 9), b = take(this.water()); if (!b) return this.burst({ f0: 2600, f1: 700, d: 0.35, v: 0.3 * k * near, q: 0.5, a: 0.015 });
-    const s = c.createBufferSource(), f = c.createBiquadFilter(), a = this.g((0.35 + 0.75 * k) * near, null), p = c.createStereoPanner?.(); s.buffer = b; s.playbackRate.value = 0.86 + 0.3 * k + Math.random() * 0.12; f.type = 'lowpass'; f.frequency.value = (2600 + 8000 * k) * near ** 0.5; s.connect(f); f.connect(a);
+    if (!this.ctx) return; const c = this.ctx, near = 1 / (1 + d / 9), b = take(this.water()); if (!b) return this.burst({ f0: 1100, f1: 420, d: 0.4, v: 0.3 * k * near, q: 0.5, a: 0.03 });
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), t = c.currentTime, loud = (0.35 + 0.75 * k) * near, bright = (2600 + 8000 * k) * near ** 0.5, a = this.g(0, null), p = c.createStereoPanner?.(); s.buffer = b; s.playbackRate.value = 0.88 + Math.random() * 0.16; /* harder is louder and brighter, not higher */ f.type = 'lowpass'; 
+    a.gain.setValueAtTime(loud * 0.3, t); a.gain.linearRampToValueAtTime(loud, t + 0.03); f.frequency.setValueAtTime(bright * 0.2, t); f.frequency.linearRampToValueAtTime(bright, t + 0.12); // a splash swells, it does not click
+    s.connect(f); f.connect(a);
     if (p) { p.pan.value = clamp(pan, -0.8, 0.8); a.connect(p); p.connect(this.sfx); } else a.connect(this.sfx); s.start();
   }
   /** The same water landing on the windscreen, a moment after the splash. */
@@ -75,7 +77,7 @@ export class Audio {
     const s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = 0.92 + Math.random() * 0.2; s.connect(this.g(0.16 + 0.26 * k, this.sfx)); s.start(c.currentTime + 0.09);
   }
   /** The rush of water under the car for as long as it is in a puddle. `k` as above. */
-  wade(k) { if (this.ctx) { this.wash.a.setTargetAtTime(k * 0.34, this.ctx.currentTime, k ? 0.03 : 0.1); this.wash.f.setTargetAtTime(1500 + k * 1900, this.ctx.currentTime, 0.05); } }
+  wade(k) { if (this.ctx) { this.wash.a.setTargetAtTime(k * 0.3, this.ctx.currentTime, 0.1); this.wash.f.setTargetAtTime(700 + k * 1100, this.ctx.currentTime, 0.12); } }
   /** A plain horn for a browser that can't get or read the recordings. */
   honk({ v, pan }) { const deep = v.kind.id === 'truck', p = this.ctx.createStereoPanner?.(); if (p) { p.pan.value = clamp(pan, -0.8, 0.8); p.connect(this.car); } for (const [f, w] of deep ? [[185, 'sawtooth'], [233, 'square']] : [[415, 'square'], [523, 'square']]) this.tone({ f0: f * 1.04, f1: f * 0.93, sweep: 0.55, d: 0.62, hold: 0.42, a: 0.02, v: 0.075, w, lp: 1900, lp1: 1200, to: p || this.car, rev: this.rev }); }
   /** The driver of `v` shouts at you after a crash that cost `cost` percent of your health, or after a close pass (`cost` null). */

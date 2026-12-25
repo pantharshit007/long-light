@@ -2,7 +2,7 @@
 
 An arcade racer about one day of driving. Seven roads from dawn to midnight, including the island circuit at Marea Keys.
 No two days are the same: weather, direction, rivals and ramps change with the date.
-The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are generated in code. The two boost bottles and the boost icon in `src/art` are drawn as vectors (`nitro.svg`), and the brake pedal is a picture of a 3D model. They are packed into the page. The passing cars, the horns and six of the drivers' lines in `src/sound` are recordings supplied by the project's owner. The other ten lines are made with [ElevenLabs](https://elevenlabs.io). One splash and the drops on the windscreen are from [BigSoundBank](https://bigsoundbank.com) (CC0), and the other two splashes are made from public-domain recordings.
+The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are generated in code. The two boost bottles and the boost icon in `src/art` are drawn as vectors (`nitro.svg`), and the brake pedal is a picture of a 3D model. They are packed into the page. The passing cars, the horns and six of the drivers' lines in `src/sound` are recordings supplied by the project's owner. The other ten lines are made with [ElevenLabs](https://elevenlabs.io). The splashes and the drops on the windscreen are from [BigSoundBank](https://bigsoundbank.com) (CC0).
 
 [Play in your browser](https://pantharshit007.github.io/long-light/) or open `dist/index.html` directly after building for offline play. Opened as a file, the browser won't let it load the recordings in `dist/sound`, so you hear plain generated horns and whooshes and no voices. `npm run lan` plays offline with every sound.
 
