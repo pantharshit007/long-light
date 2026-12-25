@@ -2,7 +2,7 @@
 
 An arcade racer about one day of driving. Seven roads from dawn to midnight, including the island circuit at Marea Keys.
 No two days are the same: weather, direction, rivals and ramps change with the date.
-The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are generated in code. The two boost bottles and the boost icon are pictures in `src/art`, made with an image model and packed into the single file. The horns and one of the splashes in `src/sound` are real recordings from [BigSoundBank](https://bigsoundbank.com) (CC0). The other two splashes are made from public-domain recordings.
+The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are generated in code. The two boost bottles and the boost icon are pictures in `src/art`, made with an image model and packed into the single file. The horns, one of the splashes and the drops on the windscreen in `src/sound` are real recordings from [BigSoundBank](https://bigsoundbank.com) (CC0). The other two splashes are made from public-domain recordings.
 
 [Play in your browser](https://pantharshit007.github.io/long-light/) or open `dist/index.html` directly after building for offline play.
 
@@ -42,7 +42,7 @@ Every race happens on a day, shown on the course screen. **Today** follows the c
 A day sets:
 
 - **Direction.** Any road can run in reverse.
-- **Weather.** Rain leaves standing water that splashes up as you hit it, frost puts ice in the bends that melts as the race goes on, and blown sand covers one side of the road. Slippery patches cut your grip but pay extra charge if you drift through them. Rivals see them coming too.
+- **Weather.** Rain leaves standing water that splashes up as you hit it (on the dashboard camera some of it lands on the windscreen with a little dirt, and the wind clears it in two or three seconds), frost puts ice in the bends that melts as the race goes on, and blown sand covers one side of the road. Slippery patches cut your grip but pay extra charge if you drift through them. Rivals see them coming too.
 - **Canisters, ramps and barrels**, which move around the road.
 - **Rivals who suit it.** Sam is quickest on a dry road and careful on a slippery one. Elon barely lifts in the wet. Mark takes every shortcut. Sundar covers the inside line. Jensen brakes late and runs wide on the last lap. Yuki saves boost for the last lap. Dario is fast off the line and fades.
 - **A goal**, such as three clean passes or a race without damage. Your progress shows next to the clock.

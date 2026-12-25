@@ -7,6 +7,8 @@ import { unpack } from './recordings.js';
 import splash1 from './sound/splash-1.mp3';
 import splash2 from './sound/splash-2.mp3';
 import splash3 from './sound/splash-3.mp3';
+import patter1 from './sound/patter-1.mp3';
+import patter2 from './sound/patter-2.mp3';
 
 /* Nearly everything you hear is synthesised here: engines, tyres, wind, hits, and the score in music.js. Only the horns in
    horns.js and the splashes are recordings. */
@@ -31,7 +33,7 @@ export class Audio {
     const osc = (type, to, v) => { const o = c.createOscillator(); if (type instanceof PeriodicWave) o.setPeriodicWave(type); else o.type = type; const a = g(v, to); o.connect(a); o.start(); return { o, f: o.frequency, a: a.gain }; }; this.osc = osc;
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.9; const eg = g(0, this.car); shp.connect(lp); lp.connect(eg); this.eng = { a: osc(wave, shp, 0.32), b: osc(wave, shp, 0.24), sub: osc('triangle', shp, 0.35), lp: lp.frequency, g: eg.gain, intake: loop(900, 'bandpass', 1.2, shp), whine: osc('sine', eg, 0) };
     this.wind = loop(500, 'lowpass', 0.4, this.car); this.tyre = loop(1150, 'bandpass', 3.2, this.car); this.squeal = osc('sawtooth', null, 0); const sq = c.createBiquadFilter(); sq.type = 'bandpass'; sq.frequency.value = 1500; sq.Q.value = 5; this.squeal.o.disconnect(); this.sqG = g(0, this.car); this.squeal.o.connect(sq); sq.connect(this.sqG); this.dirt = loop(260, 'lowpass', 0.7, this.car); this.jet = loop(1700, 'bandpass', 0.7, this.car); this.scrape = loop(2700, 'bandpass', 2.5, this.car);
-    this.rivals = [0, 1, 2].map(() => { const p = c.createStereoPanner ? c.createStereoPanner() : g(1); p.connect(this.car); const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; f.connect(p); const o = osc(wave, f, 0); return { ...o, pan: p.pan, lp: f.frequency }; }); this.wail = new Siren(c, this.car, this.rev); this.horns = new Horns(c); this.wash = loop(2300, 'bandpass', 0.6, this.car); this.water = unpack(c, { splash1, splash2, splash3 }); if (this.want) this.#need();
+    this.rivals = [0, 1, 2].map(() => { const p = c.createStereoPanner ? c.createStereoPanner() : g(1); p.connect(this.car); const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; f.connect(p); const o = osc(wave, f, 0); return { ...o, pan: p.pan, lp: f.frequency }; }); this.wail = new Siren(c, this.car, this.rev); this.horns = new Horns(c); this.wash = loop(2300, 'bandpass', 0.6, this.car); this.water = unpack(c, { splash1, splash2, splash3 }); this.drops = unpack(c, { patter1, patter2 }); if (this.want) this.#need();
   }
   setVol(k, v) { this.vol[k] = v; if (this.ctx) this[k].gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   hush(on) { if (this.ctx) this.car.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, 0.12); }
@@ -62,6 +64,11 @@ export class Audio {
     if (!this.ctx) return; const c = this.ctx, near = 1 / (1 + d / 9), all = Object.values(this.water), take = all[Math.floor(Math.random() * all.length)]; if (!take) return this.burst({ f0: 2600, f1: 700, d: 0.35, v: 0.3 * k * near, q: 0.5, a: 0.015 });
     const s = c.createBufferSource(), f = c.createBiquadFilter(), a = this.g((0.35 + 0.75 * k) * near, null), p = c.createStereoPanner?.(); s.buffer = take; s.playbackRate.value = 0.86 + 0.3 * k + Math.random() * 0.12; f.type = 'lowpass'; f.frequency.value = (2600 + 8000 * k) * near ** 0.5; s.connect(f); f.connect(a);
     if (p) { p.pan.value = clamp(pan, -0.8, 0.8); a.connect(p); p.connect(this.sfx); } else a.connect(this.sfx); s.start();
+  }
+  /** The same water landing on the windscreen, a moment after the splash. */
+  patter(k) {
+    if (!this.ctx) return; const c = this.ctx, all = Object.values(this.drops), take = all[Math.floor(Math.random() * all.length)]; if (!take) return;
+    const s = c.createBufferSource(); s.buffer = take; s.playbackRate.value = 0.92 + Math.random() * 0.2; s.connect(this.g(0.16 + 0.26 * k, this.sfx)); s.start(c.currentTime + 0.09);
   }
   /** The rush of water under the car for as long as it is in a puddle. `k` as above. */
   wade(k) { if (this.ctx) { this.wash.a.setTargetAtTime(k * 0.34, this.ctx.currentTime, k ? 0.03 : 0.1); this.wash.f.setTargetAtTime(1500 + k * 1900, this.ctx.currentTime, 0.05); } }
