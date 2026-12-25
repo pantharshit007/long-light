@@ -1,4 +1,4 @@
-import { buildRoute } from './routes.js';
+import { buildRoute, buildTrail, findGaps } from './routes.js';
 import { Surface } from './surface.js';
 import { clamp, lerp, mod, smooth, wrapPi } from './util.js';
 
@@ -51,6 +51,7 @@ export class Track {
     this.bridgeSoft = this.bridge.slice(); this.#blur(this.bridgeSoft, 3, 2);
     this.#racingLine(); this.#speeds();
     this.routes = (course.routes || []).map((spec, i) => buildRoute(this, spec, i));
+    this.trails = (course.trails || []).map((spec, i) => buildTrail(this, spec, this.routes.length + i)); this.routes.push(...this.trails); this.gaps = findGaps(this);
     this.surface = new Surface(this, course.day);
   }
   #blur(a, r, passes) {
@@ -109,5 +110,9 @@ export class Track {
     out.y = out.y0 + out.lat * out.slope;
     return out;
   }
+  /** Half the width between the barriers. Side roads are wider where they join. */
+  edgeAt() { return this.edge; }
+  /** The side road that opens off the main road here, if any: [road, sample along it]. */
+  gap(f, side) { return this.gaps[side < 0 ? -1 : 1].get(Math.round(f) % this.N); }
   pos(f, lat, out) { this.sample(f, out); out.px = out.x + out.rx * lat; out.pz = out.z + out.rz * lat; out.py = out.y0 + lat * out.slope; return out; }
 }

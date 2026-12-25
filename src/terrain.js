@@ -22,7 +22,7 @@ export class Terrain {
     // Cut a corridor through hills and keep foliage clear of the upper decks.
     // Preserve the original road distance for placing the bridge supports.
     this.mainDist = track.routes.length ? dist.slice() : dist;
-    for (const r of track.routes) for (let i = r.lip; i <= r.end; i += 2) {
+    for (const r of track.routes) if (!r.trail) for (let i = r.lip; i <= r.end; i += 2) {
       const cx = Math.round((r.x[i] + HALF) / CELL), cz = Math.round((r.z[i] + HALF) / CELL);
       for (let z = cz - 10; z <= cz + 10; z++) for (let x = cx - 10; x <= cx + 10; x++) {
         if (x < 0 || z < 0 || x >= G || z >= G) continue;
@@ -32,7 +32,21 @@ export class Terrain {
         h[q] = Math.min(h[q], lerp(r.y[i] - 4, h[q], smooth(10, 35, d)));
       }
     }
+    for (const r of track.trails) this.#grade(r);
     this.#bake();
+  }
+  /** Lay the land up to a side road: level under it, sloping back to the hill or the hollow beside it. */
+  #grade(r) {
+    const { h, dist, mainDist, track } = this, cells = new Map(), R = 9;
+    for (let i = r.start; i <= r.end; i++) {
+      const cx = Math.round((r.x[i] + HALF) / CELL), cz = Math.round((r.z[i] + HALF) / CELL);
+      for (let z = Math.max(0, cz - R); z <= Math.min(G - 1, cz + R); z++) for (let x = Math.max(0, cx - R); x <= Math.min(G - 1, cx + R); x++) { const d = Math.hypot(x * CELL - HALF - r.x[i], z * CELL - HALF - r.z[i]), q = z * G + x, c = cells.get(q); if (!c || d < c[0]) cells.set(q, [d, i, x, z]); }
+    }
+    for (const [q, [d, i, x, z]] of cells) {
+      dist[q] = Math.min(dist[q], d); if (mainDist[q] < track.edge + 3.5) continue;
+      const lat = (x * CELL - HALF - r.x[i]) * r.rx[i] + (z * CELL - HALF - r.z[i]) * r.rz[i], y = r.y[i] + clamp(lat, -r.edge - 3, r.edge + 3) * r.slope[i] - 0.5;
+      h[q] = lerp(y, h[q], smooth(r.edge + 3.4, r.edge + (h[q] > y ? 20 : 27), d));
+    }
   }
   #shape(x, z, d, s) {
     const c = this.course, t = this.track;

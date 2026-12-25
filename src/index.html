@@ -7,7 +7,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Long Light</title>
-<meta name="claude:search" content="Long Light is a 3D arcade racing game in the browser. Drive four original cars on seven roads from dawn to midnight, drift with the brake key, collect canisters and time your boosts. Low-poly landscapes, warm light, original music. LAN rooms for 2–8 drivers, single race, elimination, time trial and a four-race day; keyboard, gamepad or touch.">
+<link rel="icon" type="image/png" sizes="180x180" href="/*ICON.PNG*/">
+<link rel="icon" type="image/svg+xml" sizes="any" href="/*ICON.SVG*/">
+<link rel="apple-touch-icon" href="/*ICON.PNG*/">
+<meta name="claude:search" content="Long Light is a 3D arcade racing game in the browser. Drive four original cars on seven roads from dawn to midnight, drift with the brake key, collect canisters and time your boosts. Low-poly landscapes, warm light, original music. LAN rooms for 2–8 drivers, single race, police chase, elimination, time trial and a four-race day; keyboard, gamepad or touch.">
 <meta name="description" content="Race seven roads from dawn to midnight in this 3D arcade racer. Take on rivals, beat the clock or host a LAN race.">
 <style>/*CSS*/</style>
 </head>
@@ -28,6 +31,7 @@
       <button data-go="race"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V3m0 1c6-5 10 4 17-1v11c-7 5-11-4-17 1"/><path fill="currentColor" stroke="none" d="M4 4q2-1 4-1v5.5q-2 0-4 1zm4 4.5 4.5 1V15l-4.5-1zm4.5-4.6L17 5v5.5l-4.5-1zM17 10q2 0 4-1.5V14q-2 1.5-4 1.5z"/></svg>Single race</button>
       <button data-go="trial"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8.5"/><path d="M9 2h6m-3 0v3m6 3 2-2m-8 8 3-4"/></svg>Time trial</button>
       <button data-go="elimination"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16M4 21h16M6 3v4l5 5-5 5v4m12 0v-4l-5-5 5-5V3M8 7h8m-7 11h6"/></svg>Elimination</button>
+      <button data-go="chase"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18v-5a6 6 0 0 1 12 0v5M3 21.5h18M12 2v2M4 5l1.6 1.6M20 5l-1.6 1.6"/><path d="M9.5 13a2.5 2.5 0 0 1 2.5-2.5"/></svg>Police chase</button>
       <button data-go="lan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>LAN race</button>
       <claude-share hidden><button>Share</button></claude-share>
     </nav>
@@ -36,7 +40,7 @@
       <span class="driveKeys"><kbd>WASD</kbd> Drive</span>
       <span class="driveKeys"><kbd>↓</kbd> + steer to drift</span>
       <span class="driveKeys"><kbd>Space</kbd> Tap to boost</span>
-      <span class="touchKeys">Turn the wheel to steer · Tap Drift in bends · Tap Boost on straights</span>
+      <span class="touchKeys">Steer with your left thumb · Tap the pedal in bends to drift · Tap Boost on straights</span>
       <span id="tourBest"></span>
     </div>
   </section>
@@ -74,6 +78,7 @@
             <div class="row" id="routes"></div>
             <div class="row" id="laps"></div>
             <div class="row" id="roomDay" aria-label="Day"></div>
+            <div class="row" id="roomTraffic" aria-label="Oncoming traffic"></div>
             <h3>Your car</h3>
             <div class="row" id="garage"></div>
             <div class="row swatches" id="colours"></div>
@@ -96,16 +101,19 @@
       <p class="kicker" id="cMode"></p>
       <h2 id="cName"></h2>
       <p id="cBlurb"></p>
-      <p class="facts" id="cFacts"></p>
-      <div id="cDay">
-        <i id="cSky" aria-hidden="true"></i>
-        <div class="forecast"><h3 id="cTitle"></h3><p id="cTip"></p><p id="cRival"></p><p id="cGoal"></p></div>
-        <div class="row" id="cDeal" role="group" aria-label="Day"><button type="button" data-day="today">Today</button><button type="button" data-day="roll">New day</button><button type="button" data-day="classic">Classic</button></div>
-        <div class="sunline"><div class="suns" id="cSuns"></div><span id="cTarget"></span></div>
-      </div>
+      <dl id="cStats"></dl>
+      <p id="cFacts"></p>
     </div>
-    <div class="day" id="day"><svg viewBox="0 0 1000 220" preserveAspectRatio="none" aria-hidden="true"><path id="dayNight" class="below"/><path id="dayCurve" class="curve"/><line x1="0" x2="1000" y1="110" y2="110" class="hz"/></svg><i id="sun"></i></div>
-    <button class="go" data-go="toCar">Choose a car</button>
+    <div class="day" id="day"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="dayInk" gradientUnits="userSpaceOnUse" x1="0" x2="1000" y1="0" y2="0"><stop offset="0" stop-color="#6f7fd6"/><stop offset=".09" stop-color="#ff9f8a"/><stop offset=".24" stop-color="#ffdc9a"/><stop offset=".42" stop-color="#fff6d8"/><stop offset=".62" stop-color="#ffd58a"/><stop offset=".78" stop-color="#ff8a3c"/><stop offset=".9" stop-color="#6f7fd6"/><stop offset="1" stop-color="#4b5aa8"/></linearGradient></defs><path id="dayNight" class="below"/><path id="dayCurve" class="curve"/></svg><i id="sun"></i></div>
+    <div class="side">
+      <div id="cDay">
+        <div id="cDeal" role="group" aria-label="Day"><button type="button" data-day="today">Today</button><button type="button" data-day="roll">New weather</button><button type="button" data-day="classic">Classic</button></div>
+        <div class="forecast"><i id="cSky" aria-hidden="true"></i><div><h3 id="cTitle"></h3><p id="cTip"></p></div></div>
+        <p id="cWanted"></p>
+        <ul id="cGoals"></ul>
+      </div>
+      <button class="go" data-go="toCar">Choose a car</button>
+    </div>
   </section>
 
   <section id="car" class="screen">
@@ -126,12 +134,13 @@
 
   <section id="pause" class="screen veil">
     <h2>Paused</h2>
+    <p id="pMission"></p>
     <nav class="menu">
       <button data-go="resume">Resume</button>
       <button data-go="restart">Restart</button>
       <button data-go="photo">Take a photo</button>
       <button data-go="settings">Settings</button>
-      <button data-go="quit">Quit to title</button>
+      <button data-go="quit">Quit to menu</button>
     </nav>
   </section>
 
@@ -140,61 +149,98 @@
     <p id="rSub"></p>
     <div id="rSuns" hidden><div class="suns"></div><p></p></div>
     <table id="rTable"></table>
-    <nav class="menu inline"><button data-go="next" id="rNext">Next</button><button data-go="again" id="rAgain">Race again</button><button data-go="restart" id="rSame">Same day</button><button data-go="quit">Title</button></nav>
+    <nav class="menu inline"><button data-go="restart" id="rAgain">Try again</button><button data-go="again" id="rDeal">New weather</button><button data-go="next" id="rNext">Next</button><button data-go="quit">Quit to menu</button></nav>
   </section>
 
   <section id="settings" class="screen veil">
     <h2>Settings</h2>
     <div class="fields" id="fields"></div>
-    <div class="keys"><h3>Controls</h3><dl>
-      <div class="touchOnly"><dt>Steer</dt><dd>Turn the wheel with your left thumb. The car accelerates for you.</dd></div>
-      <div class="touchOnly"><dt>Drift</dt><dd>Hold Drift while steering</dd></div>
-      <div class="touchOnly"><dt>Boost</dt><dd>Tap Boost. Drift on a straight to cancel.</dd></div>
-      <div class="keysOnly"><dt>Steer, accelerate, brake</dt><dd>Arrow keys or WASD</dd></div>
-      <div class="keysOnly"><dt>Drift</dt><dd>Down or S while steering</dd></div>
-      <div class="keysOnly"><dt>Boost</dt><dd>Tap Space, Shift or E. Brake to cancel.</dd></div>
-      <div><dt>Perfect boost</dt><dd>Tap again as the bar drains into the striped block.</dd></div>
-      <div><dt>Full blast</dt><dd>Double tap boost on a full bar</dd></div>
-      <div><dt>Repairs</dt><dd>Car contact protects you for 1 second. Hard wall and barrel hits cost up to 8% health. Repairs take 3 seconds at zero.</dd></div>
-      <div><dt>Shortcuts</dt><dd>Follow the gold arrows and hit the ramp at speed to take the upper road.</dd></div>
-      <div><dt>Ramps</dt><dd>Turquoise ramps jump straight. Pink ramps roll you for 25% extra boost on landing.</dd></div>
-      <div><dt>Clean pass</dt><dd>Pass close without contact to charge boost</dd></div>
-      <div class="keysOnly"><dt>Camera, look back</dt><dd>C, Q</dd></div>
-      <div class="keysOnly"><dt>Music on or off</dt><dd>M</dd></div>
-      <div class="keysOnly"><dt>Back on the road</dt><dd>R</dd></div>
-      <div><dt>Gamepad</dt><dd>Triggers, left one drifts, tap X to boost</dd></div>
-    </dl></div>
+    <div class="keys" id="guide"><div class="row tabs" aria-label="Guide"><button type="button" data-tab="drive">Controls</button><button type="button" data-tab="boost">Boost</button><button type="button" data-tab="road">Road</button><button type="button" data-tab="police">Police</button></div>
+      <dl data-page="drive">
+        <div class="touchOnly"><dt>Steer</dt><dd>Turn the wheel with your left thumb, or pick arrows in Steer with</dd></div>
+        <div class="touchOnly"><dt>Speed up</dt><dd>The car does it for you</dd></div>
+        <div class="touchOnly"><dt>Brake</dt><dd>Hold the pedal</dd></div>
+        <div class="touchOnly"><dt>Drift</dt><dd>Hold the pedal while steering</dd></div>
+        <div class="touchOnly"><dt>Reverse</dt><dd>Keep holding the pedal once the car has stopped</dd></div>
+        <div class="touchOnly"><dt>Boost</dt><dd>Tap Boost</dd></div>
+        <div class="keysOnly"><dt>Steer</dt><dd><kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd></dd></div>
+        <div class="keysOnly"><dt>Speed up</dt><dd><kbd>↑</kbd> or <kbd>W</kbd></dd></div>
+        <div class="keysOnly"><dt>Brake</dt><dd><kbd>↓</kbd> or <kbd>S</kbd></dd></div>
+        <div class="keysOnly"><dt>Drift</dt><dd>Brake while steering</dd></div>
+        <div class="keysOnly"><dt>Reverse</dt><dd>Keep braking once the car has stopped</dd></div>
+        <div class="keysOnly"><dt>Boost</dt><dd><kbd>Space</kbd> or <kbd>Shift</kbd> or <kbd>E</kbd></dd></div>
+        <div class="keysOnly"><dt>Look back</dt><dd><kbd>Q</kbd></dd></div>
+        <div class="keysOnly"><dt>Change camera</dt><dd><kbd>C</kbd> or the camera button</dd></div>
+        <div class="touchOnly"><dt>Change camera</dt><dd>Tap the camera button</dd></div>
+        <div class="keysOnly"><dt>Back on the road</dt><dd><kbd>R</kbd></dd></div>
+        <div class="keysOnly"><dt>Music, pause</dt><dd><kbd>M</kbd> <kbd>Esc</kbd></dd></div>
+        <div><dt>Gamepad</dt><dd><kbd>RT</kbd> speed up, <kbd>LT</kbd> brake and drift, <kbd>X</kbd> boost, <kbd>Y</kbd> look back</dd></div>
+      </dl>
+      <dl data-page="boost" hidden>
+        <div><dt>Start it</dt><dd>One tap. It runs until the bar is empty. Brake to stop early.</dd></div>
+        <div><dt>Perfect boost</dt><dd>Tap again when the bar drains into the striped block</dd></div>
+        <div><dt>Full blast</dt><dd>Double tap with a full bar</dd></div>
+        <div><dt>Fill the bar</dt><dd>Drift, follow close behind a car, jump, or pass close without touching</dd></div>
+        <div><dt>Bottles</dt><dd>Blue adds 12%. Gold fills the bar.</dd></div>
+        <div><dt>Pink ramps</dt><dd>Land the roll for 25%</dd></div>
+      </dl>
+      <dl data-page="road" hidden>
+        <div><dt>Oncoming cars</dt><dd>They keep left. The faster you meet, the worse the damage, and a head-on at high speed wrecks your car. A near miss gives 10% boost.</dd></div>
+        <div><dt>Damage</dt><dd>Hard hits cost health, shown by the arc and the number beside the map. At zero, repairs take 3 seconds.</dd></div>
+        <div><dt>Shortcuts</dt><dd>Follow the gold arrows and hit the ramp at speed</dd></div>
+        <div><dt>Side roads</dt><dd>Turn off at a wooden signpost. Longer, but with extra bottles.</dd></div>
+        <div><dt>Ramps</dt><dd>Turquoise jumps straight. Pink rolls the car.</dd></div>
+      </dl>
+      <div data-page="police" hidden>
+        <ol><li><b>Survive</b> the first 35 seconds</li><li><b>Break away</b> until every police car is 110 m (360 ft) from you</li><li><b>Stay clear</b> until the last bar fills, 7 to 10 seconds. If they catch up, it drains.</li></ol>
+        <dl>
+        <div><dt>Shake them off</dt><dd>Slip through the gap in a roadblock, or take a shortcut or side road</dd></div>
+        <div><dt>Take them out</dt><dd>Ram them, best with boost or into a wall</dd></div>
+        <div><dt>You are busted if</dt><dd>they hold you still, or your car is wrecked. There are no repairs.</dd></div>
+        </dl>
+      </div>
+    </div>
     <nav class="menu inline"><button data-go="closeSettings">Done</button></nav>
     <p class="note">Version /*VERSION*/</p>
   </section>
 
   <section id="photo" class="screen">
     <figure id="print" hidden><img alt="Your photo"><figcaption>Right-click the picture, or press and hold it, to save it.</figcaption></figure>
-    <p>Drag to orbit, scroll or pinch to zoom.</p>
-    <nav class="menu inline"><button data-go="snap">Save picture</button><button data-go="endPhoto">Done</button></nav>
+    <p class="keysOnly">Drag to turn the camera, scroll to zoom. Move it with W A S D, or drag with the right button or Shift held. Q and E go down and up.</p>
+    <p class="touchOnly">Drag to turn the camera. Drag with two fingers to move it, pinch to zoom.</p>
+    <nav class="menu inline"><button data-go="snap">Save picture</button><button data-go="centre">Back to the car</button><button data-go="endPhoto">Done</button></nav>
   </section>
 </main>
 
 <div id="brief"><b></b><span></span></div>
+<div id="finale" aria-live="polite"><b></b><span></span></div>
 <div id="hud" aria-hidden="true">
-  <div class="place"><b id="hPos">1</b><span id="hOf"></span><em id="hLap"></em>
-    <div id="health">Health <strong id="hp"></strong><i id="hpFill"></i></div>
-  </div>
+  <div class="place"><b id="hPos">1</b><span id="hOf"></span><em id="hLap"></em></div>
   <ol id="hList"></ol>
-  <div class="clock"><b id="hTime"></b><span id="hBest"></span></div>
+  <div class="clock"><b id="hTime"></b><em id="hGoal"></em><span id="hBest"></span></div>
+  <div id="pursuit"><p><span id="pTask"></span><strong><b id="pLeft"></b> <small id="pUnit"></small></strong></p><div><ol><li><i></i></li><li><i></i></li><li><i></i></li></ol><u><b id="pCaught"></b></u></div></div>
   <div id="toast"></div><div id="drivers"></div>
   <div id="count"></div><div id="repair"></div>
-  <div id="nitro"><div id="drift"><b></b><span></span></div><div class="charge">
-    <svg viewBox="0 0 24 22" fill="currentColor" aria-hidden="true"><path d="M0 2h6l7 9-7 9H0l7-9zm10 0h6l7 9-7 9h-6l7-9z"/></svg>
+  <div id="nitro">
+    <svg viewBox="0 0 322 254" aria-hidden="true">
+      <defs><mask id="cuts" maskUnits="userSpaceOnUse" x="0" y="0" width="322" height="254"><path id="cut" pathLength="360" stroke="#fff" stroke-width="40" stroke-dasharray="8.4 1.6" fill="none"/></mask></defs>
+      <path class="glass" d="M29 196A148 148 0 1 1 318 150V226Q318 250 294 250H22Q2 250 8 232L14 210Q18 196 34 196Z"/>
+      <path class="tray" d="M66 204H298Q306 204 306 212V228Q306 240 294 240H54M27 206H58Q66 206 63 214L57 233Q54 241 46 241H24Q14 241 17 232L21 213Q23 206 27 206Z"/>
+      <g id="dial"></g><g class="arc" mask="url(#cuts)"><path pathLength="360"/><path pathLength="360"/></g><g class="arc glow"><path pathLength="360"/><path pathLength="360"/></g><path class="hand" d="M260 150H286"/>
+    </svg>
+    <svg class="frame" viewBox="0 0 480 64" preserveAspectRatio="none" aria-hidden="true"><path class="tab" d="M4 3H92Q98 3 102 8L124 30.5Q80 32 39 35ZM476 3H388Q382 3 378 8L356 30.5Q400 32 441 35Z"/><path class="bed" d="M39 34Q240 20 441 34L420 61Q240 48 60 61Z"/><path class="line" d="M3 2.5 39 34Q240 20 441 34L477 2.5M39 34 60 61Q240 48 420 61L441 34"/></svg>
+    <p class="speed"><b id="hSpeed">0</b><span id="hUnit"></span></p><div class="charge">
+    <i class="can" aria-hidden="true"></i>
     <div class="boost" id="boost"><i id="hBoost"></i><u id="hMark"></u></div><strong id="hCharge"></strong></div></div>
-  <div id="map"><canvas width="300" height="300"></canvas><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <div class="speed"><b id="hSpeed">0</b><span id="hUnit"></span><div class="rev"><i id="hRev"></i></div></div>
+  <div id="drift"><b></b><span></span></div>
+  <div id="map"><div id="health" role="img" aria-label="Car health"><svg viewBox="0 0 124 124" aria-hidden="true"><path class="tube" d="M106.2 100.4A58.6 58.6 0 0 0 95.6 14.0"/><path class="hurt" pathLength="100" d="M106.2 100.4A58.6 58.6 0 0 0 95.6 14.0"/><path class="full" pathLength="100" d="M106.2 100.4A58.6 58.6 0 0 0 95.6 14.0"/><path class="shine" pathLength="100" d="M107.1 101.2A59.7 59.7 0 0 0 96.2 13.1"/></svg><strong id="hp"></strong></div><div class="disc"><canvas width="1024" height="1024"></canvas></div><b>N</b><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 </div>
 <div id="touch"><div data-t="steer"><i><b><svg viewBox="0 0 100 100" aria-hidden="true">
   <circle class="rim" cx="50" cy="50" r="42"/><circle class="edge" cx="50" cy="50" r="48.4"/><circle class="edge" cx="50" cy="50" r="35.6"/>
   <path class="spoke" d="M16 45h24l4 6-6 8H17q-2-7-1-14zM84 45H60l-4 6 6 8h21q2-7 1-14zM43 60h14l3 24q-10 3-20 0z"/>
   <path class="grip" d="M9.2 60a42 42 0 0 1 3.6-29M90.8 60a42 42 0 0 0-3.6-29"/><path class="noon" d="M44.2 8.4a42 42 0 0 1 11.6 0"/>
-  <circle class="hub" cx="50" cy="51" r="13"/><path class="sun" d="M42 52a8 8 0 0 1 16 0zm-2 2h20v1.6H40zm4 3.4h12V59H44z"/></svg></b></i></div><button data-t="brake">Drift</button><button data-t="boost">Boost</button></div>
+  <circle class="hub" cx="50" cy="51" r="13"/><path class="sun" d="M42 52a8 8 0 0 1 16 0zm-2 2h20v1.6H40zm4 3.4h12V59H44z"/></svg></b></i></div><div data-t="arrows"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5 7 12l8.5 7.5"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5 17 12l-8.5 7.5"/></svg></i></div><button data-t="brake" aria-label="Brake"></button><button data-t="boost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 1 4.5 13.5h6L8 23l11.5-13.5h-6.2z"/></svg>Boost</button></div>
+<button id="camBtn" title="Change camera (C)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h9.5a2.5 2.5 0 0 1 2.5 2.5v8a2.5 2.5 0 0 1-2.5 2.5H4A2.5 2.5 0 0 1 1.5 16V8A2.5 2.5 0 0 1 4 5.5zM17.3 10.3 21.4 7.4a.7.7 0 0 1 1.1.6v8a.7.7 0 0 1-1.1.6l-4.1-2.9z"/></svg></button>
 <button id="musicBtn" aria-label="Music" aria-pressed="true" title="Music on or off (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5 20 2v13.2a3.3 3.3 0 1 1-2.4-3.2V7.1L11.4 8.5v9.3A3.3 3.3 0 1 1 9 14.6z"/><path class="slash" d="M3 2.5 21.5 21"/></svg></button>
 <button id="pauseBtn" aria-label="Pause"><i></i><i></i></button>
 

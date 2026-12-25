@@ -2,13 +2,13 @@
 
 An arcade racer about one day of driving. Seven roads from dawn to midnight, including the island circuit at Marea Keys.
 No two days are the same: weather, direction, rivals and ramps change with the date.
-The game uses WebGL 2 and Three.js. All models, textures, effects and music are generated in code.
+The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are generated in code. The two boost bottles and the boost icon in `src/art` are drawn as vectors (`nitro.svg`), and the brake pedal is a picture of a 3D model. They are packed into the page. The passing cars, the horns and six of the drivers' lines in `src/sound` are recordings supplied by the project's owner. The other ten lines are made with [ElevenLabs](https://elevenlabs.io). The splashes and the drops on the windscreen are from [BigSoundBank](https://bigsoundbank.com) (CC0).
 
-[Play in your browser](https://pantharshit007.github.io/long-light/) or open `dist/index.html` directly after building for offline play.
+[Play in your browser](https://pantharshit007.github.io/long-light/) or open `dist/index.html` directly after building for offline play. Opened as a file, the browser won't let it load the recordings in `dist/sound`, so you hear plain generated horns and whooshes and no voices. `npm run lan` plays offline with every sound.
 
 ## Race friends on Wi-Fi
 
-1. One driver downloads **LAN race → Download host** or uses `dist/long-light.cjs` from this project. On a computer with Node.js 20 or newer, run `node long-light.cjs` in the file's folder. This single file includes the game and server.
+1. One driver downloads **LAN race → Download host** or uses `dist/long-light.cjs` from this project. On a computer with Node.js 20 or newer, run `node long-light.cjs` in the file's folder. This single file includes the game, its sounds and the server. Download it from the website: a page opened straight from disk can't add the recorded sounds.
 2. Open the printed Wi-Fi address in a browser. Enter a driver name, leave the room code blank and choose **Create room**.
 3. Friends on the same network scan the room QR code or open the displayed link, enter their own names and choose **Join room**. They only need a browser with WebGL 2. A room code also works from the same host's start screen.
 4. Pick a car and paint. The room host chooses one of seven tracks, one to three laps and the day: Classic, Today or a new one. Changing the race resets readiness. When all guests are ready, the host can start a race for 2–8 people.
@@ -26,30 +26,53 @@ The computer runs the race clock, collisions, boost pickups and finish order. Th
 | Drift | Down or S while steering | Left trigger, RB or B |
 | Tap to boost | Space, Shift or E | X or LB |
 | Music on or off | M | — |
-| Camera, look back | C, Q | View, Y |
+| Camera, look back | C or the camera button, Q | View, Y |
 | Back on the road, menu | R, Esc | —, Menu |
 
 On phones and tablets the game is always landscape. It goes full screen and locks sideways where the browser allows it. Where it can't, such as on iPhone or with rotation lock on, the picture turns itself, so just hold the phone sideways. Only the LAN join form stays upright, for typing. Turn full screen off in Settings.
-The car accelerates automatically. Turn the steering wheel with your left thumb. It comes to your thumb if you land beside it. Use Drift and Boost on the right.
+The car accelerates automatically. Turn the steering wheel with your left thumb. It comes to your thumb if you land beside it. **Wheel sensitivity** in Settings sets how far you have to turn it. If you prefer buttons, set **Steer with** to Arrows for a left and a right arrow. The brake pedal and Boost are on the right.
 Steering help in Settings leans the car into bends and eases it off walls.
 
 **Picture** in Settings picks the graphics. High adds soft sun shadows, ambient occlusion, sunlit mist and planar reflections on water and wet roads. Auto uses them on computers with four or more cores, drops them if the frame rate falls, and keeps phones on a lighter set.
 
 ## A different day
 
-Every race happens on a day, shown on the course screen. **Today** follows the calendar, so everyone on the same date gets the same one, even offline. **New day** deals another. **Classic** is the original dry road, and time trial starts there.
+Every race happens on a day, shown on the road screen. **Today** follows the calendar, so everyone on the same date gets the same one, even offline. **New weather** deals another: the sky, the direction, what is on the road and the goal. **Classic** is the original dry road, and time trial starts there.
 
 A day sets:
 
 - **Direction.** Any road can run in reverse.
-- **Weather.** Rain leaves standing water, frost puts ice in the bends that melts as the race goes on, and blown sand covers one side of the road. Slippery patches cut your grip but pay extra charge if you drift through them. Rivals see them coming too.
+- **Weather.** Rain leaves standing water that splashes up as you hit it (on the dashboard camera some of it lands on the windscreen with a little dirt, and the wind clears it in two or three seconds), frost puts ice in the bends that melts as the race goes on, and blown sand covers one side of the road. Slippery patches cut your grip but pay extra charge if you drift through them. Rivals see them coming too.
 - **Canisters, ramps and barrels**, which move around the road.
-- **A rival to watch**, with a name tag on the road and a ring on the map. Ines is quickest on a dry road and careful on a slippery one. Tomo barely lifts in the wet. Wren takes every shortcut. Bela covers the inside line. Oskar brakes late and runs wide on the last lap. Yuki saves boost for the last lap. Dario is fast off the line and fades.
-- **A goal**, such as three clean passes or a race without damage. Your progress shows under the clock.
+- **Rivals who suit it.** Sam is quickest on a dry road and careful on a slippery one. Elon barely lifts in the wet. Mark takes every shortcut. Sundar covers the inside line. Jensen brakes late and runs wide on the last lap. Yuki saves boost for the last lap. Dario is fast off the line and fades.
+- **A goal**, such as three clean passes or a race without damage. Your progress shows next to the clock.
+
+On a computer the speed dial and boost bar are at the bottom right. On a phone the speed is at the top, over the boost bar, with the clock and your goal in small windows on either side and the map below the buttons. The arc around the map is your health, with the percentage in the dial at its end.
+
+The brake pedal on a phone works like the down arrow: it stops the car, reverses it once it stands still, and drifts when you steer.
+
+On a computer the two cars nearest to you are named on the road during a race, with their place and how far off they are, and ringed on the map. The name goes away once a car is within about 30 m, so it never covers a close fight.
 
 Each road has three suns: win a race, beat the target lap and complete a goal. Suns open four extra paints. Every car and road is open from the start. Lap records and ghosts are kept separately for each direction and kind of weather.
 
-After a race, **New day** changes the setup and **Same day** runs it again.
+After a race, **Try again** runs the same one again, **New weather** keeps the road and deals a new day, and **Next road** moves on.
+
+## Police chase
+
+You are wanted, and the police want a word. Pick **Police chase** on the title screen, then a road and a car. The Police setting in the garage sets how good they are.
+
+The plate under the clock always shows your task and how much of it is left. Its lower edge is the three steps:
+
+1. **Survive** the first 35 seconds.
+2. **Break away** until every police car is at least 110 m (360 ft) from you. The number is how far you still have to go, and it turns red while they gain on you.
+3. **Stay clear** for 7 to 10 seconds, depending on the Police setting. If they catch up, this bar drains and you are back at step 2.
+
+- **Busted** if you are held almost still with police beside you until the red bar fills (the plate counts down the seconds you have to break out), or if your car gives out. Police ram you, and there are no repairs.
+- **Shake them off** by threading the gap in a roadblock or taking a ramp shortcut. Either one leaves them scrambling for 10 to 13 seconds, which is your moment to boost.
+- **Ram them.** Steer into a patrol car or boost into the back of it. The bar over its roof shows what is left of it, and pushing it into a wall costs it more. Each takedown pays bounty and refills 35% of your boost. A heavier car hits harder.
+- **Side roads** split them up. Two cars follow you down the dirt while the others wait for you to come back.
+- **Heat** climbs from 1 to 5. More cars join, some come at you from in front, and roadblocks come more often.
+- **Bounty** grows faster at higher heat. You keep it only if you get away, so choose when to run.
 
 ## Finding speed
 
@@ -58,20 +81,42 @@ After a race, **New day** changes the setup and **Same day** runs it again.
 - Drift, slipstream, jump and make close, clean passes to charge boost. A clean pass adds 16%.
 - Rivals target the same canisters. Blue adds 12% and returns after 1.5 seconds. Gold fills the bar and returns after 14 seconds.
 - Start with two of four boost blocks. Tap once to boost until the charge runs out. Brake in a straight line to cancel early. A blue striped block shows the target for a perfect boost when you start with more than 25% charge.
-- When the fill reaches the striped block, tap again for ice-blue perfect boost. A quick second press outside the block gives a shorter red burst. On a full bar, double tap for a violet full blast.
+- When the fill reaches the striped block, the gauge and the Boost button light up with a short sound. Tap again then for ice-blue perfect boost. A quick second press outside the block gives a shorter red burst. On a full bar, double tap for a violet full blast.
 - Choose Easy, Normal, Hard or Expert rivals in the garage. Expert rivals carry more speed through corners and keep pushing even when far ahead.
 
 ## Ramp shortcuts
 
 Pick **Lagoon · 14:15** to race Marea Keys. Follow the gold arrows on the right for Lagoon Express, the first of its three shortcuts. Costa Lume, Sol Basin and Haku Sound each have two more. All nine work in solo and LAN races.
 
-At a shortcut sign, line up with the marked ramp at speed (about 100 km/h or 60 mph). Clear the gap to take the shorter upper road, collect blue canisters and drop back onto the main road. Steer past the ramp to stay on the lower road. The minimap shows upper roads in gold.
+At a shortcut sign, line up with the marked ramp at speed (about 100 km/h or 60 mph). Clear the gap to take the shorter upper road, collect blue canisters and drop back onto the main road. Steer past the ramp to stay on the lower road. The map shows upper roads in gold.
+
+## Oncoming traffic
+
+Cars, vans and trucks come the other way in the left-hand lane, in every mode and in LAN rooms.
+
+- **How fast you meet decides the damage.** Nose to nose with a hatchback, you lose about a fifth of your health at 50 km/h and two fifths at 100. From about 145 km/h, or 110 against a truck, the car is a wreck. In a race that costs a few seconds of repairs. In a police chase you are busted.
+- Running into the back of one costs less, and a glancing touch costs up to 22%. Skim past at speed without touching and you gain 10% boost.
+- **Wrecks are solid.** Drive into one, or into a rival or police car that has crashed, and you shove it aside. You lose some speed but no health.
+- Rivals and police steer around it, and sometimes get it wrong. In a chase, drivers hear the sirens when you are about 125 m away: they indicate, slow down and move to the side of their lane, just inside the white line.
+- **Busy** roads have more cars, and some come in pairs: one close behind another, or two side by side as one creeps past the other. They keep to their own half of the road, so there is always a way through on yours. Hit the first of two close cars and the second runs into it.
+- **Angry drivers.** Hit someone and they shout at you: a "Hey!" when it costs you under 10% health, swearing when it costs more. Pass very close at speed and you may get an "Oi, watch it!" or a "Too close!". **Driver voices** in Settings turns all of this off.
+- **Oncoming traffic** in Settings switches between Off, Light and Busy from the next start. LAN hosts choose it for the room.
+- The cars are in the same places every time you start a given road and day. Best laps and ghosts are kept separately for each traffic setting.
+
+## Photo mode
+
+Pause and choose **Take a photo**. Drag to turn the camera and scroll or pinch to zoom. To move it, use W A S D and Q and E for down and up, drag with the right mouse button or with Shift held, or drag with two fingers on a touchscreen. **Back to the car** resets the view.
+
+## Side roads
+
+Every road has two dirt side roads, marked by a wooden signpost and a gap in the barrier. Turn off, go the long way round and join the road again further on. They cost you time against rivals, and the tyres slide more, but drifts charge 30% faster there, and blue and gold bottles wait along the way. The map shows them in a dashed tan line.
 
 ## Race rules
 
 - Single race lasts three laps. The full day tour combines the original four courses. Time trial lets you chase your best lap.
 - In solo Elimination, the last car drops out every 20 seconds. Stay ahead of the cut seven times to win.
 - Both drivers are protected from damage during car contact and for one second afterward. Hard wall strikes and fast barrel hits otherwise cost up to 8% health per impact. At zero health the car stops for three seconds while the race continues. Repairs restore full health and give you 1.5 seconds of protection to rejoin the pack. Manual recovery cannot skip repairs.
+- A hurt car shows it: scratched paint, dents, cracked glass, a dead headlight, parts that rattle and then fall off, smoke and finally flames. It is only for show and never slows you down.
 - Take turquoise ramps for a straight jump and normal airtime boost. Pink ramps have a raised outer edge that launches a barrel roll. Land it for an extra 25% boost. Orange barrels slow you down when smashed and return after 12 seconds.
 
 ## Publishing
@@ -81,11 +126,15 @@ Pushes to `main` build both files and deploy `dist/` to GitHub Pages. The game r
 ## Development
 
     npm ci
-    npm run build          # produces dist/index.html and dist/long-light.cjs
+    npm run build          # produces dist/index.html, dist/sound and dist/long-light.cjs
     npm run watch          # rebuilds both files on source changes
     npm run lan            # builds and runs the LAN host
 
 The driving model and rival strategy live in `src/physics.js`, shared pickup rules in `src/charges.js` and pass and launch rewards in `src/race.js`.
+Oncoming traffic is in `src/traffic.js` (rules, shared with the LAN host) and `src/traffic-view.js` (how it looks).
+The sounds of passing cars and their horns are timed in `src/passing.js`, what drivers shout is in `src/drivers.js`, and `src/recordings.js` loads every recording once. To add one, put it in `src/sound` and list it in `src/sounds.js`.
+Side roads and shortcuts are laid out in `src/routes.js`, and the finish and arrest scenes are in `src/scene.js`.
+Police chase rules and pursuit driving are in `src/chase.js`, the siren in `src/siren.js`, patrol car looks in `src/police.js`, and car wear and falling parts in `src/car.js`.
 `src/day.js` turns one seed into a day, `src/surface.js` lays out what is on the road for the tyres, the rivals and the picture alike, and `src/rivals.js` holds each driver's habits. The LAN host and the browser build the same day from the same seed, so only the seed is sent.
-Graphics settings per device are in `src/quality.js`. Ambient occlusion and mist are in `src/post.js`, shadows in `src/shadows.js`, reflections in `src/mirror.js` and the shared roughness map in `src/atmos.js`.
+Graphics settings per device are in `src/quality.js`. Ambient occlusion and mist are in `src/post.js`, shadows in `src/shadows.js`, reflections in `src/mirror.js`, the northern lights in `src/aurora.js` and the shared roughness map in `src/atmos.js`.
 `src/main.js` coordinates the game and `src/stage.js` keeps it landscape on touchscreens. Size UI in `cqw` and `cqh`, not `vw` and `vh`, so it stays right when the stage is turned. The LAN browser client is in `src/lan.js`, the WebSocket room logic in `server/server.js` and the authoritative simulation in `server/race.js`.

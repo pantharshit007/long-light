@@ -1,8 +1,11 @@
-// Each output works on its own. The standalone game includes the downloadable
-// host, which serves a compressed copy of the game without another download.
+// The game is one page with its recordings beside it in dist/sound. It includes
+// the downloadable host, a single file that serves a compressed copy of the game
+// and carries the same recordings.
 import esbuild from 'esbuild';
 import fs from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { SOUNDS } from './src/sounds.js';
+import { pack } from './server/pack.js';
 
 const options = { bundle: true, minify: true, write: false, legalComments: 'none', target: 'es2022' };
 
@@ -14,6 +17,7 @@ async function bundle(entry, settings) {
 function gameScript(lan, download = '') {
   return bundle('src/main.js', {
     format: 'esm',
+    loader: { '.webp': 'dataurl' },
     define: { __LAN_HOST__: String(lan), __HOST_DOWNLOAD__: JSON.stringify(download) },
   });
 }
@@ -22,10 +26,13 @@ async function build() {
   const start = performance.now();
   const [lanScript, css] = await Promise.all([
     gameScript(true),
-    bundle('src/style.css', { loader: { '.woff2': 'dataurl' } }),
+    bundle('src/style.css', { loader: { '.woff2': 'dataurl', '.webp': 'dataurl' } }),
   ]);
+  const icon = (file, type) => `data:${type};base64,${fs.readFileSync(`src/art/${file}`).toString('base64')}`;
   const template = fs.readFileSync('src/index.html', 'utf8')
     .replace('/*VERSION*/', JSON.parse(fs.readFileSync('package.json', 'utf8')).version)
+    .replaceAll('/*ICON.PNG*/', icon('icon.png', 'image/png'))
+    .replace('/*ICON.SVG*/', icon('icon.svg', 'image/svg+xml'))
     .replace('/*CSS*/', () => css.trim());
   const render = js => template.replace('/*JS*/', () =>
     js.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--').trim());
@@ -42,8 +49,11 @@ async function build() {
   });
   const standalone = render(await gameScript(false, host));
 
-  fs.mkdirSync('dist', { recursive: true });
-  for (const [file, contents] of [['dist/long-light.cjs', host], ['dist/index.html', standalone]]) {
+  const sounds = Object.fromEntries(SOUNDS.map(name => [name, fs.readFileSync(`src/sound/${name}`)]));
+
+  fs.mkdirSync('dist/sound', { recursive: true });
+  for (const name of SOUNDS) fs.writeFileSync(`dist/sound/${name}`, sounds[name]);
+  for (const [file, contents] of [['dist/long-light.cjs', Buffer.concat(pack(host, sounds).map(part => Buffer.from(part)))], ['dist/index.html', standalone]]) {
     fs.writeFileSync(file, contents);
     console.log(`${file} ${(Buffer.byteLength(contents) / 1024).toFixed(0)} KB`);
   }

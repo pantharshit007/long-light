@@ -15,7 +15,7 @@ export class Surface {
     const N = track.N; this.mid = new Float32Array(N); this.half = new Float32Array(N); this.amt = new Float32Array(N); this.patches = [];
     if (!this.kind) return;
     const r = rng(day.seed * 13 + 5), free = f => !track.gallery[f] && !track.bridge[f] && f > 24 && f < N - 45 &&
-      !track.routes.some(o => f > o.start - 75 && f < o.start + 12) && !this.patches.some(p => Math.abs(p.f - f) * track.ds < 130);
+      !track.routes.some(o => !o.trail && f > o.start - 75 && f < o.start + 12) && !this.patches.some(p => Math.abs(p.f - f) * track.ds < 130);
     /* Rain and frost gather in bends, sand on the straights between them. */
     const spots = []; let k0 = 0;
     for (let i = 0; i < N; i += 3) { const k = Math.abs(track.k[i]); spots.push([i, k]); k0 = Math.max(k0, k); }

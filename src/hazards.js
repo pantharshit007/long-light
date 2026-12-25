@@ -9,6 +9,7 @@ function layout(t) {
   const pickups = layPickups(t, t.course.seed), items = [];
   const count = Math.round(t.length / 360);
   for (const road of t.routes) {
+    if (road.trail) continue;
     const f = road.start, lat = road.lat, p = t.pos(f, lat, {});
     items.push({ kind: 'ramp', route: road.id, bank: road.roll ? -road.side : 0, f, lat, gone: 0,
       x: p.px, y: p.py, z: p.pz, yaw: p.yaw, grade: p.grade, slope: p.slope });
@@ -19,7 +20,8 @@ function layout(t) {
     let best, score = Infinity;
     for (let f = Math.round(center) - 65; f <= center + 65; f += 2) {
       if (f < 70 || f + 65 >= t.N || pickups.some(p => Math.abs(f - p.f) * t.ds < (ramp ? 105 : 46))) continue;
-      if (t.routes.some(r => Math.abs(r.start - f) * t.ds < 140 || Math.abs(r.end - f) * t.ds < 100)) continue;
+      if (t.trails.some(r => Math.abs(r.start + 12 - f) * t.ds < 40 || Math.abs(r.end - 12 - f) * t.ds < 40)) continue;
+      if (t.routes.some(r => !r.trail && (Math.abs(r.start - f) * t.ds < 140 || Math.abs(r.end - f) * t.ds < 100))) continue;
       const lat = (t.line[f] > 0 ? -1 : 1) * (t.W - (ramp ? 2.3 : 1));
       let cost = Math.abs(f - center) * 0.000025;
       for (let j = f - 10; j <= f + (ramp ? 55 : 10); j++) {
@@ -103,6 +105,7 @@ export class Hazards {
     for (const c of cars) {
       if (!c.route || c.out || c.repair) continue;
       const road = c.road;
+      if (road.trail) { if (c.f >= road.end || c.f < road.start) { c.route = 0; c.track.locate(c.x, c.z, c.f, c.r); } continue; }
       if (c.f >= road.end || c.f < road.start || (c.f < road.lip && c.v < 0)) {
         c.route = 0;
         c.track.locate(c.x, c.z, c.f, c.r);

@@ -15,7 +15,7 @@ export class Particles {
         q *= st; e.xy += mat2(c, s, -s, c)*q*aP.w; vW = aP.xyz; gl_Position = projectionMatrix*e; }`,
       fragmentShader: `varying vec2 v; varying vec4 vC; varying vec3 vW; varying vec3 vK; ${PARS} void main(){ float r = length(v); if (r > 1.) discard; float a;
         if (vK.y > .5) { a = pow(1. - r, 2.)*vC.a; gl_FragColor = vec4(vC.rgb*a, 0.); return; }
-        float n = nz(v*.13 + vK.z).r; a = smoothstep(1., .15, r + (n - .5)*1.1)*vC.a; float sh = .72 + .4*smoothstep(-1., 1., v.y + (n - .5)); vec3 c = haze(vC.rgb*sh, vW); gl_FragColor = vec4(c*a, a); }` }));
+        float n = nz(v*.13 + vK.z).r; a = smoothstep(1., .15, r + (n - .5)*1.1)*smoothstep(1., .6, r)*vC.a; float sh = .72 + .4*smoothstep(-1., 1., v.y + (n - .5)); vec3 c = haze(vC.rgb*sh, vW); gl_FragColor = vec4(c*a, a); }` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 20;
   }
   add(o) { if (this.p.length >= this.max) this.p.shift(); this.p.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0.5, grow: 1, life: 1, r: 1, g: 1, b: 1, a: 0.5, drag: 1.5, grav: 0, add: 0, st: 1, rot: Math.random() * 6, seed: Math.random(), t: 0, ...o }); }

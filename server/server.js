@@ -13,10 +13,16 @@ const index = (i, list) => Number.isInteger(i) && list[i] ? i : 0;
 export const addresses = () => Object.values(networkInterfaces()).flat()
   .filter(n => n.family === 'IPv4' && !n.internal).map(n => n.address);
 
-export function createHost(html) {
+/** `sounds` holds the recordings by file name, see pack.js. */
+export function createHost(html, sounds = {}) {
   const rooms = new Map();
   const server = createServer((req, res) => {
-    if (req.method !== 'GET' || req.url.split('?')[0] !== '/') return res.writeHead(404).end();
+    const path = req.url.split('?')[0], name = path.startsWith('/sound/') && path.slice(7);
+    if (req.method === 'GET' && name && Object.hasOwn(sounds, name)) {
+      res.writeHead(200, { 'Content-Type': name.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg', 'Content-Length': sounds[name].length, 'Cache-Control': 'max-age=600' });
+      return res.end(sounds[name]);
+    }
+    if (req.method !== 'GET' || path !== '/') return res.writeHead(404).end();
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(html);
   });
@@ -30,7 +36,7 @@ export function createHost(html) {
   function lobby(room) {
     room.phase = 'lobby';
     room.race = null;
-    broadcast(room, { type: 'room', code: room.code, course: room.course, laps: room.laps, seed: room.seed,
+    broadcast(room, { type: 'room', code: room.code, course: room.course, laps: room.laps, seed: room.seed, traffic: room.traffic,
       players: room.players.map(({ id, name, car, paint, ready }) => ({ id, name, car, paint, ready })) });
   }
   function reset(room, text) {
@@ -64,7 +70,7 @@ export function createHost(html) {
       if (m.type === 'create') {
         let key;
         do { key = code(); } while (rooms.has(key));
-        room = { code: key, players: [], course: 'dusk', laps: 1, seed: 0, phase: 'lobby' };
+        room = { code: key, players: [], course: 'dusk', laps: 1, seed: 0, traffic: index(m.traffic ?? 1, [1, 1, 1]), phase: 'lobby' };
         rooms.set(key, room);
       } else {
         room = rooms.get(m.code);
@@ -96,8 +102,8 @@ export function createHost(html) {
       }
       return;
     }
-    if (m.type === 'setup' && host && courseById(m.course) && [1, 2, 3].includes(m.laps) && validSeed(m.seed ?? 0)) {
-      Object.assign(room, { course: m.course, laps: m.laps, seed: m.seed ?? 0 });
+    if (m.type === 'setup' && host && courseById(m.course) && [1, 2, 3].includes(m.laps) && validSeed(m.seed ?? 0) && [0, 1, 2].includes(m.traffic ?? 0)) {
+      Object.assign(room, { course: m.course, laps: m.laps, seed: m.seed ?? 0, traffic: m.traffic ?? 0 });
       return reset(room);
     }
     if (m.type === 'car') {

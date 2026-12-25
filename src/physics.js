@@ -3,7 +3,7 @@ import { habit } from './rivals.js';
 
 /* Arcade handling. The car has a direction of travel and a direction it is facing; grip keeps them
    together, a drift pulls them apart on purpose and turns harder than grip ever could. */
-const G = 24, ahead = {}, later = {}, near = {};
+const G = 24, ahead = {}, later = {}, near = {}, fork = {};
 /* The player's car grips harder than a rival's: a person on arrow keys has far less finesse than the driver code. */
 const PLAYER_GRIP = 1.3;
 // Faster rivals carry more speed through turns. Expert keeps racing even with a big lead.
@@ -24,7 +24,7 @@ export class Racer {
   get road() { return this.route ? this.track.routes[this.route - 1] : this.track; }
   reset(f, lat) {
     this.route = 0;
-    const p = this.track.pos(f, lat, {}); Object.assign(this, { x: p.px, z: p.pz, y: p.py, vy: 0, dir: p.yaw, yaw: p.yaw, v: 0, kx: 0, kz: 0, steer: 0, slip: 0, drifting: 0, driftTime: 0, driftScore: 0, boost: 2 * BLOCK, boosting: false, air: 0, grounded: true, offroad: false, draft: 0, hit: 0, pitch: 0, roll: 0, squat: 0, spin: 0, stuck: 0, scrape: 0, wrong: 0, wheelspin: 0, groundV: 0, launch: 0, noDrift: 0, surge: 0, loose: 0, bend: 0, level: 0, lit: 0, litT: 0, held: false, health: 100, repair: 0, shield: 0, impactTime: 0, impactCost: 0, stuntRoll: 0, out: 0, slick: 0 });
+    const p = this.track.pos(f, lat, {}); Object.assign(this, { x: p.px, z: p.pz, y: p.py, vy: 0, dir: p.yaw, yaw: p.yaw, v: 0, kx: 0, kz: 0, steer: 0, slip: 0, drifting: 0, driftTime: 0, driftScore: 0, boost: 2 * BLOCK, boosting: false, air: 0, grounded: true, offroad: false, draft: 0, hit: 0, pitch: 0, roll: 0, squat: 0, spin: 0, stuck: 0, scrape: 0, wrong: 0, wheelspin: 0, groundV: 0, launch: 0, noDrift: 0, surge: 0, loose: 0, bend: 0, level: 0, lit: 0, litT: 0, held: false, health: 100, repair: 0, shield: 0, impactTime: 0, impactCost: 0, stuntRoll: 0, tossed: false, whirl: 0, tumble: 0, flip: 0, dented: 0, out: 0, slick: 0 });
     this.f = p.f; this.r = this.track.locate(this.x, this.z, this.f, {}); this.progress = f; this.lap = 0; this.passLock = 0; this.lastDist = this.dist;
     this.contactTime = 0;
     this.pendingImpact = null;
@@ -48,7 +48,7 @@ export class Racer {
     this.pendingImpact = null;
     if (!impact || this.contactTime > 0) return;
     // A single impact can span many substeps. Charge only its strongest impulse.
-    const cost = Math.round(MAX_IMPACT_DAMAGE * clamp(impact.severity) ** 2);
+    const cost = Math.round(MAX_IMPACT_DAMAGE * (this.frail || 1) * clamp(impact.severity) ** 2);
     if (!this.impactTime) this.impactCost = 0;
     this.impactTime = 0.75;
     if (cost <= this.impactCost) return;
@@ -56,7 +56,11 @@ export class Racer {
     this.health -= loss;
     this.events.push(['damage', impact.source, loss]);
     this.impactCost = cost;
-    if (this.health) return;
+    if (!this.health) this.wreck();
+  }
+  /** Out of health. The car stops here until it is repaired. */
+  wreck() {
+    this.fling = [Math.sin(this.dir) * this.v + this.kx, Math.cos(this.dir) * this.v + this.kz];
     this.repair = REPAIR_TIME;
     this.y = this.r.y + 0.06;
     this.grounded = true;
@@ -67,12 +71,32 @@ export class Racer {
     this.endDrift(false);
     this.events.push(['wreck']);
   }
+  /** Straight into something coming the other way: nothing is left of the car, and it goes flying. */
+  crash(vx, vz, vy, side) {
+    this.events.push(['damage', 'Head-on crash', this.health]); this.health = 0; this.wreck();
+    Object.assign(this, { tossed: true, kx: vx, kz: vz, vy, whirl: side * -2.6, tumble: 0, flip: -side * Math.PI * 2, grounded: false });
+  }
+  /** A glancing blow with a set price. */
+  scraped(cost) {
+    const loss = Math.min(this.health, Math.round(cost)); this.health -= loss; this.events.push(['damage', 'Oncoming car', loss]); if (!this.health) this.wreck();
+  }
+  /** Side roads. Beyond the main road's edge, in an opening, the car belongs to the side road; back inside the edge it
+      belongs to the main road again. The two number their samples differently near the ends, so progress follows. */
+  fork() {
+    const main = this.track, r = this.r, lim = main.edge - this.spec.hw - 0.05, move = (id, q) => { this.route = id; let d = q.f - this.f; if (d > main.N / 2) d -= main.N; if (d < -main.N / 2) d += main.N; this.progress += d; this.f = q.f; Object.assign(r, q); };
+    if (this.route) {
+      const t = this.road, s = Math.min(this.f - t.start, t.end - this.f) * t.ds; if (!t.trail || s > 120) return;
+      const n = t.near[clamp(Math.round(this.f), t.start, t.end)], q = main.locate(this.x, this.z, n.f, fork, 8); if (Math.abs(q.lat) <= lim) move(0, q); return;
+    }
+    if (Math.abs(r.lat) <= lim) return; const g = main.gap(r.f, r.lat); if (!g) return;
+    const q = g[0].locate(this.x, this.z, g[1], fork, 12); if (Math.abs(q.lat) < g[0].edgeAt(q.f) - this.spec.hw + 0.5) { move(g[0].id, q); this.events.push(['trail', g[0].id]); }
+  }
   /** Put the car back on the road without touching its race progress. */
   recover() {
     if (this.repair || this.out) return;
-    if (this.route && this.f < this.road.lip) this.route = 0;
+    if (this.route && !this.road.trail && this.f < this.road.lip) this.route = 0;
     const p = this.road.pos(this.f, clamp(this.r.lat, -3, 3), {}); Object.assign(this, { x: p.px, z: p.pz, y: p.py + 0.6, vy: 0, dir: p.yaw, yaw: p.yaw, v: 12, kx: 0, kz: 0, slip: 0, drifting: 0, driftTime: 0, driftScore: 0, noDrift: 0, surge: 0, stuck: 0, grounded: false,
-      air: 0, groundV: 0, steer: 0, roll: 0, pitch: 0, stuntRoll: 0, wrong: 0 });
+      air: 0, groundV: 0, steer: 0, roll: 0, pitch: 0, stuntRoll: 0, wrong: 0, tossed: false, tumble: 0, flip: 0, whirl: 0 });
     this.road.locate(this.x, this.z, this.f, this.r);
     this.rememberPosition();
   }
@@ -112,18 +136,20 @@ export class Racer {
   guide(w, dt) {
     const t = this.road, a = t.sample(this.r.f + this.v * 0.2 / t.ds, near), u = this.steer, go = smooth(12, 30, this.v), off = wrapPi(this.dir - a.yaw); if (Math.abs(off) > 1) return;
     const want = a.k * this.v + clamp(off * 1.5, -0.5, 0.5) * (1 - Math.abs(u)), against = want * u < 0 ? 1 - Math.min(1, Math.abs(u) * 1.4) : 1; this.dir -= clamp(want, -w, w) * 0.55 * against * go * dt;
-    const room = t.edge - this.spec.hw - Math.abs(this.r.lat), sd = Math.sign(this.r.lat), out = Math.sin(wrapPi(this.r.yaw - this.dir)) * sd; if (out > 0) { const eta = room / Math.max(1, out * this.v); if (eta < 0.7) this.dir += sd * w * 0.75 * (1 - eta / 0.7) * go * dt; }
+    const sd = Math.sign(this.r.lat); if (!this.route && (t.gap(this.r.f, sd) || t.gap(this.r.f + this.v * 0.6 / t.ds, sd))) return; /* turning off is allowed */
+    const room = t.edgeAt(this.r.f) - this.spec.hw - Math.abs(this.r.lat), out = Math.sin(wrapPi(this.r.yaw - this.dir)) * sd; if (out > 0) { const eta = room / Math.max(1, out * this.v); if (eta < 0.7) this.dir += sd * w * 0.75 * (1 - eta / 0.7) * go * dt; }
   }
   step(dt, live, assist = 1) {
-    const s = this.spec, t = this.road, I = this.input, r = this.r, on = live ? 1 : 0; let thr = I.throttle * on, brk = I.brake * on;
+    const s = this.spec, I = this.input, r = this.r, on = live ? 1 : 0; let thr = I.throttle * on, brk = I.brake * on, t = this.road;
     if (this.out) return;
     this.contactTime = Math.max(0, this.contactTime - dt);
     this.impactTime = Math.max(0, this.impactTime - dt);
-    this.shield = Math.max(0, this.shield - dt);
+    this.shield = Math.max(0, this.shield - dt); this.knockT = Math.max(0, (this.knockT || 0) - dt);
     if (this.repair > 0) {
       this.held = I.boost;
       I.boostPresses = 0;
       this.repair -= dt;
+      if (this.tossed) thrown(this, this.road, dt);
       if (this.repair < 1e-8) {
         this.repair = 0;
         this.health = 100;
@@ -152,7 +178,8 @@ export class Racer {
     const off = Math.max(0, Math.abs(r.lat) - t.W + 0.4); this.offroad = off > 0.5 && this.grounded;
     let vm = s.vmax * assist * (1 + this.draft * 0.06) * B.vm * (this.surge > 0 ? 1.05 : 1), acc = s.acc * B.acc * (1 + this.draft * 0.12) * (this.launch > 0 ? 1.7 : 1) * (this.surge > 0 ? 1.5 : 1);
     // What is on the road here: water, ice or sand. Upper roads are swept clean.
-    const sf = this.route || !this.grounded ? null : t.surface, slick = this.slick = sf?.kind ? sf.at(r.f, r.lat) : 0, hold = slick ? 1 - (1 - sf.kind.grip) * slick : 1;
+    const sf = this.route || !this.grounded ? null : t.surface, slick = this.slick = sf?.kind ? sf.at(r.f, r.lat) : 0, dirt = t.trail && this.grounded, hold = dirt ? 0.88 : slick ? 1 - (1 - sf.kind.grip) * slick : 1;
+    if (dirt) { vm *= 0.95; acc *= 0.96; }
     if (slick) { vm *= 1 - sf.kind.drag * slick; if (!this.boosting) acc *= lerp(1, hold, 0.5); }
     if (this.offroad) { vm *= this.boosting ? 0.86 : 0.62; acc *= 0.8; }
     if (this.grounded) {
@@ -179,7 +206,7 @@ export class Racer {
       const keep = 0.36 * (Math.abs(I.steer) < 0.15 ? bend : 1), ang = (u > 0 ? lerp(keep, 0.64, u) : lerp(keep, -0.24, -u)) * lerp(0.75, 1, smooth(15, 42, this.v));
       this.slip = damp(this.slip, d * ang, u < -0.2 ? 6 : 7, dt); this.driftTime += dt; this.v -= this.v * (0.03 + (I.drift ? 0.13 : 0.08) * Math.abs(this.slip)) * dt;
       if (this.slip * d < -0.02 && u < -0.3) { if (I.drift) this.drifting = -d; else this.endDrift(true); } else if (this.driftTime > 0.8 && Math.abs(this.slip) < 0.06 && Math.abs(I.steer) < 0.15) this.endDrift(true);
-      const gain = Math.abs(this.slip) * this.v * dt; this.driftScore += gain * 6; this.boost = Math.min(1, this.boost + gain * 0.0118 * (this.boosting ? 0.35 : 1) * (slick ? lerp(1, sf.kind.reward, slick) : 1));
+      const gain = Math.abs(this.slip) * this.v * dt; this.driftScore += gain * 6; this.boost = Math.min(1, this.boost + gain * 0.0118 * (this.boosting ? 0.35 : 1) * (dirt ? 1.3 : slick ? lerp(1, sf.kind.reward, slick) : 1));
     } else {
       const lat = s.lat * hold * (this.offroad ? 0.62 : 1) * (this.ai ? this.grip : PLAYER_GRIP), low = smooth(0, 7, spd), w = Math.min(2.1, lat / Math.max(spd, 6)) * low; this.dir -= this.steer * w * fwd * dt * ctl; if (!this.ai && this.help && fwd > 0) this.guide(w, dt * ctl); this.slip = damp(this.slip, this.steer * 0.085 * smooth(10, 40, spd), this.grounded ? 6.5 : 1, dt);
       if (Math.abs(this.steer) > 0.6 && spd > 48) this.v -= Math.abs(this.steer) * 2.6 * dt;
@@ -189,15 +216,16 @@ export class Racer {
     this.rememberPosition();
     this.kx *= Math.exp(-4.2 * dt); this.kz *= Math.exp(-4.2 * dt); const vx = Math.sin(this.dir) * this.v + this.kx, vz = Math.cos(this.dir) * this.v + this.kz; this.x += vx * dt; this.z += vz * dt;
     const pf = this.f; t.locate(this.x, this.z, pf, r, 5); this.f = r.f; let df = r.f - pf; if (df > t.N / 2) df -= t.N; if (df < -t.N / 2) df += t.N; this.progress += df;
+    if (this.track.trails.length) { this.fork(); t = this.road; }
     /* barriers */
-    const lim = t.edge - s.hw - 0.05; this.scrape = damp(this.scrape, 0, 9, dt);
+    const lim = t.edgeAt(r.f) - s.hw - 0.05; this.scrape = damp(this.scrape, 0, 9, dt);
     if (Math.abs(r.lat) > lim) {
       const sd = Math.sign(r.lat), out = (vx * r.rx + vz * r.rz) * sd; this.x -= r.rx * (r.lat - sd * lim); this.z -= r.rz * (r.lat - sd * lim); r.lat = sd * lim;
       if (out > 0) { const along = vx * r.tx + vz * r.tz, hit = clamp(out / 26); const soft = this.ai ? 1 : 0.55; this.kx = -r.rx * sd * out * 0.22; this.kz = -r.rz * sd * out * 0.22; this.v = Math.abs(along) * (1 - 0.42 * hit * soft) * fwd * (1 - 0.35 * dt); if (Math.abs(along) > 2) { const a = along >= 0 ? r.yaw : r.yaw + Math.PI; const aim = (fwd > 0 ? a : a + Math.PI) + sd * 0.035 * 1; this.dir += wrapPi(aim - this.dir) * clamp(0.25 + dt * 6); } else this.v *= 0.5; if (out > 5) { this.hit = Math.max(this.hit, hit); this.events.push(['wall', hit, sd]); if (live) this.recordImpact(hit, 'Wall'); if (hit > 0.3 && this.drifting) { this.endDrift(false); this.noDrift = 0.3; } } this.scrape = Math.max(this.scrape, clamp(Math.abs(this.v) / 40)); }
     }
     /* height: follow the road, leave it over crests */
     const overGap = this.route && this.f < t.lip;
-    const gy = r.y0 + r.lat * r.slope + (Math.abs(r.lat) < t.W ? 0.06 - 0.035 * Math.abs(r.lat) / t.W : 0.025 - (Math.abs(r.lat) - t.W) * 0.045), gv = (r.grade * Math.cos(this.dir - r.yaw) + r.slope * -Math.sin(this.dir - r.yaw)) * this.v;
+    const gy = r.y0 + r.lat * r.slope + (t.trail ? 0.02 : Math.abs(r.lat) < t.W ? 0.06 - 0.035 * Math.abs(r.lat) / t.W : 0.025 - (Math.abs(r.lat) - t.W) * 0.045), gv = (r.grade * Math.cos(this.dir - r.yaw) + r.slope * -Math.sin(this.dir - r.yaw)) * this.v;
     if (this.grounded) { const drop = this.groundV - G * dt; if (this.vy > 1) { this.grounded = false; this.y += this.vy * dt; this.air = 0; } else if (gv < drop - 0.0012 * this.v && this.v > 34 && this.groundV > 0.4) { this.vy = this.groundV * 1.05; this.grounded = false; this.air = 0; } else { this.y = gy; this.vy = 0; } this.groundV = gv; }
     else { this.vy -= G * dt; this.y += this.vy * dt; this.air += dt; if (!overGap && this.y <= gy) { const slam = gv - this.vy; this.y = gy; this.grounded = true; this.groundV = gv; this.vy = 0; if (this.air > 0.22) { this.squat = Math.min(0.13, slam * 0.012); this.events.push(['land', slam, this.air]); if (this.air > 0.45) this.boost = Math.min(1, this.boost + this.air * 0.12); } } }
     this.squat = damp(this.squat, 0, 7, dt); this.hit = damp(this.hit, 0, 5, dt); this.spin += this.v * dt / s.R;
@@ -208,15 +236,46 @@ export class Racer {
   }
 }
 
+/** A wreck in the air and on the ground: it flies, tumbles, slides, bounces off the barriers and settles. */
+export function thrown(b, t, h) {
+  b.vy -= G * h; b.x += b.kx * h; b.z += b.kz * h; b.y += b.vy * h; const e = Math.exp(-(b.y > b.r.y + 0.2 ? 0.3 : 1.7) * h); b.kx *= e; b.kz *= e; b.whirl *= e; b.yaw += b.whirl * h;
+  const was = b.f; t.locate(b.x, b.z, b.f, b.r, 5); b.f = b.r.f; if (b.progress != null) b.progress += mod(b.f - was + t.N / 2, t.N) - t.N / 2;
+  const lim = t.edgeAt(b.f) - 1.6; if (Math.abs(b.r.lat) > lim) { const o = b.r.lat - Math.sign(b.r.lat) * lim; b.x -= b.r.rx * o; b.z -= b.r.rz * o; const n = b.kx * b.r.rx + b.kz * b.r.rz; b.kx -= 1.4 * n * b.r.rx; b.kz -= 1.4 * n * b.r.rz; b.r.lat -= o; }
+  const y = b.r.y0 + b.r.lat * b.r.slope + 0.04; if (b.y < y) { b.y = y; b.vy = b.vy < -4 ? -b.vy * 0.25 : 0; } b.roll = damp(b.roll, 0, 3, h); b.tumble = damp(b.tumble, b.flip, 2.6, h); if (Math.abs(b.flip - b.tumble) < 0.05) b.tumble = b.flip;
+}
+
+/** Change a car's velocity by an amount on the map: what lies along its nose changes its speed, the rest slides it. */
+export function kick(c, dx, dz) {
+  const fx = Math.sin(c.dir), fz = Math.cos(c.dir), along = dx * fx + dz * fz, v = Math.max(c.v + along, Math.min(c.v, -6)), used = v - c.v; c.v = v; c.kx += dx - fx * along; c.kz += dz - fz * along; return used;
+}
+/** A car drives into a wreck `b`, `hw` half as wide and `L` long. The wreck is shoved out of the way, and the driver
+    loses some speed but no health. Returns how hard they met. */
+export function shunt(c, b, hw, L, mass = 1) {
+  const reach = (c.spec.L + L) / 2 + 1; if (Math.abs(c.y - b.y) > 1.5 || (c.x - b.x) ** 2 + (c.z - b.z) ** 2 > reach * reach) return 0;
+  const cs = Math.sin(c.yaw), cc = Math.cos(c.yaw), bs = Math.sin(b.yaw), bc = Math.cos(b.yaw), R = c.spec.hw + hw; let deep = 0, nx = 0, nz = 0;
+  for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) { const u = i * (c.spec.L / 2 - c.spec.hw), w = j * (L / 2 - hw), x = c.x + cs * u - b.x - bs * w, z = c.z + cc * u - b.z - bc * w, d = Math.hypot(x, z); if (R - d > deep) { deep = R - d; nx = d ? x / d : -cs; nz = d ? z / d : -cc; } }
+  if (!deep) return 0; if (!b.tossed) Object.assign(b, { tossed: true, kx: 0, kz: 0, vy: 0, whirl: 0, tumble: 0, flip: 0 });
+  c.x += nx * deep * 0.25; c.z += nz * deep * 0.25; b.x -= nx * deep * 0.75; b.z -= nz * deep * 0.75;
+  const vx = Math.sin(c.dir) * c.v + c.kx, vz = Math.cos(c.dir) * c.v + c.kz, into = -((vx - b.kx) * nx + (vz - b.kz) * nz); if (into <= 0) return 0;
+  const m = mass * 0.35, j = into * 1.1 / (0.8 + 1 / m), side = Math.sign((b.x - c.x) * cc - (b.z - c.z) * cs) || 1, off = into * 0.3 + 0.5; // it slides well, and always off to the side it was hit on
+  kick(c, nx * j * 0.8, nz * j * 0.8); b.kx += -nx * j / m + cc * side * off; b.kz += -nz * j / m - cs * side * off; b.whirl = clamp((b.whirl || 0) + side * into * 0.05, -4, 4);
+  return into;
+}
+/** The noise of it, once per knock. */
+export const knocked = (c, hit) => { if (hit > 2 && !(c.knockT > 0)) { c.knockT = 0.5; c.events.push(['shunt', clamp(hit / 40, 0.1, 1)]); } };
+
 /** Push overlapping cars apart along the shallow side. */
 export function collide(cars, onHit) {
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
-    const a = cars[i], b = cars[j], dx = b.x - a.x, dz = b.z - a.z; if (a.ghosted || b.ghosted || dx * dx + dz * dz > 30 || Math.abs(a.y - b.y) > 1.6) continue;
+    const a = cars[i], b = cars[j], dx = b.x - a.x, dz = b.z - a.z;
+    if ((a.repair > 0) !== (b.repair > 0)) { const [c, w] = a.repair > 0 ? [b, a] : [a, b]; if (!c.out && !w.out && !w.left && c.route === w.route) knocked(c, shunt(c, w, w.spec.hw, w.spec.L)); continue; }
+    if (a.ghosted || b.ghosted || dx * dx + dz * dz > 30 || Math.abs(a.y - b.y) > 1.6) continue;
     const yaw = a.yaw + wrapPi(b.yaw - a.yaw) / 2, fx = Math.sin(yaw), fz = Math.cos(yaw), lon = dx * fx + dz * fz, lat = -dx * fz + dz * fx, w = a.spec.hw + b.spec.hw + 0.04, l = (a.spec.L + b.spec.L) / 2 * 0.98, pw = w - Math.abs(lat), pl = l - Math.abs(lon);
     if (pw <= 0 || pl <= 0) continue;
     // Even a quiet nudge can slide a car into a barrier. Protect both drivers
     // without ghosting them or disabling steering, pickups or ramp jumps.
-    a.contactTime = b.contactTime = CONTACT_GRACE;
+    // Police mean to hit you, so a chase has no such protection.
+    if (!a.rough || !b.rough) a.contactTime = b.contactTime = CONTACT_GRACE;
     const ma = a.ai ? 1 : 1.25, mb = b.ai ? 1 : 1.25, ka = mb / (ma + mb), kb = ma / (ma + mb);
     if (pw < pl * 0.6) { const sd = Math.sign(lat) || 1, nx = -fz * sd, nz = fx * sd, push = pw + 0.01; a.x -= nx * push * ka; a.z -= nz * push * ka; b.x += nx * push * kb; b.z += nz * push * kb; const va = (Math.sin(a.dir) * a.v + a.kx) * nx + (Math.cos(a.dir) * a.v + a.kz) * nz, vb = (Math.sin(b.dir) * b.v + b.kx) * nx + (Math.cos(b.dir) * b.v + b.kz) * nz, rel = va - vb; if (rel > 0) { const im = rel * 0.75 + 0.6; a.kx -= nx * im * ka; a.kz -= nz * im * ka; b.kx += nx * im * kb; b.kz += nz * im * kb; if (rel > 1.5) onHit(a, b, clamp(rel / 14)); } }
     else { const sd = Math.sign(lon) || 1, push = pl + 0.01; a.x -= fx * sd * push * ka; a.z -= fz * sd * push * ka; b.x += fx * sd * push * kb; b.z += fz * sd * push * kb; const [back, front] = sd > 0 ? [a, b] : [b, a], rel = back.v - front.v; if (rel > 0) { const im = rel * 0.62; back.v -= im * 0.72; front.v += im * 0.6; if (rel > 2) onHit(a, b, clamp(rel / 16)); } }
@@ -266,12 +325,13 @@ export class Driver {
     const t = c.road, I = c.input, H = habit(this, c, this.laps); this.t += dt; const ahead = 5 + c.v * 0.42; t.sample(c.f + ahead / t.ds, q);
     /* pick a side to pass on */
     let want = 0; const fx = Math.sin(c.dir), fz = Math.cos(c.dir); let lift = 1;
-    for (const o of cars) { if (o === c || o.ghosted || o.route !== c.route) continue; const dx = o.x - c.x, dz = o.z - c.z, lon = dx * fx + dz * fz, lat = -dx * fz + dz * fx; if (lon > -4.5 && lon < 8 + Math.max(0, c.v - o.v) * 1.6 && Math.abs(lat) < 2.9) { const room = o.r.lat > 0 ? -1 : 1; if (lon > 3.6) { want += room * 3.4; if (lon < 9 && Math.abs(lat) < 1.6 && c.v > o.v) lift = Math.min(lift, 0.6); } else want -= Math.sign(lat || 1) * 1.8; } }
+    for (const o of cars) { if (o === c || (o.ghosted && !(o.repair > 0 && !o.out)) || o.route !== c.route) continue; const dx = o.x - c.x, dz = o.z - c.z, lon = dx * fx + dz * fz, lat = -dx * fz + dz * fx; if (lon > -4.5 && lon < 8 + Math.max(0, c.v - o.v) * 1.6 && Math.abs(lat) < 2.9) { const room = o.r.lat > 0 ? -1 : 1; if (lon > 3.6) { want += room * 3.4; if (lon < 9 && Math.abs(lat) < 1.6 && c.v > o.v) lift = Math.min(lift, 0.6); } else want -= Math.sign(lat || 1) * 1.8; } }
     this.off = damp(this.off, clamp(want, -4.5, 4.5), 1.8, dt); const wob = Math.sin(this.t * 0.6 + this.ph) * 0.5, cover = H?.covers ? this.cover(c, cars, q.k) : 0;
     const line = clamp(q.line * 0.92 + cover + this.bias * (1 - Math.min(1, Math.abs(q.k) * 45)) + this.off + wob, -t.W + 1.4, t.W - 1.4);
     let lane = want || Math.abs(this.off) > 0.6 ? line : this.pickupLane(c, cars, pickups, line, q.k);
     // Split the field between roads, alternating preferred forks each lap.
     if (!c.route && !want) for (const fork of t.routes) {
+      if (fork.trail) continue;
       const gap = (fork.start - c.f) * t.ds;
       if (gap < 0 || gap > 190) continue;
       const take = H?.forks || (Math.floor(this.ph * 10) + fork.id + Math.floor(c.progress / t.N)) % 2 === 0;
@@ -289,10 +349,12 @@ export class Driver {
     } else this.dodge = null;
     this.sway = damp(this.sway || 0, this.dodge != null ? 1 : 0, 2.2, dt); if (this.dodge != null) this.aim = this.dodge;
     if (this.sway > 0.02) lane = lerp(lane, this.aim, this.sway);
+    let wide = 0; if (c.track.traffic) { const free = c.track.traffic.clear(c, lane); wide = free - lane; lane = free; }
     const tx = q.x + q.rx * lane, tz = q.z + q.rz * lane, err = wrapPi(Math.atan2(tx - c.x, tz - c.z) - c.dir);
     I.steer = clamp(-err * 5.2, -1, 1); t.sample(c.f + c.v * 0.16 / t.ds, q); let cap = q.vmax * (this.skill + (H?.skill || 0)) * this.nerve * Math.sqrt(c.spec.lat * c.grip / 28) * target;
     if (sf?.kind) cap = Math.min(cap, sf.limit(c, H?.slick || 1) * this.skill * this.nerve * Math.sqrt(c.spec.lat * c.grip / 28) * target);
     if (H?.err) cap *= 1.09;
+    if (wide > 0.5) { let k = 0; for (let j = 0; j < 90; j += 15) k = Math.max(k, Math.abs(t.k[mod(Math.round(c.f + j / t.ds), t.N)])); cap *= 1 - Math.min(0.2, wide * 0.045) * smooth(0.004, 0.012, k); } // off the racing line to let someone by, so the bend is tighter
     const slack = 1.2 + (H?.late || 0); I.brake = c.v > cap + slack ? clamp((c.v - cap) / 7) : 0; I.throttle = I.brake ? 0 : c.v > cap ? 0.25 : lift; I.drift = false;
     // Tap once on a straight and time a second tap for the target block.
     t.sample(c.f + (20 + c.v * 0.85) / t.ds, q);

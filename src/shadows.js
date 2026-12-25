@@ -6,8 +6,8 @@ import * as THREE from 'three';
    A light with a shadow radius above 3 gets this; anything smaller keeps the cheap five-tap filter. */
 const NEAR = '(2.6/419.)'; // metres between the two questions, in units of the sun camera's 1-420 m range
 const TAPS = `
-  float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2, small = 0., high = 0., wide = 0.;
-  bool soft = shadowRadius > 3.; float rs = soft ? 1.7 : shadowRadius;
+  bool soft = shadowRadius > 3.; float rs = soft ? 1.7 : shadowRadius, small = 0., high = 0., wide = 0.;
+  float phi = soft ? interleavedGradientNoise( gl_FragCoord.xy ) * 1.4 : .6; // the small filter is smooth by itself; noise only drew a weave on snow
   for ( int i = 0; i < 5; i ++ ) small += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 5, phi ) * rs * texelSize, shadowCoord.z ) );
   shadow = small * .2;
   if ( soft ) {

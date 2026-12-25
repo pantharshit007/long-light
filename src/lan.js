@@ -7,7 +7,9 @@ import { setStartLights } from './road.js';
 import { $, store, fmtTime } from './ui.js';
 import { stage } from './stage.js';
 import { clamp, lerp } from './util.js';
-import { describe, makeDay, shuffle, today } from './day.js';
+import { SOUNDS } from './sounds.js';
+import { pack } from '../server/pack.js';
+import { describe, makeDay, otherSky, today } from './day.js';
 
 function label(tag, text) {
   const e = document.createElement(tag);
@@ -33,8 +35,11 @@ export class Lan {
     $('#lanForm').hidden = !__LAN_HOST__;
     if (!__LAN_HOST__) {
       $('#downloadHost').onclick = async () => {
-        const filename = 'long-light.cjs', data = new Blob([__HOST_DOWNLOAD__], { type: 'application/octet-stream' });
+        const filename = 'long-light.cjs';
         try {
+          const files = await Promise.all(SOUNDS.map(name => fetch('sound/' + name).then(async r => r.ok && [name, new Uint8Array(await r.arrayBuffer())]).catch(() => {}))); // without them that host uses the plain sounds
+          const data = new Blob(pack(__HOST_DOWNLOAD__, Object.fromEntries(files.filter(Boolean))), { type: 'application/octet-stream' });
+          const lost = files.filter(f => !f).length; this.error(lost ? `Saved without ${lost === SOUNDS.length ? 'its' : lost + ' of its'} recorded sounds. Download it from the website to get them all.` : '');
           if (game.files) return await game.files.save({ filename, data });
           const a = document.createElement('a');
           a.href = URL.createObjectURL(data);
@@ -54,7 +59,8 @@ export class Lan {
     $('#lanForm').onsubmit = e => { e.preventDefault(); this.connect(); };
     this.routes = choices('#routes', COURSES.map(c => c.word), i => this.setup({ course: COURSES[i].id }));
     this.laps = choices('#laps', ['1 lap', '2 laps', '3 laps'], i => this.setup({ laps: i + 1 }));
-    this.days = choices('#roomDay', ['Classic', 'Today', 'New day'], i => this.setup({ seed: [() => 0, () => today(), shuffle][i]() }));
+    this.days = choices('#roomDay', ['Classic', 'Today', 'New weather'], i => this.setup({ seed: [() => 0, () => today(), () => { const c = courseById(this.room.course); return otherSky(c, makeDay(this.room.seed, c).sky); }][i]() }));
+    this.flow = choices('#roomTraffic', ['No traffic', 'Light traffic', 'Busy traffic'], traffic => this.setup({ traffic }));
     this.cars = choices('#garage', CARS.map(c => c.name), car => this.send('car', { car }));
     this.paints = choices('#colours', LIVERIES.map(() => ''), paint => this.send('car', { car: this.me.car, paint }));
     this.paints.forEach((b, i) => {
@@ -65,7 +71,7 @@ export class Lan {
     $('#ready').onclick = () => { this.game.fill(); this.send(this.host ? 'start' : 'ready'); };
     $('#network').onclick = () => { this.addresses.push(this.addresses.shift()); this.invite(); };
   }
-  setup(change) { const { course, laps, seed } = this.room; this.send('setup', { course, laps, seed, ...change }); }
+  setup(change) { const { course, laps, seed, traffic } = this.room; this.send('setup', { course, laps, seed, traffic, ...change }); }
   error(text) { $('#lanError').textContent = text; }
   open() {
     this.game.ui.show('lan');
@@ -84,8 +90,8 @@ export class Lan {
     $('#connect').disabled = true;
     const ws = this.socket = new WebSocket('ws://' + location.host + '/race');
     ws.onopen = () => {
-      const { car, paint, help } = this.settings;
-      this.send(code ? 'join' : 'create', { name, code, car, paint, help });
+      const { car, paint, help, traffic } = this.settings;
+      this.send(code ? 'join' : 'create', { name, code, car, paint, help, traffic });
     };
     ws.onmessage = e => { if (ws === this.socket) this.receive(JSON.parse(e.data)); };
     ws.onclose = () => {
@@ -124,18 +130,19 @@ export class Lan {
     this.drawRoom();
   }
   drawRoom() {
-    const { course, laps, seed, players, code } = this.room;
+    const { course, laps, seed, players, code, traffic } = this.room;
     this.me = players.find(p => p.id === this.id);
     this.host = players[0] === this.me;
     $('#lanIntro').hidden = true;
     $('#room').hidden = false;
     $('#lan .back').textContent = 'Leave room';
     $('#code').textContent = code;
-    $('#route').textContent = courseById(course).name + ' · ' + laps + (laps === 1 ? ' lap' : ' laps') + (seed ? ' · ' + describe(makeDay(seed, courseById(course))) : '');
-    $('#routes').hidden = $('#laps').hidden = $('#roomDay').hidden = !this.host;
+    $('#route').textContent = courseById(course).name + ' · ' + laps + (laps === 1 ? ' lap' : ' laps') + (seed ? ' · ' + describe(makeDay(seed, courseById(course))) : '') + ['', ' · light traffic', ' · busy traffic'][traffic];
+    $('#routes').hidden = $('#laps').hidden = $('#roomDay').hidden = $('#roomTraffic').hidden = !this.host;
     mark(this.days, seed === 0 ? 0 : seed === today() ? 1 : 2);
     mark(this.routes, COURSES.indexOf(courseById(course)));
     mark(this.laps, laps - 1);
+    mark(this.flow, traffic);
     mark(this.cars, this.me.car);
     mark(this.paints, this.me.paint);
     this.paints.forEach((b, i) => { b.hidden = i !== this.me.paint && this.game.locked(i); b.disabled = players.some(o => o !== this.me && o.paint === i); });
@@ -223,19 +230,12 @@ export class Lan {
     g.introCam = false;
     g.ui.hud(true);
     g.ui.toast('Waiting for drivers', 90000);
-    this.tags = this.room.players.map(p => {
-      const tag = label('span', p.name);
-      tag.style.borderColor = LIVERIES[p.paint].c[0];
-      tag.hidden = true;
-      return tag;
-    });
-    $('#drivers').replaceChildren(...this.tags);
     this.send('loaded');
   }
   menu() {
     const g = this.game;
     if (g.ui.screen !== 'none') return;
-    $('#pause h2').textContent = 'Race in progress';
+    $('#pause h2').textContent = 'Race in progress'; $('#pMission').textContent = '';
     g.input.playing = false;
     g.ui.show('pause');
     this.send('input');
@@ -266,10 +266,12 @@ export class Lan {
     const list = g.world.pickups.list;
     m.broken.forEach((gone, i) => g.world.hazards.items[i].gone = +gone);
     m.gone.forEach((v, i) => list[i].gone = v);
+    if (m.traffic) g.world.track.traffic?.apply(this.prev.traffic, m.traffic, u);
     g.cars.forEach((c, i) => {
       const a = this.prev.cars[i], b = m.cars[i];
       for (const k of motion) c[k] = lerp(a[k], b[k], u);
       if (!b.stuntRoll) c.stuntRoll = 0;
+      if (!b.tumble) c.tumble = 0;
       for (const k of state) c[k] = b[k];
       c.left = b.left;
       c.input.brake = b.brake;
@@ -284,6 +286,7 @@ export class Lan {
       if (!c.left) g.effects(c, i, dt);
       c.events.length = 0;
     });
+    g.others(dt);
     g.order = [...g.cars].sort((a, b) => (a.done ?? Infinity) - (b.done ?? Infinity) || a.left - b.left || b.progress - a.progress);
     g.pos = g.order.indexOf(g.me) + 1;
     const lap = clamp(Math.floor(g.me.progress / g.world.track.N) + 1, 1, this.room.laps);
@@ -298,12 +301,7 @@ export class Lan {
       g.finishNote = msg;
     }
   }
-  labels() {
-    const g = this.game;
-    if (!this.racing) return;
-    g.cars.forEach((c, i) => this.place(this.tags[i], c, 85));
-  }
-  /** Hold a name tag over a car, up to `reach` metres away. */
+  /** Hold a health bar over a car, up to `reach` metres away. */
   place(tag, c, reach) {
     const g = this.game, p = this.point.set(c.x, c.y + 2.35, c.z), distance = p.distanceTo(g.camera.position);
     p.project(g.camera);

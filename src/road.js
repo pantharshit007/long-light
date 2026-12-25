@@ -112,8 +112,9 @@ export function buildRoad(course, t, terrain) {
 
   /* barriers */
   const solid = propMat({ side: THREE.DoubleSide }), metal = propMat({ metalness: 0.75, roughness: 0.38, envMapIntensity: 1, side: THREE.DoubleSide });
-  const strip = (sec, color, m, o = {}) => chunks(t, 12, (a, n) => { for (const sd of [-1, 1]) { const g = paint(sweep(t, a, n, sec.map(([l, h]) => [sd * (E + l), h]), o), color, o.shade); const x = new THREE.Mesh(g, m); x.castShadow = x.receiveShadow = true; group.add(x); } });
-  const each = (gap, off, fn) => { const list = []; const n = Math.round(t.length / gap); for (let i = 0; i < n; i++) for (const sd of [-1, 1]) { const f = i * t.N / n, p = t.pos(f, sd * (E + off), {}); if (!fn || fn(f, sd)) list.push([p.px, p.py, p.pz, p.yaw + (sd > 0 ? Math.PI : 0), 1]); } return list; };
+  const runs = (sd, a, n) => { const out = []; let from = null; for (let i = a; i <= a + n; i++) { const shut = i < a + n && !t.gap(i, sd); if (shut) from ??= i; else if (from != null) { out.push([from, i - from]); from = null; } } return out; }; // side roads leave through gaps
+  const strip = (sec, color, m, o = {}) => chunks(t, 12, (a0, n0) => { for (const sd of [-1, 1]) for (const [a, n] of runs(sd, a0, n0)) { const g = paint(sweep(t, a, n, sec.map(([l, h]) => [sd * (E + l), h]), o), color, o.shade); const x = new THREE.Mesh(g, m); x.castShadow = x.receiveShadow = true; group.add(x); } });
+  const each = (gap, off, fn) => { const list = []; const n = Math.round(t.length / gap); for (let i = 0; i < n; i++) for (const sd of [-1, 1]) { const f = i * t.N / n, p = t.pos(f, sd * (E + off), {}); if (!t.gap(f, sd) && (!fn || fn(f, sd))) list.push([p.px, p.py, p.pz, p.yaw + (sd > 0 ? Math.PI : 0), 1]); } return list; };
   const B = course.barrier;
   if (B === 'stone') {
     strip([[0.05, -0.4], [0, 0.72], [0.42, 0.72], [0.42, -1.6]], '#cdb698', solid, { flat: true, step: 2, shade: (x, y, z) => 0.8 + 0.35 * noise(x * 0.7, z * 0.7 + y * 2) });
@@ -138,7 +139,7 @@ export function buildRoad(course, t, terrain) {
   });
   for (const dir of [-1, 1]) {
     const list = []; let last = -99;
-    for (let i = 0; i < t.N; i++) if (t.k[i] * dir > 0.0125 && i - last > 7 && !t.gallery[i]) { last = i; const p = t.pos(i, -dir * (E + 1.1), {}); list.push([p.px, p.py + 1.55, p.pz, p.yaw + Math.PI - dir * 0.35, 1]); }
+    for (let i = 0; i < t.N; i++) if (t.k[i] * dir > 0.0125 && i - last > 7 && !t.gallery[i] && !t.gap(i, -dir)) { last = i; const p = t.pos(i, -dir * (E + 1.1), {}); list.push([p.px, p.py + 1.55, p.pz, p.yaw + Math.PI - dir * 0.35, 1]); }
     if (!list.length) continue;
     const tex = arrow(dir), sm = atmos(new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: course.lamps ? 0.8 : 0.12, roughness: 0.6 }), { key: 'chev' });
     group.add(...instanced(new THREE.BoxGeometry(1.9, 0.95, 0.07), sm, list)); group.add(...instanced(box(0.09, 1.6, 0.09, '#5a5457', 0, -1.1, -0.06), solid, list));
@@ -175,7 +176,7 @@ export function buildRoad(course, t, terrain) {
   /* road lamps */
   if (course.lamps) {
     const list = [], n = Math.round(t.length / lampGap); group.userData.lamps = [];
-    for (let i = 0; i < n; i++) { const sd = i % 2 ? 1 : -1, f = (i + 0.5) * t.N / n, p = t.pos(f, sd * (E + 0.6), {}); if (t.gallery[Math.floor(f)]) continue; list.push([p.px, p.py, p.pz, p.yaw + (sd > 0 ? Math.PI : 0), 1]); const q = t.pos(f, sd * (E - 2), {}); group.userData.lamps.push([q.px, q.py + 6.6, q.pz]); }
+    for (let i = 0; i < n; i++) { const sd = i % 2 ? 1 : -1, f = (i + 0.5) * t.N / n, p = t.pos(f, sd * (E + 0.6), {}); if (t.gallery[Math.floor(f)] || t.gap(f, sd)) continue; list.push([p.px, p.py, p.pz, p.yaw + (sd > 0 ? Math.PI : 0), 1]); const q = t.pos(f, sd * (E - 2), {}); group.userData.lamps.push([q.px, q.py + 6.6, q.pz]); }
     group.add(...instanced(merge([cyl(0.07, 0.12, 7.4, 8, '#3a4450', 0, 3.3, 0), box(2.6, 0.1, 0.12, '#3a4450', -1.2, 7, 0), box(0.9, 0.12, 0.34, '#3a4450', -2.3, 6.95, 0), box(0.76, 0.05, 0.26, new THREE.Color(16, 8.6, 3.6), -2.3, 6.87, 0)]), solid, list, true, 3));
     const cone = new THREE.ConeGeometry(4.6, 7, 24, 1, true); cone.translate(-2.3, 3.4, 0);
     const cm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, premultipliedAlpha: true, side: THREE.DoubleSide, vertexShader: 'varying float h; varying float f; void main(){ h = position.y/7.; vec4 w = modelMatrix*instanceMatrix*vec4(position, 1.); vec3 n = normalize(mat3(instanceMatrix)*normal); f = abs(dot(n, normalize(cameraPosition - w.xyz))); f *= smoothstep(260., 60., distance(cameraPosition, w.xyz)); gl_Position = projectionMatrix*viewMatrix*w; }', fragmentShader: 'varying float h; varying float f; void main(){ gl_FragColor = vec4(vec3(1., .62, .3)*pow(max(h, 0.), 2.2)*f*f*.32, 0.); }' });
