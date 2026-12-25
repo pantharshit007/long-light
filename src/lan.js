@@ -237,7 +237,7 @@ export class Lan {
   menu() {
     const g = this.game;
     if (g.ui.screen !== 'none') return;
-    $('#pause h2').textContent = 'Race in progress';
+    $('#pause h2').textContent = 'Race in progress'; $('#pMission').textContent = '';
     g.input.playing = false;
     g.ui.show('pause');
     this.send('input');

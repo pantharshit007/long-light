@@ -96,7 +96,7 @@ Cars, vans and trucks come the other way in the left-hand lane, in every mode an
 
 ## Photo mode
 
-Pause and choose **Photo mode**. Drag to turn the camera and scroll or pinch to zoom. To move it, use W A S D and Q and E for down and up, drag with the right mouse button or with Shift held, or drag with two fingers on a touchscreen. **Back to the car** resets the view.
+Pause and choose **Take a photo**. Drag to turn the camera and scroll or pinch to zoom. To move it, use W A S D and Q and E for down and up, drag with the right mouse button or with Shift held, or drag with two fingers on a touchscreen. **Back to the car** resets the view.
 
 ## Side roads
 

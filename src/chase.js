@@ -164,7 +164,7 @@ export class Chase {
       } else if (gap < -LOST || gap > LOST || (along < -4 && gap > 70)) c.out = 1; // someone else picks it up from here
     }
     for (const b of this.blockers) { if (b.tossed) b.repair = 3; if (!b.out && (b.progress - me.progress) * t.ds < -70) b.out = 1; }
-    const on = this.active; this.near = on.length ? Math.min(...on.map(c => Math.abs(c.dist - me.dist))) : Infinity;
+    const on = this.active; this.near = on.length ? Math.min(...on.map(c => Math.max(Math.abs(c.dist - me.dist), Math.hypot(c.x - me.x, c.z - me.z)))) : Infinity; // along the road, or straight across from a side road
     /* a dodged roadblock, an upper road or a side road leaves them scrambling for a while */
     this.shaken = Math.max(0, this.shaken - dt); if (me.route && this.time - (this.pathT ?? -9) > 3) { const dirt = me.road.trail; this.shake(dirt ? 0.55 : 1); this.tell('shake', dirt ? 'Off the road. Some of them missed the turning' : 'They missed the ramp'); } if (me.route) this.pathT = this.time;
     /* out of reach */

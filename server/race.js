@@ -66,8 +66,8 @@ export class Race {
     this.time += STEP;
     if (this.time < 0) return;
     this.track.surface.age(this.time);
-    // Coast beyond the finish, out of contact with cars still racing.
-    for (const c of this.cars) if (c.done != null && c.v > 0) c.step(STEP, false);
+    // Coast beyond the finish, out of contact with cars still racing. A wreck that slid over the line is repaired first.
+    for (const c of this.cars) if (c.done != null && (c.v > 0 || c.repair > 0)) c.step(STEP, false);
     const active = this.cars.filter(c => c.done == null && !c.left);
     for (const c of active) {
       if (this.time - c.lastInput > 0.6) {

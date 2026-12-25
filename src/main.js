@@ -188,7 +188,7 @@ class Game {
     if (this.arrest) { this.director(dt); if (this.arrest) { this.arrest.step(dt); this.cars.forEach((c, i) => { c.events.length = 0; if (!c.out) this.smoulder(c, c.spec, c === this.me, dt); }); } return; }
     const running = this.running = racing && this.phase === 'race'; if (racing) { this.director(dt); if (this.kind !== 'trial') this.world.track.surface.age(this.raceT); } const amount = racing ? PACE[S.skill].rubber : 0, chase = racing ? this.chase : null; if (chase) chase.drive(dt);
     if (!chase) for (const c of cars) { if (c.ai && !c.out) { const gap = racing && me ? c.dist - me.dist : 0, k = racing ? rubber(gap, amount) : 0.9; c.pace = k; c.ai.drive(c, cars, dt, this.live ? k : 1, this.world.pickups.list); if (!this.live) Object.assign(c.input, { throttle: 0, boost: false }); } }
-    if (racing && me && !me.ai) this.input.read(me.input);
+    if (racing && me && !me.ai) this.input.read(me.input); else if (chase?.over === 'away' && me.ai) me.ai.drive(me, chase.active, dt, 1, null);
     if (chase?.over === 'busted') Object.assign(me.input, { throttle: 0, brake: me.v > 1 ? 1 : 0, steer: 0, boost: false, drift: false }); if (chase && !this.live) for (const c of cars) if (c.ai) Object.assign(c.input, { throttle: 0, boost: false });
     const steps = Math.max(1, Math.ceil(dt * 120)), h = dt / steps, moving = chase ? chase.moving : cars; for (let s = 0; s < steps; s++) { if (me) me.help = S.help ? 1 : 0; for (const c of moving) c.step(h, this.live, c.police ? clamp(c.pace || 1, 0.6, 1.3) : c.ai ? clamp(c.pace || 1, 0.93, 1.06) * (racing ? PACE[S.skill].power : 0.8) : 1);
       if (this.live) { this.world.hazards.step(moving, h); this.traffic?.step(moving, h, this.phase !== 'race'); }
@@ -211,7 +211,7 @@ class Game {
       } else if (type === 'down' || type === 'smash' || type === 'dodge') { this.say(text, 1.6); this.gotT = 0.35; this.audio.chime(true); } else if (type !== 'away' && type !== 'busted') { ui.toast(text, type === 'block' ? 2600 : 2000, type === 'block' || type === 'heat'); this.audio.radio(); }
     }
     if (!C.over || was) return;
-    this.phase = 'finish'; this.phaseT = 0; this.slow = 0.35; this.input.playing = false; this.slowT = 0; ui.hud(false); ui.finale(C.over === 'away' ? 'You got away' : 'Busted', C.over === 'away' ? `Bounty ${Math.round(C.bounty).toLocaleString('en')}` : this.me.health ? 'Boxed in' : 'Wrecked', C.over); this.audio.chime(C.over === 'away'); this.film = new Film();
+    this.endHealth = this.me.health; this.phase = 'finish'; this.phaseT = 0; this.slow = 0.35; this.input.playing = false; this.slowT = 0; ui.hud(false); ui.finale(C.over === 'away' ? 'You got away' : 'Busted', C.over === 'away' ? `Bounty ${Math.round(C.bounty).toLocaleString('en')}` : this.me.health ? 'Boxed in' : 'Wrecked', C.over); this.audio.chime(C.over === 'away'); this.film = new Film();
     if (C.over === 'away') { this.me.ai = new Driver(0.8, Math.random); this.me.input.drift = this.me.input.direct = false; }
   }
   /** The tally after a chase. A bounty only counts if you got away with it. */
@@ -219,7 +219,7 @@ class Game {
     this.phase = 'done'; const C = this.chase, id = this.world.course.id, won = C.over === 'away', n = Math.round(C.bounty), all = store.get('bounty', {}), old = all[id] || 0, best = won && n > old; if (best) { all[id] = n; store.set('bounty', all); }
     const row = (k, v, me) => ({ me, cells: ['', k, v] });
     this.ui.results(won ? 'You got away' : 'Busted', won ? `${this.world.course.name}. ${best && old ? 'Your best bounty here' : best ? 'Your first getaway here' : `Best bounty here ${old.toLocaleString('en')}`}.` : `${this.world.course.name}. ${this.me.health ? 'Boxed in' : 'Your car gave out'}, so the bounty is lost.`,
-      [row(won ? 'Bounty' : 'Bounty lost', n.toLocaleString('en'), won), row('Chase', fmtTime(C.time)), row('Top heat', `${C.heat} of 5`), row('Takedowns', C.takedowns), row('Roadblocks beaten', C.dodged + C.smashed), row('Car health left', this.me.health + '%')], 'Next course', true, this.seed !== 0, null, null, C.over); this.ui.show('results');
+      [row(won ? 'Bounty' : 'Bounty lost', n.toLocaleString('en'), won), row('Chase', fmtTime(C.time)), row('Top heat', `${C.heat} of 5`), row('Takedowns', C.takedowns), row('Roadblocks beaten', C.dodged + C.smashed), row('Car health left', this.endHealth + '%')], 'Next course', true, this.seed !== 0, null, null, C.over); this.ui.show('results');
   }
   collect(me, p) {
     if (me === this.me) {

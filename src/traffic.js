@@ -84,18 +84,16 @@ export class Traffic {
     const vx = Math.sin(c.dir) * c.v + c.kx, vz = Math.cos(c.dir) * c.v + c.kz, rel = vx * fx + vz * fz - v.v, side = Math.abs(lat) - K.hw - c.spec.hw * cs - c.spec.L * 0.5 * sn, end = Math.abs(lon) - K.L / 2 - c.spec.L * 0.49 * cs - c.spec.hw * sn;
     if (Math.abs(c.y - v.y) > K.H) return; // jumped clean over it
     const closing = -rel * Math.sign(lon || 1), was = lon - rel * dt;
-    if (side > 0 || end > 0) { if (side > 0 && side < NEAR && was > 0 && lon <= 0 && closing > 32 && c.v > 24 && !c.offroad) { c.boost = Math.min(1, c.boost + 0.1); c.events.push(['near', v.id]); } return; }
-    if (closing > HEAD_ON && side < -0.4) { // square on: both are wrecks
+    if (side > 0 || end > 0) { if (side > 0 && side < NEAR && was > 0 && lon <= 0 && -rel > 32 && c.v > 24 && !c.offroad) { c.boost = Math.min(1, c.boost + 0.1); c.events.push(['near', v.id]); } return; }
+    if (closing > HEAD_ON && side < -0.4 && lon > 0) { // square on, nose to nose: both are wrecks. Running into the back of one is a knock.
       const k = clamp(closing / 85, 0.35, 1), s = Math.sign(lat || 1), m = K.mass;
       c.crash(vx * 0.24 / m ** 0.5 - fz * s * 5 * k, vz * 0.24 / m ** 0.5 + fx * s * 5 * k, 4.5 + 4 * k, s); if (c.police) c.by = c.shoved > 0 ? 'ram' : 'self';
       Object.assign(v, { tossed: true, t: 0, v: 0, kx: vx * 0.5 / m + fz * s * 4 * k, kz: vz * 0.5 / m - fx * s * 4 * k, vy: (4 + 5 * k) / m ** 0.4, whirl: s * (1.5 + 3 * k) / m, tumble: 0, flip: s * Math.PI * (K.mass > 2 ? 0.5 : v.id % 2 ? 1 : 2) });
       c.events.push(['headon', v.id, k]); return;
     }
     // A glancing touch: pushed apart, and it costs you.
-    if (side > end || closing <= HEAD_ON) {
-      if (side > end) { const s = Math.sign(lat || 1), out = -side + 0.02, sx = -fz * s, sz = fx * s; c.x += sx * out; c.z += sz * out; const into = -(vx * sx + vz * sz); if (into > 0) { c.kx += sx * (into * 1.2 + 1); c.kz += sz * (into * 1.2 + 1); } }
-      else { const s = Math.sign(lon || 1), out = -end + 0.02; c.x += fx * s * out; c.z += fz * s * out; if (closing > 0) c.v *= 0.5; }
-    }
+    if (side > end) { const s = Math.sign(lat || 1), out = -side + 0.02, sx = -fz * s, sz = fx * s; c.x += sx * out; c.z += sz * out; const into = -(vx * sx + vz * sz); if (into > 0) { c.kx += sx * (into * 1.2 + 1); c.kz += sz * (into * 1.2 + 1); } }
+    else { const s = Math.sign(lon || 1), out = -end + 0.02; c.x += fx * s * out; c.z += fz * s * out; if (closing > 0) c.v *= 0.5; }
     if (v.bump) return; v.bump = 0.8; const hard = clamp(closing / 70); if (closing > HEAD_ON) { c.v *= 0.9; c.scraped(Math.round(8 + 14 * hard)); } c.events.push(['hit', 0.25 + hard * 0.6], ['scuff', v.id]);
   }
   /** The LAN host sends this, and the players' screens read it back. */

@@ -543,6 +543,9 @@ body.touch #pursuit { left: 52.5%; }
 @container stage (max-width: 760px) { body.touch #pursuit { left: calc(50% + 48px); width: 228px; } body.touch #hud:has(#pursuit[class]:not([class=''])) .clock { right: max(var(--corner), var(--sr)); top: calc(max(var(--top), var(--st)) + 122px); } } /* no room for both along the top */
 #settings.veil { background: color-mix(in srgb, var(--ink) 93%, transparent); }
 #pursuit.bust { background: #4a0c12d9; } #pursuit.bust ol { display: none; } #pursuit.bust u { display: block; }
+/* the photo screen lies over the picture, and drags have to reach the picture */
+body[data-screen=photo] #photo { pointer-events: none; } body[data-screen=photo] :is(#photo .menu, #print) { pointer-events: auto; }
+@container stage (max-height: 560px) and (min-width: 560px) { #pause:has(#pMission:not(:empty)) { display: grid; grid-template-columns: max-content max-content; gap: 14px 9cqw; align-content: start; } #pause h2 { grid-column: 1 / -1; } #pMission { grid-area: 2 / 2; } #pause .menu { grid-area: 2 / 1; } }
 #brief span, #pMission { white-space: pre-line; } #pMission { margin: 0; line-height: 1.5; font-weight: 600; } #pMission:empty { display: none; }
 #cSuns[hidden] { display: none; }
 @container stage (max-height: 560px) and (min-width: 761px) and (max-width: 900px) { .modes button:not(:first-child) svg { display: none; } .modes button { padding-inline: .9em; } } /* six modes on one row */
