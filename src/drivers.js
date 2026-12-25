@@ -15,7 +15,7 @@ export class Drivers {
     const name = mad ? this.angry() : this.mild(), [loud, at] = (mad ? MAD : MILD)[name], b = take(name); if (!b) return;
     if (t < this.until) { this.now.gain.cancelScheduledValues(t); this.now.gain.setTargetAtTime(0, t, 0.02); } // one at a time, but a bad crash cuts off a mere "hey"
     v.said = mad ? 2 : 1; const from = t + (cost >= 60 ? 1.1 : mad ? 0.4 : 0.22), long = b.duration - at, s = c.createBufferSource(), a = c.createGain(), p = c.createStereoPanner?.(), wet = c.createGain(); // after the bang, not under it
-    const low = c.createBiquadFilter(), clear = c.createBiquadFilter(); low.type = 'highpass'; low.frequency.value = 120; clear.type = 'peaking'; clear.frequency.value = 2400; clear.gain.value = 3; // less rumble, more consonants
+    const low = c.createBiquadFilter(), clear = c.createBiquadFilter(); low.type = 'highpass'; low.frequency.value = 120; clear.type = 'peaking'; clear.frequency.value = 2400; clear.gain.value = 2; // less rumble, more consonants
     s.buffer = b; a.gain.setValueAtTime(loud, from); a.gain.linearRampToValueAtTime(loud * (cost >= 60 ? 0.95 : 0.8), from + long); s.connect(low); low.connect(clear); clear.connect(a); // they fall behind
     if (p) { p.pan.value = clamp(pan, -0.6, 0.6); a.connect(p); p.connect(out); } else a.connect(out); wet.gain.value = 0.12; a.connect(wet); wet.connect(rev);
     s.start(from, at); this.now = a; this.src = s; this.mad = mad; this.from = from; this.until = from + long + 0.15; return name;

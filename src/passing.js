@@ -61,7 +61,7 @@ export class Passing {
   }
   /** Play from `at` seconds into the recording, fading over from wherever it was. */
   #cue(s, at) {
-    const x = this.ctx, t = x.currentTime, src = x.createBufferSource(), a = x.createGain(), fade = s.clip.from ? 0.03 : 0.09; this.#fade(s, fade);
+    const x = this.ctx, t = x.currentTime, src = x.createBufferSource(), a = x.createGain(), fade = !s.clip.from ? 0.09 : s.cued || at < s.clip.from + 0.1 ? 0.03 : 0.3; this.#fade(s, fade); // a horn that joins in halfway through its note swells up
     a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(1, t + fade); src.buffer = s.take; src.connect(a); a.connect(s.vol); src.start(t, at); s.src = src; s.env = a; s.cued = t; s.zero = t - at; s.end = s.zero + s.take.duration;
     a.gain.setValueAtTime(1, Math.max(t + fade, s.end - 0.35)); a.gain.linearRampToValueAtTime(0, Math.max(t + fade + 0.01, s.end));
   }

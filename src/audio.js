@@ -44,7 +44,7 @@ export class Audio {
   siren(d, pan, closing, dt) { if (this.ctx) this.wail.set(d, pan, closing, dt, this.ctx.currentTime); }
   /** Someone speaks from `from` to `to`: the road and the music step back so the words come through, and nobody starts to honk. The rumble of the engine, where there
       are no words, steps back least, so the car doesn't seem to cut out. */
-  duck(from, to) { const t = this.ctx.currentTime; for (const [p, low, full] of this.#beds()) { p.cancelScheduledValues(t); p.setTargetAtTime(low, Math.max(t, from - 0.1), 0.025); p.setTargetAtTime(full, Math.max(t, to), 0.13); } this.passing.rest = Math.max(this.passing.rest, to); }
+  duck(from, to) { const t = this.ctx.currentTime; for (const [p, low, full] of this.#beds()) { p.cancelScheduledValues(t); p.setTargetAtTime(low, Math.max(t, from - 0.1), 0.025); p.setTargetAtTime(full, Math.max(t, to), 0.13); } this.passing.rest = Math.max(this.passing.rest, to + 0.5); }
   unduck() { const t = this.ctx.currentTime; for (const [p, , full] of this.#beds()) { p.cancelScheduledValues(t); p.setTargetAtTime(full, t, 0.1); } }
   #beds() { return [[this.road.gain, 0.85, 1], [this.top.gain, -4.5, 0], [this.tune.gain, 0.5, 1]]; }
   /** Two clicks of a police radio. */
