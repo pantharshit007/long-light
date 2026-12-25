@@ -305,7 +305,7 @@ class Game {
   /** Three short hints on someone's first drive, each shown when it is useful. */
   teach() {
     if ((this.taught ??= store.get('taught4', 0)) > 2) return; const c = this.me, pad = this.input.gamepad(), touch = this.input.isTouch, say = (n, t) => { this.taught = n; store.set('taught4', n); this.ui.toast(t, 3400); };
-    if (this.taught < 1 && this.raceT > 4 && Math.abs(this.world.track.k[mod(Math.round(c.f + c.v * 1.4 / this.world.track.ds), this.world.track.N)]) > 0.009) say(1, `${touch ? 'Tap Brake' : pad ? 'Tap the left trigger' : 'Tap Down'} while steering to drift`); else if (this.taught === 1 && this.raceT > 10 && c.boost > 0.45 && !c.drifting) say(2, `${touch ? 'Tap Boost' : pad ? 'Tap X' : 'Tap Space'} to use your boost`); else if (this.taught === 2 && c.level === 1 && c.mark && c.boost > c.mark[1] + 0.12) say(3, 'Tap boost again in the striped block')
+    if (this.taught < 1 && this.raceT > 4 && Math.abs(this.world.track.k[mod(Math.round(c.f + c.v * 1.4 / this.world.track.ds), this.world.track.N)]) > 0.009) say(1, `${touch ? 'Tap the pedal' : pad ? 'Tap the left trigger' : 'Tap Down'} while steering to drift`); else if (this.taught === 1 && this.raceT > 10 && c.boost > 0.45 && !c.drifting) say(2, `${touch ? 'Tap Boost' : pad ? 'Tap X' : 'Tap Space'} to use your boost`); else if (this.taught === 2 && c.level === 1 && c.mark && c.boost > c.mark[1] + 0.12) say(3, 'Tap boost again in the striped block')
   }
   crossed(first, lap) {
     const id = this.record; if (first) { this.lapStart = this.raceT; this.rec = []; return; } const t = this.raceT - this.lapStart; this.lapStart = this.raceT; this.laps.push(t); const [gold, long] = targets(this.world.course.id, this.day); const sun = t <= gold && this.award('lap'), say = (s, ms) => { if (!sun) this.ui.toast(s, ms); }; if (sun) { this.ui.toast('Target lap beaten' + sun, 2600, true); this.audio.chime(true); } if (t <= long) this.award('long'); const old = this.best.lap;
@@ -476,7 +476,7 @@ class Game {
       }
     }
     ui.set('#health', c.shield ? 'protected' : c.health <= 30 ? 'critical' : c.health <= 60 ? 'damaged' : '', 'className');
-    ui.set('#hp', c.health + '%');
+    ui.set('#hp', c.health);
     ui.set('#health', c.health / 100, '--hp');
     ui.set('#repair', c.repair ? String(Math.ceil(c.repair - 1e-8)) : '');
     ui.set('#hTime', fmtTime(c.done ?? (this.live ? this.raceT - (trial ? this.lapStart : 0) : 0))); if (this.input.isTouch) this.phoneNote(routeHint); else ui.set('#hBest', this.finishNote || routeHint || (this.chase ? this.bestBounty(this.world.course.id) : this.goalNow()) || (this.best?.lap ? `Best lap ${fmtTime(this.best.lap)}` : '')); const C = this.chase; if (C) { ui.set('#hPos', String(C.heat)); ui.set('#hOf', ' heat'); ui.set('#hLap', 'Bounty ' + Math.round(C.bounty / 10) * 10); ui.pursuit(C.over ? null : C.mission, C.bust, C.away, m => this.dist(m), this.dist(REACH)); } else if (trial) { ui.set('#hPos', String(Math.max(1, this.lapNo || 1))); ui.set('#hOf', ''); ui.set('#hLap', this.laps?.length ? `Last lap ${fmtTime(this.laps.at(-1))}` : c.best == null ? 'Run up to the line' : 'Lap'); } else if (this.kind === 'elimination') {

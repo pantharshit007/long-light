@@ -2,7 +2,7 @@
 
 An arcade racer about one day of driving. Seven roads from dawn to midnight, including the island circuit at Marea Keys.
 No two days are the same: weather, direction, rivals and ramps change with the date.
-The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are generated in code. The two boost bottles and the boost icon are pictures in `src/art`, made with an image model and packed into the single file. The passing cars, the horns and the drivers' voices in `src/sound` are recordings supplied by the project's owner. One splash and the drops on the windscreen are from [BigSoundBank](https://bigsoundbank.com) (CC0), and the other two splashes are made from public-domain recordings.
+The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are generated in code. The two boost bottles and the boost icon are pictures in `src/art`, made with an image model, and the brake pedal is a picture of a 3D model. They are packed into the page. The passing cars, the horns and the drivers' voices in `src/sound` are recordings supplied by the project's owner. One splash and the drops on the windscreen are from [BigSoundBank](https://bigsoundbank.com) (CC0), and the other two splashes are made from public-domain recordings.
 
 [Play in your browser](https://pantharshit007.github.io/long-light/) or open `dist/index.html` directly after building for offline play. Opened as a file, the browser won't let it load the recordings in `dist/sound`, so you hear plain generated horns and whooshes and no voices. `npm run lan` plays offline with every sound.
 
@@ -30,7 +30,7 @@ The computer runs the race clock, collisions, boost pickups and finish order. Th
 | Back on the road, menu | R, Esc | —, Menu |
 
 On phones and tablets the game is always landscape. It goes full screen and locks sideways where the browser allows it. Where it can't, such as on iPhone or with rotation lock on, the picture turns itself, so just hold the phone sideways. Only the LAN join form stays upright, for typing. Turn full screen off in Settings.
-The car accelerates automatically. Turn the steering wheel with your left thumb. It comes to your thumb if you land beside it. **Wheel sensitivity** in Settings sets how far you have to turn it. If you prefer buttons, set **Steer with** to Arrows for a left and a right arrow. Use Drift and Boost on the right.
+The car accelerates automatically. Turn the steering wheel with your left thumb. It comes to your thumb if you land beside it. **Wheel sensitivity** in Settings sets how far you have to turn it. If you prefer buttons, set **Steer with** to Arrows for a left and a right arrow. The brake pedal and Boost are on the right.
 Steering help in Settings leans the car into bends and eases it off walls.
 
 **Picture** in Settings picks the graphics. High adds soft sun shadows, ambient occlusion, sunlit mist and planar reflections on water and wet roads. Auto uses them on computers with four or more cores, drops them if the frame rate falls, and keeps phones on a lighter set.
@@ -47,9 +47,9 @@ A day sets:
 - **Rivals who suit it.** Sam is quickest on a dry road and careful on a slippery one. Elon barely lifts in the wet. Mark takes every shortcut. Sundar covers the inside line. Jensen brakes late and runs wide on the last lap. Yuki saves boost for the last lap. Dario is fast off the line and fades.
 - **A goal**, such as three clean passes or a race without damage. Your progress shows next to the clock.
 
-On a computer the speed dial and boost bar are at the bottom right. On a phone the speed is at the top, over the boost bar, with the clock and your goal in small windows on either side and the map below the buttons. The arc around the map is your health.
+On a computer the speed dial and boost bar are at the bottom right. On a phone the speed is at the top, over the boost bar, with the clock and your goal in small windows on either side and the map below the buttons. The arc around the map is your health, with the percentage in the dial at its end.
 
-The Brake button on a phone works like the down arrow: it stops the car, reverses it once it stands still, and drifts when you steer.
+The brake pedal on a phone works like the down arrow: it stops the car, reverses it once it stands still, and drifts when you steer.
 
 On a computer the two cars nearest to you are named on the road during a race, with their place and how far off they are, and ringed on the map.
 
