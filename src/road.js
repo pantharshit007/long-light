@@ -4,10 +4,10 @@ import { atmos } from './atmos.js';
 import { GROUND_FN, BUMP } from './terrain.js';
 
 const LOOK = {
-  dawn: { a: '#3a3a42', b: '#55525a', edge: '#f4e9e2', mid: '#f1c14e', drift: '#e8a3b0', driftAmt: 0.55, wet: 0.45, kerbA: '#c8352b', kerbB: '#f3e8e0' },
-  noon: { a: '#5b5350', b: '#7a6d66', edge: '#fff6e2', mid: '#ffb21a', drift: '#c47a45', driftAmt: 0.6, wet: 0, kerbA: '#d8432a', kerbB: '#fff3dc' },
-  dusk: { a: '#4a4346', b: '#6a5f60', edge: '#fff0da', mid: '#fff0da', drift: '#b58f62', driftAmt: 0.35, wet: 0.1, kerbA: '#1f5fa8', kerbB: '#fdf0dd' },
-  night: { a: '#3a4654', b: '#5c6c7c', edge: '#ffb13d', mid: '#cfe0ee', drift: '#dfeaf6', driftAmt: 1.6, wet: 0.35, kerbA: '#d8372f', kerbB: '#eef6ff' },
+  dawn: { a: '#3a3a42', b: '#55525a', edge: '#f4e9e2', mid: '#f1c14e', drift: '#e8a3b0', driftAmt: 0.55, kerbA: '#c8352b', kerbB: '#f3e8e0' },
+  noon: { a: '#5b5350', b: '#7a6d66', edge: '#fff6e2', mid: '#ffb21a', drift: '#c47a45', driftAmt: 0.6, kerbA: '#d8432a', kerbB: '#fff3dc' },
+  dusk: { a: '#4a4346', b: '#6a5f60', edge: '#fff0da', mid: '#fff0da', drift: '#b58f62', driftAmt: 0.35, kerbA: '#1f5fa8', kerbB: '#fdf0dd' },
+  night: { a: '#3a4654', b: '#5c6c7c', edge: '#ffb13d', mid: '#cfe0ee', drift: '#dfeaf6', driftAmt: 1.6, kerbA: '#d8372f', kerbB: '#eef6ff' },
 };
 export const LAMP_GAP = 64;
 
@@ -29,7 +29,10 @@ const chunks = (t, n, fn) => { for (let c = 0; c < n; c++) { const a = Math.floo
 
 export const propMat = (o = {}) => atmos(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, envMapIntensity: 0.5, ...o }), {
   key: 'prop' + (o.metalness || 0) + (o.side || 0),
-  fColor: 'bool lit = vColor.r > 1.5; if (lit) diffuseColor.rgb = vec3(0.);', fEmissive: 'if (lit) totalEmissiveRadiance = vColor.rgb;',
+  fColor: 'bool lit = vColor.r > 1.5; if (lit) diffuseColor.rgb = vec3(0.);',
+  fRough: `{ vec3 fn = cross(dFdx(vWPos), dFdy(vWPos)); vec4 gr = grain(vWPos, fn, .55); float gk = smoothstep(70., 8., length(vWPos - cameraPosition));
+    roughnessFactor = clamp(roughnessFactor + (gr.b - .56)*.8*mix(.35, 1., gk), .12, 1.); if (!lit) diffuseColor.rgb *= mix(1., .74 + .38*gr.a, gk*.8); }`,
+  fEmissive: 'if (lit) totalEmissiveRadiance = vColor.rgb;',
 });
 export function place(mesh, list) { // list of [x,y,z,ry,s,sy?]
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
@@ -49,23 +52,23 @@ export function instanced(geo, mat, list, cast = true, cells = 1, color) {
 export function buildRoad(course, t, terrain) {
   const group = new THREE.Group(), L = LOOK[course.id], W = t.W, E = t.edge, C = c => new THREE.Color(c), noise = makeNoise(course.seed + 5);
   const lampGap = t.length / Math.round(t.length / LAMP_GAP);
-  const info = new Float32Array(t.N * 4); for (let i = 0; i < t.N; i++) { info[i * 4] = t.line[i]; info[i * 4 + 1] = t.k[i] * 40; info[i * 4 + 2] = t.gallery[i]; info[i * 4 + 3] = t.bridge[i]; }
-  const infoTex = new THREE.DataTexture(info, t.N, 1, THREE.RGBAFormat, THREE.FloatType); infoTex.wrapS = THREE.RepeatWrapping; infoTex.needsUpdate = true;
+  const info = new Float32Array(t.N * 8), sf = t.surface; for (let i = 0; i < t.N; i++) { info[i * 4] = t.line[i]; info[i * 4 + 1] = t.k[i] * 40; info[i * 4 + 2] = t.gallery[i]; info[i * 4 + 3] = t.bridge[i]; info.set([sf.mid[i], sf.half[i], sf.amt[i], 0], (t.N + i) * 4); }
+  const infoTex = new THREE.DataTexture(info, t.N, 2, THREE.RGBAFormat, THREE.FloatType); infoTex.wrapS = THREE.RepeatWrapping; infoTex.needsUpdate = true;
   const mat = atmos(new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, envMapIntensity: 0.8 }), {
     uniforms: {
       tInfo: { value: infoTex }, uLen: { value: t.length }, uW: { value: W }, uE: { value: E }, uA: { value: C(L.a) }, uB: { value: C(L.b) }, uEdge: { value: C(L.edge) }, uMidC: { value: C(L.mid) },
-      uDrift: { value: C(L.drift) }, uRd: { value: new THREE.Vector4(L.driftAmt, L.wet, course.lamps ? lampGap : 0, course.id === 'night' ? 1 : 0) }, uKA: { value: C(L.kerbA) }, uKB: { value: C(L.kerbB) },
+      uDrift: { value: C(L.drift) }, uRd: { value: new THREE.Vector4(L.driftAmt, sf.kind?.id || 0, course.lamps ? lampGap : 0, course.id === 'night' ? 1 : 0) }, uKA: { value: C(L.kerbA) }, uKB: { value: C(L.kerbB) },
     },
-    vPars: 'varying vec2 vR; varying vec3 vN0;', vMain: 'vR = uv; vN0 = normal;',
+    dryRoad: true, vPars: 'varying vec2 vR; varying vec3 vN0;', vMain: 'vR = uv; vN0 = normal;',
     fPars: `varying vec2 vR; varying vec3 vN0; uniform sampler2D tInfo; uniform float uLen, uW, uE; uniform vec3 uA, uB, uEdge, uMidC, uDrift, uKA, uKB; uniform vec4 uRd;
       ${GROUND_FN(course)} ${BUMP}
       float band(float x, float c, float w){ float a = fwidth(x) + .004; return smoothstep(w + a, w - a, abs(x - c)); }
-      vec4 info(float s){ float n = float(textureSize(tInfo, 0).x), f = s/uLen*n - .5, i = floor(f); vec4 a = texelFetch(tInfo, ivec2(int(mod(i, n)), 0), 0), b = texelFetch(tInfo, ivec2(int(mod(i + 1., n)), 0), 0); return mix(a, b, f - i); }`,
-    fColor: `float x = vR.x, s = vR.y, ax = abs(x); vec4 inf = info(s); vec2 wp = vWPos.xz; float px = fwidth(s) + fwidth(x);
+      vec4 info(float s, int row){ float n = float(textureSize(tInfo, 0).x), f = s/uLen*n - .5, i = floor(f); vec4 a = texelFetch(tInfo, ivec2(int(mod(i, n)), row), 0), b = texelFetch(tInfo, ivec2(int(mod(i + 1., n)), row), 0); return mix(a, b, f - i); }`,
+    fColor: `float x = vR.x, s = vR.y, ax = abs(x); vec4 inf = info(s, 0); vec2 wp = vWPos.xz; float px = fwidth(s) + fwidth(x);
       float n1 = nz(wp*.021).r, n2 = nz(wp*.13).g, n3 = nz(vec2(x*.09, s*.006)).a, fine = nz(wp*.71).g;
       float gRough; vec3 gN = normalize(vN0); vec3 dirt = groundCol(vWPos, vec3(0., 1., 0.), gRough);
       vec3 tar = mix(uA, uB, n1*.8 + n2*.4) * mix(1., .72 + fine*.56, clamp(1. - px*2., 0., 1.));
-      float seam = band(x, uW*.5*sign(x), .03)*.25 + band(fract(s/31.) - .5, 0., .0012)*.3; tar *= 1. - seam;
+      float seam = band(x, uW*.5*sign(x), .03)*.25 + band(fract(s/31.) - .5, 0., .0012)*.3; tar *= 1. - seam; vec4 gr = texture2D(tGrain, wp*.62), gw = texture2D(tGrain, wp*.137); float gk = smoothstep(90., 6., length(vWPos - cameraPosition)); tar *= mix(1., .72 + .40*gr.a, gk*.8)*mix(1., .84 + .24*gw.a, .8);
       float patchy = smoothstep(.64, .66, nz(vec2(x*.018 + 3., s*.0035)).a)*.22; tar *= 1. - patchy;
       float rub = exp(-pow((x - inf.x)/2.1, 2.))*(.35 + .65*n3); tar *= 1. - rub*.42*(1. - uRd.w);
       float wear = .55 + .45*smoothstep(.3, .55, n2 + n1*.3);
@@ -75,7 +78,7 @@ export function buildRoad(course, t, terrain) {
       vec3 kerb = mix(uKA, uKB, smoothstep(-.02, .02, sin(s*2.1)/max(px*3., 1.)))*(.7 + .3*n2);
       float off = smoothstep(uW - .15, uW + .35, ax + (n2 - .5)*.7);
       float drift = clamp(uRd.x*(smoothstep(uW*.35, uW, ax + (n1 - .5)*4.)*smoothstep(.46, .66, n2*.55 + n1*.5) + off*.35), 0., 1.);
-      vec3 col = tar; float rgh = mix(.86, .62, rub);
+      vec3 col = tar; float rgh = clamp(mix(.86, .60, rub) + (gr.b - .56)*.75*mix(.3, 1., gk) + (gw.b - .56)*.55 - (1. - wear)*.08, .3, 1.);
       if (uRd.w > .5) { // packed snow with two worn ruts along the racing line
         float rut = exp(-pow((abs(x - inf.x) - 1.05)/.75, 2.)); float pack = clamp(1. - rut*(.55 + .5*n3) , 0., 1.)*(1. - inf.z*.85);
         vec3 snow = uDrift*(.62 + .32*n1 + .12*fine); col = mix(col, snow, pack*.93); col = mix(col, uEdge, edge*.55*(1. - inf.z*.3)); rgh = mix(.38, .82, pack); drift *= 1. - inf.z*.8; }
@@ -84,16 +87,28 @@ export function buildRoad(course, t, terrain) {
       float chk = step(abs(mod(s + 2., uLen) - 2.), 1.6)*step(ax, uW - .1);
       if (chk > .5) { vec2 cq = floor(vec2(x*1.25 + 40., s*1.25 + 40.)); col = mix(vec3(.03), vec3(.85), mod(cq.x + cq.y, 2.)); }
       float grd = mod(s - uLen, uLen) - uLen; float gs = -grd; if (gs > 3. && gs < 78.) { float gx = abs(ax - uW*.42); float slot = fract((gs - 4.)/9.); col = mix(col, uEdge, step(gx, 1.35)*step(slot, .025)*.9 + step(abs(gx - 1.3), .06)*step(slot, .22)*.9); }
-      rgh = mix(rgh, .18, uRd.y*smoothstep(.52, .7, nz(wp*.017 + .4).r)*(1. - off)*(1. - drift));
+      /* what lies on the road today: the same shapes the tyres feel, with ragged edges */
+      float damp = 0., film = 0., cov = 0.;
+      if (uRd.y > .5) {
+        vec4 pt = info(s, 1); float ragged = (n2 - .5)*1.5 + (gw.b - .56)*1.2, w = pt.y*uThaw, d = abs(x - pt.x) + ragged; float e = .16 + px*.6;
+        cov = pt.z*smoothstep(w + e, w - e, d)*clamp(uThaw*4., 0., 1.)*step(.02, pt.z); cov = smoothstep(.12, .6, cov); float rim = cov*smoothstep(w - .75, w, d);
+        if (uRd.y < 1.5) { damp = (1. - inf.z)*(.75 + .25*n1); film = cov; col *= mix(1., .58, damp); col = mix(col, col*.42 + vec3(.012, .016, .022), film); rgh = mix(mix(rgh, rgh*.52, damp), .035, film); }
+        else if (uRd.y < 2.5) {
+          float vein = smoothstep(.10, .02, abs(nz(wp*.21).r - .5)) + smoothstep(.08, .02, abs(nz(wp*.47 + .3).a - .5))*.6;
+          vec3 ice = mix(mix(vec3(.50, .66, .80), vec3(.13, .30, .46), uRd.w), vec3(.86, .94, 1.), clamp(vein*.35 + rim*.75, 0., 1.)); col = mix(col, ice*(.85 + .3*n1), cov*.92); rgh = mix(rgh, .07 + vein*.12, cov); film = cov*.8; }
+        else { float rip = sin(s*3.1 + x*1.7 + n1*14. + n2*4.)*.5 + .5; vec3 sand = mix(dirt, uDrift, .55)*(.80 + .30*rip*clamp(1. - px*1.5, 0., 1.) + .15*n2); col = mix(col, sand, cov*.96); rgh = mix(rgh, .96, cov); }
+      }
       diffuseColor.rgb = col;`,
     fRough: 'roughnessFactor = rgh;',
-    fNormal: 'normal = normalize((viewMatrix*vec4(bump(gN, vWPos, mix(.35, 1.8, off)*clamp(1. - px*.8, 0., 1.)), 0.)).xyz);',
+    fOut: `if (uMirror.y > 0. && damp + film > 0.) { vec3 vd = normalize(cameraPosition - vWPos), wn = normalize((vec4(normal, 0.)*viewMatrix).xyz); float m = max(film, damp*.62), fr = .03 + .97*pow(1. - clamp(dot(vd, wn), 0., 1.), 5.);
+      vec4 mr = mirrored(vWPos, wn.xz*.05, mix(.55, .03, film)); outgoingLight = mix(outgoingLight, mr.rgb, clamp(mr.a*fr*m*uMirror.y, 0., 1.)); }`,
+    fNormal: 'normal = normalize((viewMatrix*vec4(bump(gN, vWPos, mix(.35, 1.8, off)*clamp(1. - px*.8, 0., 1.)*(1. - film)) + vec3(gr.r - .5, 0., gr.g - .5)*.34*gk*(1. - film*.97)*(1. - damp*.5), 0.)).xyz);',
     fEmissive: `if (uRd.z > 0.) { float cell = s/uRd.z, side = mod(floor(cell), 2.)*2. - 1.; vec2 q = vec2(x - side*(uE - 2.), (fract(cell) - .5)*uRd.z);
         float pool = exp(-dot(q, q)*.0085) + inf.z*.55*(.7 + .3*cos(s*1.047)); totalEmissiveRadiance += diffuseColor.rgb*vec3(1., .62, .28)*pool*.5; }`,
   });
   const X = [-E - 4.5, -E - 0.2, -W - 0.5, -W, -W * 0.5, 0, W * 0.5, W, W + 0.5, E + 0.2, E + 4.5], H = [-3, -0.1, -0.03, 0.02, 0.04, 0.06, 0.04, 0.02, -0.03, -0.1, -3];
   chunks(t, 14, (a, n) => { const m = new THREE.Mesh(sweep(t, a, n, X.map((x, i) => [x, H[i]])), mat); m.receiveShadow = true; group.add(m); });
-  group.userData.roadMat = mat;
+  group.userData.roadMat = mat; group.userData.info = infoTex;
 
   /* barriers */
   const solid = propMat({ side: THREE.DoubleSide }), metal = propMat({ metalness: 0.75, roughness: 0.38, envMapIntensity: 1, side: THREE.DoubleSide });

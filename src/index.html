@@ -73,6 +73,7 @@
             <h3 id="route"></h3>
             <div class="row" id="routes"></div>
             <div class="row" id="laps"></div>
+            <div class="row" id="roomDay" aria-label="Day"></div>
             <h3>Your car</h3>
             <div class="row" id="garage"></div>
             <div class="row swatches" id="colours"></div>
@@ -96,6 +97,12 @@
       <h2 id="cName"></h2>
       <p id="cBlurb"></p>
       <p class="facts" id="cFacts"></p>
+      <div id="cDay">
+        <i id="cSky" aria-hidden="true"></i>
+        <div class="forecast"><h3 id="cTitle"></h3><p id="cTip"></p><p id="cRival"></p><p id="cGoal"></p></div>
+        <div class="row" id="cDeal" role="group" aria-label="Day"><button type="button" data-day="today">Today</button><button type="button" data-day="roll">New day</button><button type="button" data-day="classic">Classic</button></div>
+        <div class="sunline"><div class="suns" id="cSuns"></div><span id="cTarget"></span></div>
+      </div>
     </div>
     <div class="day" id="day"><svg viewBox="0 0 1000 220" preserveAspectRatio="none" aria-hidden="true"><path id="dayNight" class="below"/><path id="dayCurve" class="curve"/><line x1="0" x2="1000" y1="110" y2="110" class="hz"/></svg><i id="sun"></i></div>
     <button class="go" data-go="toCar">Choose a car</button>
@@ -131,8 +138,9 @@
   <section id="results" class="screen veil">
     <h2 id="rTitle"></h2>
     <p id="rSub"></p>
+    <div id="rSuns" hidden><div class="suns"></div><p></p></div>
     <table id="rTable"></table>
-    <nav class="menu inline"><button data-go="next" id="rNext">Next</button><button data-go="restart" id="rAgain">Race again</button><button data-go="quit">Title</button></nav>
+    <nav class="menu inline"><button data-go="next" id="rNext">Next</button><button data-go="again" id="rAgain">Race again</button><button data-go="restart" id="rSame">Same day</button><button data-go="quit">Title</button></nav>
   </section>
 
   <section id="settings" class="screen veil">
@@ -167,6 +175,7 @@
   </section>
 </main>
 
+<div id="brief"><b></b><span></span></div>
 <div id="hud" aria-hidden="true">
   <div class="place"><b id="hPos">1</b><span id="hOf"></span><em id="hLap"></em>
     <div id="health">Health <strong id="hp"></strong><i id="hpFill"></i></div>

@@ -24,6 +24,9 @@ export const LIVERIES = [
   { name: 'Bone', c: ['#efe3cc', '#c4371f', '#203050'], pat: 2, num: '4' }, { name: 'Saffron', c: ['#f2a30f', '#25202c', '#fff4dd'], pat: 3, num: '51' },
   { name: 'Moss', c: ['#1f4a34', '#e8d9a6', '#0e1c16'], pat: 0, num: '12' }, { name: 'Violet', c: ['#4b2a7b', '#ff9aa8', '#150b26'], pat: 1, num: '88' },
   { name: 'Ice', c: ['#bcd7e6', '#17324f', '#ff6a3d'], pat: 2, num: '30' }, { name: 'Ink', c: ['#17171d', '#ff7a2f', '#f2e6d2'], pat: 3, num: '66' },
+  // Earned with suns. Looks only: every car and road is open from the start.
+  { name: 'First Light', c: ['#f6b7a0', '#5b3f8c', '#fff4e8'], pat: 1, num: '3', suns: 3 }, { name: 'High Noon', c: ['#f7f1e1', '#e8a21c', '#c23a1e'], pat: 0, num: '12', suns: 8 },
+  { name: 'Last Ember', c: ['#5a1024', '#ff8f3a', '#1a0b12'], pat: 2, num: '19', suns: 14 }, { name: 'Long Light', c: ['#0d2b3a', '#7df5c8', '#f4c95d'], pat: 3, num: '24', suns: 21 },
 ];
 
 function curve(pts) { // smooth interpolation through [x, y] knots
