@@ -25,8 +25,11 @@ async function build() {
     gameScript(true),
     bundle('src/style.css', { loader: { '.woff2': 'dataurl', '.webp': 'dataurl' } }),
   ]);
+  const icon = (file, type) => `data:${type};base64,${fs.readFileSync(`src/art/${file}`).toString('base64')}`;
   const template = fs.readFileSync('src/index.html', 'utf8')
     .replace('/*VERSION*/', JSON.parse(fs.readFileSync('package.json', 'utf8')).version)
+    .replaceAll('/*ICON.PNG*/', icon('icon.png', 'image/png'))
+    .replace('/*ICON.SVG*/', icon('icon.svg', 'image/svg+xml'))
     .replace('/*CSS*/', () => css.trim());
   const render = js => template.replace('/*JS*/', () =>
     js.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--').trim());
