@@ -1,4 +1,5 @@
 import { Hazards } from '../src/hazards.js';
+import { Traffic } from '../src/traffic.js';
 import { Track } from '../src/track.js';
 import { courseById } from '../src/courses.js';
 import { Surface } from '../src/surface.js';
@@ -23,9 +24,10 @@ export const STEP = 1 / 120;
 
 // Only inputs cross from clients to the host. All cars run on the same clock.
 export class Race {
-  constructor({ course, laps, players, seed = 0 }) {
+  constructor({ course, laps, players, seed = 0, traffic = 0 }) {
     const track = this.track = trackFor(course, makeDay(seed, courseById(course)));
     this.hazards = new Hazards(track);
+    this.traffic = track.traffic = traffic ? new Traffic(track, this.hazards, traffic) : null;
     this.pickups = createPickups(track, track.course.seed);
     this.finish = laps * track.N;
     this.time = -3.8;
@@ -80,6 +82,7 @@ export class Race {
       a.passLock = b.passLock = 1;
       for (const c of [a, b]) c.events.push(['hit', k]);
     });
+    this.traffic?.step(active, STEP);
     slipstream(active, STEP);
     cleanPasses(active, STEP);
     for (const p of this.pickups) p.gone = Math.max(0, p.gone - STEP);
@@ -97,7 +100,7 @@ export class Race {
     return { type: 'frame', time: this.time, remaining: this.deadline - this.time,
       cars: this.cars.map(c => ({ ...snapshot(c), left: !!c.left })),
       broken: this.hazards.items.map(p => p.gone > 0),
-      gone: this.pickups.map(p => Math.ceil(p.gone * 10) / 10) };
+      gone: this.pickups.map(p => Math.ceil(p.gone * 10) / 10), traffic: this.traffic?.frame() };
   }
   results() {
     return [...this.cars].sort((a, b) => (a.done ?? Infinity) - (b.done ?? Infinity) || b.progress - a.progress)

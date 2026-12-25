@@ -79,6 +79,20 @@ Pick **Lagoon · 14:15** to race Marea Keys. Follow the gold arrows on the right
 
 At a shortcut sign, line up with the marked ramp at speed (about 100 km/h or 60 mph). Clear the gap to take the shorter upper road, collect blue canisters and drop back onto the main road. Steer past the ramp to stay on the lower road. The map shows upper roads in gold.
 
+## Oncoming traffic
+
+Cars, vans and trucks come the other way in the left-hand lane, in every mode and in LAN rooms.
+
+- **A head-on crash wrecks your car at once.** In a race you lose a few seconds to repairs. In a police chase you are busted.
+- A glancing touch costs 8 to 22% health. Skim past at speed without touching and you gain 10% boost.
+- Rivals and police steer around it, and sometimes get it wrong. In a chase, drivers slow down and pull over when they hear the sirens.
+- **Oncoming traffic** in Settings switches between Off, Light and Busy from the next start. LAN hosts choose it for the room.
+- The cars are in the same places every time you start a given road and day. Best laps and ghosts are kept separately for each traffic setting.
+
+## Photo mode
+
+Pause and choose **Photo mode**. Drag to turn the camera and scroll or pinch to zoom. To move it, use W A S D and Q and E for down and up, drag with the right mouse button or with Shift held, or drag with two fingers on a touchscreen. **Back to the car** resets the view.
+
 ## Side roads
 
 Every road has two dirt side roads, marked by a wooden signpost and a gap in the barrier. Turn off, go the long way round and join the road again further on. They cost you time against rivals, and the tyres slide more, but drifts charge 30% faster there, and blue and gold bottles wait along the way. The map shows them in a dashed tan line.
@@ -103,6 +117,7 @@ Pushes to `main` build both files and deploy `dist/` to GitHub Pages. The game r
     npm run lan            # builds and runs the LAN host
 
 The driving model and rival strategy live in `src/physics.js`, shared pickup rules in `src/charges.js` and pass and launch rewards in `src/race.js`.
+Oncoming traffic is in `src/traffic.js` (rules, shared with the LAN host) and `src/traffic-view.js` (how it looks).
 Side roads and shortcuts are laid out in `src/routes.js`, and the finish and arrest scenes are in `src/scene.js`.
 Police chase rules and pursuit driving are in `src/chase.js`, the siren in `src/siren.js`, patrol car looks in `src/police.js`, and car wear and falling parts in `src/car.js`.
 `src/day.js` turns one seed into a day, `src/surface.js` lays out what is on the road for the tyres, the rivals and the picture alike, and `src/rivals.js` holds each driver's habits. The LAN host and the browser build the same day from the same seed, so only the seed is sent.

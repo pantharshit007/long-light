@@ -49,6 +49,8 @@ export class Audio {
   can(big, n = 0) { (big ? [69, 76, 81, 85] : [[73, 80], [76, 83], [80, 85]][n]).forEach((m, i) => this.tone({ f0: mtof(m), d: big ? 0.55 : 0.28, v: 0.085, at: i * 0.045, w: 'triangle', rev: this.rev })); this.burst({ f0: 5200, f1: 2400, d: 0.12, v: 0.09, q: 1.5 }); }
   pop(v) { this.burst({ f0: 420, f1: 150, d: 0.07, v: v * 2.2, q: 0.8 }); }
   pass() { this.burst({ f0: 1800, f1: 320, d: 0.42, v: 0.13, q: 0.7, a: 0.07 }); }
+  /** Somebody coming the other way leans on the horn. */
+  horn(pan, deep) { if (!this.ctx) return; const p = this.ctx.createStereoPanner?.(); if (p) { p.pan.value = clamp(pan, -0.8, 0.8); p.connect(this.sfx); } for (const [f, w] of deep ? [[185, 'sawtooth'], [233, 'square']] : [[415, 'square'], [523, 'square']]) this.tone({ f0: f * 1.04, f1: f * 0.93, sweep: 0.55, d: 0.62, hold: 0.42, a: 0.02, v: 0.075, w, lp: 1900, lp1: 1200, to: p || this.sfx, rev: this.rev }); }
   beep(go) { if (go) { for (const m of [74, 78, 81]) this.tone({ f0: mtof(m), d: 0.9, v: 0.12, w: 'triangle', hold: 0.35 }); } else this.tone({ f0: mtof(62), d: 0.3, v: 0.22, w: 'triangle', hold: 0.1 }); }
   move() { this.burst({ f0: 2600, f1: 1900, d: 0.035, v: 0.09, q: 2 }); this.tone({ f0: 520, d: 0.05, v: 0.035, w: 'triangle' }); }
   pick() { this.tone({ f0: 330, f1: 495, d: 0.14, v: 0.1, w: 'triangle', sweep: 0.05 }); this.burst({ f0: 3000, f1: 1200, d: 0.06, v: 0.1, q: 1 }); }

@@ -56,8 +56,11 @@ export class Racer {
     this.health -= loss;
     this.events.push(['damage', impact.source, loss]);
     this.impactCost = cost;
-    if (this.health) return;
-    this.crash = [Math.sin(this.dir) * this.v + this.kx, Math.cos(this.dir) * this.v + this.kz];
+    if (!this.health) this.wreck();
+  }
+  /** Out of health. The car stops here until it is repaired. */
+  wreck() {
+    this.fling = [Math.sin(this.dir) * this.v + this.kx, Math.cos(this.dir) * this.v + this.kz];
     this.repair = REPAIR_TIME;
     this.y = this.r.y + 0.06;
     this.grounded = true;
@@ -67,6 +70,15 @@ export class Racer {
     this.boosting = false;
     this.endDrift(false);
     this.events.push(['wreck']);
+  }
+  /** Straight into something coming the other way: nothing is left of the car, and it goes flying. */
+  crash(vx, vz, vy, side) {
+    this.events.push(['damage', 'Head-on crash', this.health]); this.health = 0; this.wreck();
+    Object.assign(this, { tossed: true, kx: vx, kz: vz, vy, whirl: side * -2.6, tumble: 0, flip: -side * Math.PI * 2, grounded: false });
+  }
+  /** A glancing blow with a set price. */
+  scraped(cost) {
+    const loss = Math.min(this.health, Math.round(cost)); this.health -= loss; this.events.push(['damage', 'Oncoming car', loss]); if (!this.health) this.wreck();
   }
   /** Side roads. Beyond the main road's edge, in an opening, the car belongs to the side road; back inside the edge it
       belongs to the main road again. The two number their samples differently near the ends, so progress follows. */
@@ -84,7 +96,7 @@ export class Racer {
     if (this.repair || this.out) return;
     if (this.route && !this.road.trail && this.f < this.road.lip) this.route = 0;
     const p = this.road.pos(this.f, clamp(this.r.lat, -3, 3), {}); Object.assign(this, { x: p.px, z: p.pz, y: p.py + 0.6, vy: 0, dir: p.yaw, yaw: p.yaw, v: 12, kx: 0, kz: 0, slip: 0, drifting: 0, driftTime: 0, driftScore: 0, noDrift: 0, surge: 0, stuck: 0, grounded: false,
-      air: 0, groundV: 0, steer: 0, roll: 0, pitch: 0, stuntRoll: 0, wrong: 0 });
+      air: 0, groundV: 0, steer: 0, roll: 0, pitch: 0, stuntRoll: 0, wrong: 0, tossed: false, tumble: 0, flip: 0, whirl: 0 });
     this.road.locate(this.x, this.z, this.f, this.r);
     this.rememberPosition();
   }
@@ -137,6 +149,7 @@ export class Racer {
       this.held = I.boost;
       I.boostPresses = 0;
       this.repair -= dt;
+      if (this.tossed) thrown(this, this.road, dt);
       if (this.repair < 1e-8) {
         this.repair = 0;
         this.health = 100;
@@ -223,6 +236,14 @@ export class Racer {
   }
 }
 
+/** A wreck in the air and on the ground: it flies, tumbles, slides, bounces off the barriers and settles. */
+export function thrown(b, t, h) {
+  b.vy -= G * h; b.x += b.kx * h; b.z += b.kz * h; b.y += b.vy * h; const e = Math.exp(-(b.y > b.r.y + 0.2 ? 0.3 : 1.7) * h); b.kx *= e; b.kz *= e; b.whirl *= e; b.yaw += b.whirl * h;
+  const was = b.f; t.locate(b.x, b.z, b.f, b.r, 5); b.f = b.r.f; if (b.progress != null) b.progress += mod(b.f - was + t.N / 2, t.N) - t.N / 2;
+  const lim = t.edgeAt(b.f) - 1.6; if (Math.abs(b.r.lat) > lim) { const o = b.r.lat - Math.sign(b.r.lat) * lim; b.x -= b.r.rx * o; b.z -= b.r.rz * o; const n = b.kx * b.r.rx + b.kz * b.r.rz; b.kx -= 1.4 * n * b.r.rx; b.kz -= 1.4 * n * b.r.rz; b.r.lat -= o; }
+  const y = b.r.y0 + b.r.lat * b.r.slope + 0.04; if (b.y < y) { b.y = y; b.vy = b.vy < -4 ? -b.vy * 0.25 : 0; } b.roll = damp(b.roll, 0, 3, h); b.tumble = damp(b.tumble, b.flip, 2.6, h); if (Math.abs(b.flip - b.tumble) < 0.05) b.tumble = b.flip;
+}
+
 /** Push overlapping cars apart along the shallow side. */
 export function collide(cars, onHit) {
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
@@ -306,10 +327,12 @@ export class Driver {
     } else this.dodge = null;
     this.sway = damp(this.sway || 0, this.dodge != null ? 1 : 0, 2.2, dt); if (this.dodge != null) this.aim = this.dodge;
     if (this.sway > 0.02) lane = lerp(lane, this.aim, this.sway);
+    let wide = 0; if (c.track.traffic) { const free = c.track.traffic.clear(c, lane); wide = free - lane; lane = free; }
     const tx = q.x + q.rx * lane, tz = q.z + q.rz * lane, err = wrapPi(Math.atan2(tx - c.x, tz - c.z) - c.dir);
     I.steer = clamp(-err * 5.2, -1, 1); t.sample(c.f + c.v * 0.16 / t.ds, q); let cap = q.vmax * (this.skill + (H?.skill || 0)) * this.nerve * Math.sqrt(c.spec.lat * c.grip / 28) * target;
     if (sf?.kind) cap = Math.min(cap, sf.limit(c, H?.slick || 1) * this.skill * this.nerve * Math.sqrt(c.spec.lat * c.grip / 28) * target);
     if (H?.err) cap *= 1.09;
+    if (wide > 0.5) { let k = 0; for (let j = 0; j < 90; j += 15) k = Math.max(k, Math.abs(t.k[mod(Math.round(c.f + j / t.ds), t.N)])); cap *= 1 - Math.min(0.2, wide * 0.045) * smooth(0.004, 0.012, k); } // off the racing line to let someone by, so the bend is tighter
     const slack = 1.2 + (H?.late || 0); I.brake = c.v > cap + slack ? clamp((c.v - cap) / 7) : 0; I.throttle = I.brake ? 0 : c.v > cap ? 0.25 : lift; I.drift = false;
     // Tap once on a straight and time a second tap for the target block.
     t.sample(c.f + (20 + c.v * 0.85) / t.ds, q);

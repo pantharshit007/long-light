@@ -516,6 +516,7 @@ body:not([data-screen=none]) #brief { opacity: 0; }
   #course { padding-top: 50px; } #course .kicker { margin-bottom: 2px; } #day { margin: 8px 0 4px; }
 }
 @container stage (min-width: 1000px) { #routes { grid-template-columns: repeat(4, max-content); } } /* makes room for the day row */
+#map i.way { width: 7px; height: 7px; left: -3.5px; top: -3.5px; background: #ffe9b0; box-shadow: 0 0 0 1.5px #0a0610; }
 #map i.foe { box-shadow: 0 0 0 2px #160c22, 0 0 0 4px var(--accent); }
 
 /* Police chase */

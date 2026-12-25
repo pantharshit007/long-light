@@ -1,5 +1,5 @@
-import { clamp, damp, mod, wrapPi } from './util.js';
-import { Driver } from './physics.js';
+import { clamp, mod, wrapPi } from './util.js';
+import { Driver, thrown } from './physics.js';
 
 /* Police chase. One car runs, the police hunt it. Lose them for long enough and you are away; get boxed in or
    wreck the car and you are busted. Rules only: nothing here draws, so it can run without a browser. */
@@ -50,7 +50,7 @@ export class Cop extends Driver {
     if (c.v < v) { I.throttle = 1; if (I.brake < 0.5) I.brake = 0; } else { I.throttle = 0; I.brake = c.v > 1 ? clamp((c.v - v) / 9) : 0; }
   }
   aimAt(c, lat) {
-    const t = c.road; t.sample(c.f + (4 + Math.max(0, c.v) * 0.32) / t.ds, spot); lat = clamp(lat, -t.edge + 1.3, t.edge - 1.3);
+    const t = c.road; t.sample(c.f + (4 + Math.max(0, c.v) * 0.32) / t.ds, spot); lat = clamp(c.track.traffic ? c.track.traffic.clear(c, lat) : lat, -t.edge + 1.3, t.edge - 1.3);
     this.point(c, spot.x + spot.rx * lat, spot.z + spot.rz * lat);
   }
   point(c, x, z) { c.input.steer = clamp(-wrapPi(Math.atan2(x - c.x, z - c.z) - c.dir) * 5, -1, 1); }
@@ -111,9 +111,7 @@ export class Chase {
     for (const b of [...this.blockers, ...this.patrols]) {
       if (b.out || (b.ai && !b.tossed)) continue;
       if (b.tossed) { // knocked away: fly, tumble, slide and settle on the road
-        b.vy -= 24 * h; b.x += b.kx * h; b.z += b.kz * h; b.y += b.vy * h; const e = Math.exp(-(b.y > b.r.y + 0.2 ? 0.3 : 1.7) * h); b.kx *= e; b.kz *= e; b.whirl *= e; b.yaw += b.whirl * h;
-        const t = b.road; t.locate(b.x, b.z, b.f, b.r, 5); b.f = b.r.f; const lim = t.edgeAt(b.f) - 1.6; if (Math.abs(b.r.lat) > lim) { const o = b.r.lat - Math.sign(b.r.lat) * lim; b.x -= b.r.rx * o; b.z -= b.r.rz * o; const n = b.kx * b.r.rx + b.kz * b.r.rz; b.kx -= 1.4 * n * b.r.rx; b.kz -= 1.4 * n * b.r.rz; b.r.lat -= o; }
-        const y = b.r.y0 + b.r.lat * b.r.slope + 0.04; if (b.y < y) { b.y = y; b.vy = b.vy < -4 ? -b.vy * 0.25 : 0; } b.roll = damp(b.roll, 0, 3, h); b.tumble = damp(b.tumble, b.flip, 2.6, h); if (Math.abs(b.flip - b.tumble) < 0.05) b.tumble = b.flip; continue;
+        thrown(b, b.road, h); continue;
       }
       for (const c of this.moving) {
         if (c.ghosted || c.route || Math.abs(c.y - b.y) > 1.5 || (c.x - b.x) ** 2 + (c.z - b.z) ** 2 > 36) continue;
@@ -150,7 +148,7 @@ export class Chase {
     for (const c of this.patrols) {
       if (c.out) continue; const gap = c.dist - me.dist; c.ramT = Math.max(0, (c.ramT || 0) - dt); c.shoved = Math.max(0, (c.shoved || 0) - dt);
       if (c.shoved && !c.repair) for (const e of c.events) if (e[0] === 'wall' && e[1] > 0.12 && c.shoved) { c.shoved = 0; if (!this.hurt(c, 18 + 45 * e[1], c.kx + Math.sin(c.dir) * c.v, c.kz + Math.cos(c.dir) * c.v, 'wall')) this.tell('ram', `Into the wall. Police car ${c.health}%`); }
-      if (c.repair && !c.tossed) this.toss(c, ...(c.crash || [0, 0]), c.shoved ? 'ram' : 'self');
+      if (c.repair && !c.tossed) this.toss(c, ...(c.fling || [0, 0]), c.shoved ? 'ram' : 'self');
       if (c.repair) { // out of the chase: it stays where it stopped until it is well behind
         if (!c.downT) { this.wrecked++; const mine = c.by === 'ram' || c.by === 'wall', n = mine ? 750 : 300; this.earn(n); this.heatT += mine ? 3 : 5; if (mine) { this.takedowns++; me.boost = Math.min(1, me.boost + 0.35); this.shake(0.6); /* the others lift for a moment */ } this.last = c; this.tell(mine ? 'takedown' : 'down', `${mine ? c.by === 'wall' ? 'Wall takedown' : 'Takedown' : 'Police car wrecked'}  +${n * this.heat}`); this.callT = Math.max(this.callT, mine ? 8 : 5); }
         c.repair = 3; c.downT += dt; if (c.downT > 3 && Math.abs(gap) > 95) c.out = 1;
@@ -173,6 +171,7 @@ export class Chase {
       }
       this.blockT -= dt; if (this.blockT <= 0 && this.heat > 1 && along > 24 && !me.route && this.blockers.every(b => b.out)) this.blockT = this.setBlock() ? BLOCK_EVERY[this.heat - 1] : 1.5;
     }
+    if (t.traffic) t.traffic.stop = this.block ? this.block.p : null; // they queue on the far side of a roadblock
     const b = this.block; if (b && me.progress > b.p + 3) { if (!b.hit && !(me.route && !me.road.trail)) { this.dodged++; this.shake(); this.earn(300); this.tell('dodge', `${me.route ? 'Round the roadblock' : 'Through the gap'}  +${300 * this.heat}`); } this.block = null; }
   }
   end(how) { this.over = how; if (how === 'away') this.away = 1; else this.bust = 1; this.tell(how, how === 'away' ? 'You got away' : 'Busted'); }
