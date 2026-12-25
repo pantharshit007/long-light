@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { TAU, lerp, clamp, rng, smooth, merge, paint, canvasTex, box, cyl, gable } from './util.js';
 import { atmos } from './atmos.js';
 import { instanced, propMat } from './road.js';
+import { templeRuins, fenRuins } from './ruins.js';
 
 /* ---------- foliage: clouds of alpha-tested leaf cards with spherical normals ---------- */
-const CELL = { blossom: [0, 0.5], needle: [0.5, 0.5], feather: [0, 0], solid: [0.75, 0.25] };
+const CELL = { blossom: [0, 0.5], needle: [0.5, 0.5], feather: [0, 0], frond: [0.51, 0.01, 0.23, 0.48], leaf: [0.76, 0.05, 0.22, 0.44], solid: [0.985, 0.015] };
 function leafAtlas() {
   const t = canvasTex(512, 512, (c) => {
     const r = rng(3); c.clearRect(0, 0, 512, 512);
@@ -14,7 +15,14 @@ function leafAtlas() {
     c.lineCap = 'round';
     for (let b = 0; b < 9; b++) { const a = -Math.PI / 2 + (b - 4) * 0.3, L = 112 - Math.abs(b - 4) * 7, x0 = 384, y0 = 236; for (let i = 0; i < 34; i++) { const t = i / 34, x = x0 + Math.cos(a) * L * 1.95 * t, y = y0 + Math.sin(a) * L * 1.95 * t, l = 25 * (1 - t * 0.55); for (const s of [-1, 1]) { c.strokeStyle = g(120 + r() * 120 | 0); c.lineWidth = 3.6; c.beginPath(); c.moveTo(x, y); c.lineTo(clamp(x + Math.cos(a + s * 0.8) * l, 260, 508), Math.max(4, y + Math.sin(a + s * 0.8) * l)); c.stroke(); } } }
     for (let i = 0; i < 230; i++) { const t = r(), x = 128 + (r() - 0.5) * 140 * Math.sin(Math.PI * (0.12 + t * 0.8)), y = 490 - t * 180; c.strokeStyle = g(120 + r() * 125 | 0); c.lineWidth = 5; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + (r() - 0.5) * 12, y - 16, clamp(x + (x - 128) * 0.14, 8, 248), Math.max(262, y - 30)); c.stroke(); }
-    c.fillStyle = '#fff'; c.fillRect(258, 258, 254, 254);
+    // a palm frond and a banana leaf, both growing up from the bottom edge
+    c.strokeStyle = g(225); c.lineWidth = 5; c.beginPath(); c.moveTo(320, 506); c.lineTo(320, 266); c.stroke();
+    for (let i = 0; i < 46; i++) { const t = i / 46, y = 500 - t * 226, l = 56 * Math.sin(Math.PI * (0.16 + t * 0.8)) ** 0.7, drop = 26 + 10 * r(); for (const s of [-1, 1]) { c.strokeStyle = g(130 + r() * 115 | 0); c.lineWidth = 4.2; c.beginPath(); c.moveTo(320, y); c.quadraticCurveTo(320 + s * l * 0.6, y - drop, 320 + s * l, y - drop * 0.8); c.stroke(); } }
+    c.fillStyle = g(170); c.beginPath(); c.moveTo(445, 484); c.bezierCurveTo(382, 440, 384, 310, 445, 264); c.bezierCurveTo(506, 310, 508, 440, 445, 484); c.fill();
+    for (let i = 0; i < 34; i++) { const y = 474 - i * 5.8; for (const s of [-1, 1]) { c.strokeStyle = g(i % 2 ? 205 : 140); c.lineWidth = 2; c.beginPath(); c.moveTo(445, y); c.lineTo(445 + s * 46 * Math.sin(Math.PI * (0.12 + i / 34 * 0.82)), y - 13); c.stroke(); } }
+    c.globalCompositeOperation = 'destination-out'; for (const [x, y, a] of [[400, 350, -0.3], [492, 372, 0.35], [404, 410, -0.2], [487, 312, 0.3]]) { c.beginPath(); c.ellipse(x, y, 22, 2.6, a, 0, TAU); c.fill(); } c.globalCompositeOperation = 'source-over'; // torn by the wind
+    c.strokeStyle = g(245); c.lineWidth = 4; c.beginPath(); c.moveTo(445, 508); c.lineTo(445, 270); c.stroke();
+    c.fillStyle = '#fff'; c.fillRect(498, 498, 14, 14);
   });
   // canvases drop colour where alpha is 0, which would fringe every leaf in black; refill it
   const S = 512, src = t.image.getContext('2d').getImageData(0, 0, S, S).data, d = new Uint8Array(S * S * 4);
@@ -43,7 +51,50 @@ function cards(r, blobs, count, size, cell, dark, light, o = {}) {
 const solidUV = g => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, ...CELL.solid); return g; };
 function limb(pts, r0, r1, color, seg = 6) { const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 6, 1, seg, false), P = g.attributes.position, U = g.attributes.uv; const cv = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))); for (let i = 0; i < P.count; i++) { const t = U.getX(i), c = cv.getPointAt(t), k = lerp(r0, r1, t); _v.fromBufferAttribute(P, i).sub(c).multiplyScalar(k).add(c); P.setXYZ(i, _v.x, _v.y, _v.z); } return solidUV(paint(g, color)); }
 
+/** Arching leaves: each is a strip that rises, bends over and hangs. `list` holds [x, y, z, heading, length, rise, droop, half width]. */
+function leaves(r, list, cell, parts, dark, light) {
+  const P = [], N = [], C = [], T = [], [u0, v0, uw, vh] = CELL[cell], cd = new THREE.Color(dark), cl = new THREE.Color(light), c = new THREE.Color();
+  for (const [x, y, z, a, len, rise, droop, w] of list) {
+    const dx = Math.sin(a), dz = Math.cos(a), tone = r() * 0.45, tilt = (r() - 0.5) * 0.5, at = k => [x + dx * len * (k - 0.12 * k * k), y + len * (rise * k - droop * k * k), z + dz * len * (k - 0.12 * k * k)];
+    for (let i = 0; i < parts; i++) {
+      const k0 = i / parts, k1 = (i + 1) / parts, A = at(k0), B = at(k1), sl = (rise - 2 * droop * (k0 + k1) / 2), nl = Math.hypot(sl, 1);
+      for (const [s, k, p] of [[-1, k0, A], [1, k0, A], [1, k1, B], [-1, k0, A], [1, k1, B], [-1, k1, B]]) {
+        P.push(p[0] - dz * s * w, p[1] + s * tilt * w - 0.18 * w, p[2] + dx * s * w); N.push(-dx * sl / nl * 0.6, 0.9, -dz * sl / nl * 0.6);
+        c.copy(cd).lerp(cl, clamp(0.12 + k * 0.6 + tone)); C.push(c.r, c.g, c.b); T.push(u0 + (s * 0.5 + 0.5) * uw, v0 + (0.02 + k * 0.96) * vh);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', P, 3], ['normal', N, 3], ['uv', T, 2], ['color', C, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); return g;
+}
+
 const TREES = {
+  kapok(r, hi) { // the giants: a bare pale trunk on fins, and a flat crown above everything else
+    const H = 17 + r() * 5, bark = '#8d8776', bl = [[0, H + 1.6, 0, 5.4, 1.7, 5.4]], g = [limb([[0, -1, 0], [0.25, H * 0.5, 0.1], [0, H, 0]], 0.95, 0.5, bark, hi ? 9 : 5)];
+    for (let i = 0; i < 6; i++) {
+      const a = i * TAU / 6 + r() * 0.5, d = 5.2 + r() * 2.2, y = H + 0.3 + r() * 1.8, x = Math.sin(a), z = Math.cos(a); bl.push([x * d, y, z * d, 3.5, 1.15, 3.5]); g.push(limb([[0, H - 2.6 - r() * 2, 0], [x * d * 0.45, H - 0.6, z * d * 0.45], [x * d, y, z * d]], 0.34, 0.12, bark, hi ? 6 : 4));
+      if (i % 2 === 0 || hi) { const fin = new THREE.BufferGeometry(), w = 2.3 + r() * 1.2, h = 3.2 + r() * 2.4, q = 0.11, o = 0.3; const v = [[x * o, h, z * o], [x * w, -0.8, z * w], [x * o, -0.8, z * o]].map(p => [[p[0] - z * q, p[1], p[2] + x * q], [p[0] + z * q, p[1], p[2] - x * q]]); fin.setAttribute('position', new THREE.Float32BufferAttribute([v[0][0], v[1][0], v[2][0], v[0][1], v[2][1], v[1][1], v[0][0], v[0][1], v[1][1], v[0][0], v[1][1], v[1][0]].flat(), 3)); fin.computeVertexNormals(); g.push(solidUV(paint(fin, '#7d7867'))); }
+      if (hi && i % 2) for (let k = 0; k < 3; k++) { const b = a + r() * 1.6, e = d * (0.5 + r() * 0.6), l = 5 + r() * 9; g.push(limb([[Math.sin(b) * e, y, Math.cos(b) * e], [Math.sin(b) * e + 0.3, y - l * 0.5, Math.cos(b) * e], [Math.sin(b) * e - 0.2, y - l, Math.cos(b) * e + 0.2]], 0.05, 0.035, '#4d5a2c', 3)); } // lianas
+    }
+    g.push(cards(r, bl, hi ? 210 : 52, hi ? 1.2 : 2.5, 'blossom', '#0d3314', '#79a83a')); return merge(g);
+  },
+  broadleaf(r, hi, dark = '#0a2b14', light = '#5f9a34') {
+    const H = 6.5 + r() * 3, g = [limb([[0, -0.8, 0], [0.4, H * 0.5, 0.1], [0, H, 0]], 0.34, 0.18, '#5d5342', hi ? 6 : 4)], bl = [[0, H + 1.2, 0, 2.7, 1.8, 2.7]];
+    for (let i = 0; i < 5; i++) { const a = i * TAU / 5 + r(), d = 1.8 + r() * 1.1; bl.push([Math.cos(a) * d, H - 0.8 + r() * 2.2, Math.sin(a) * d, 1.9, 1.25, 1.9]); }
+    g.push(cards(r, bl, hi ? 150 : 34, hi ? 0.92 : 2, 'blossom', dark, light)); return merge(g);
+  },
+  palm(r, hi) {
+    const H = 5 + r() * 4, x = 0.8 + r() * 1.3, list = [], n = hi ? 14 : 8; for (let i = 0; i < n; i++) { const up = i / n; list.push([x, H - 0.1, 0, i * 2.4 + r() * 0.4, 2.9 + r() * 0.8, lerp(0.05, 1, up), lerp(0.75, 0.85, up), hi ? 0.62 : 0.8]); }
+    const rings = limb([[0, -0.7, 0], [x * 0.35, H * 0.5, 0], [x, H, 0]], 0.2, 0.12, '#7a6b52', hi ? 7 : 4); return merge([rings, leaves(r, list, 'frond', hi ? 4 : 2, '#123d16', '#86b83e')]);
+  },
+  fern(r, hi) { const list = [], n = hi ? 11 : 6, H = 0.2 + (r() < 0.5 ? 1.7 : 0); for (let i = 0; i < n; i++) list.push([0, H, 0, i * 2.4 + r() * 0.5, 1.5 + r() * 0.7, 0.75 + r() * 0.5, 0.95, hi ? 0.34 : 0.45]); return merge([limb([[0, -0.4, 0], [0.05, H * 0.5, 0], [0, H, 0]], 0.13, 0.1, '#3d3020', 5), leaves(r, list, 'frond', hi ? 3 : 2, '#12401a', '#8fc748')]); },
+  banana(r, hi) { const list = [], n = hi ? 9 : 5; for (let i = 0; i < n; i++) list.push([(r() - 0.5) * 0.4, 0.1 + r() * 0.5, (r() - 0.5) * 0.4, i * 2.4 + r() * 0.6, 1.7 + r() * 1.1, 1 + r() * 0.8, 0.9 + r() * 0.5, 0.36 + r() * 0.12]); return leaves(r, list, 'leaf', hi ? 3 : 2, '#15501f', '#a3d44e'); },
+  birch(r, hi) { // white stems are the first thing a headlight finds
+    const H = 7 + r() * 3, bl = [], g = []; for (let s = 0; s < (hi ? 2 : 1); s++) { const a = r() * TAU, d = s ? 0.7 : 0, lean = 0.5 + r() * 0.7, stem = limb([[Math.cos(a) * d, -0.6, Math.sin(a) * d], [Math.cos(a) * (d + lean * 0.3), H * 0.5, Math.sin(a) * (d + lean * 0.3)], [Math.cos(a) * (d + lean), H * (s ? 0.8 : 1), Math.sin(a) * (d + lean)]], 0.15, 0.04, '#e9e4d8', 6), P = stem.attributes.position, C = stem.attributes.color; for (let i = 0; i < P.count; i += 3) if (r() < 0.13) for (let k = 0; k < 3; k++) C.setXYZ(i + k, 0.05, 0.045, 0.04); g.push(stem); }
+    for (let i = 0; i < 7; i++) { const a = r() * TAU, y = H * (0.5 + 0.07 * i), d = 0.5 + r() * 0.9; bl.push([Math.cos(a) * d, y, Math.sin(a) * d, 0.9, 0.75, 0.9]); } g.push(cards(r, bl, hi ? 74 : 22, hi ? 0.5 : 1, 'blossom', '#4a4a1c', '#c4a94a')); return merge(g);
+  },
+  snag(r, hi) { // drowned trees
+    const H = 4.5 + r() * 3, g = [limb([[0, -0.8, 0], [0.3, H * 0.5, 0.1], [0.1, H, 0.3]], 0.28, 0.06, '#8b8478', hi ? 7 : 4)]; for (let i = 0; i < (hi ? 9 : 5); i++) { const a = r() * TAU, y = H * (0.35 + r() * 0.55), l = 0.8 + r() * 1.6, x = Math.cos(a), z = Math.sin(a); g.push(limb([[0.2, y, 0.1], [x * l * 0.6, y + l * 0.3, z * l * 0.6], [x * l, y + l * (0.3 + r() * 0.8), z * l]], 0.08, 0.015, '#8b8478', 4)); } return merge(g);
+  },
   cherry(r, hi) {
     const bark = '#4a3238', H = 2.6, bl = [], g = [limb([[0, -0.6, 0], [0.15, 1.2, 0.05], [-0.1, H, 0.1]], 0.34, 0.2, bark)];
     for (let i = 0; i < 5; i++) { const a = i * TAU / 5 + r(), d = 1.7 + r() * 0.8, y = H + 1.2 + r() * 1.3; bl.push([Math.cos(a) * d, y, Math.sin(a) * d, 1.55, 1.05, 1.55]); if (hi) g.push(limb([[-0.1, H - 0.3, 0.1], [Math.cos(a) * d * 0.5, H + 0.6, Math.sin(a) * d * 0.5], [Math.cos(a) * d, y, Math.sin(a) * d]], 0.16, 0.05, bark, 5)); }
@@ -103,7 +154,7 @@ export function buildFlora(course, t, terrain, quality) {
       const byRoad = r() < (o.road ?? 0.6); let x, z;
       if (byRoad) { const p = t.pos(r() * t.N, (r() < 0.5 ? -1 : 1) * (E + (o.min ?? 4) + Math.pow(r(), 1.6) * (o.spread ?? 70)), {}); x = p.px; z = p.pz; } else { x = (r() - 0.5) * 1480; z = (r() - 0.5) * 1480; }
       const d = terrain.roadDist(x, z); if (d < E + (o.min ?? 4)) continue;
-      const y = terrain.at(x, z); if (y < water + (o.shore ?? 1.5) || y > (o.maxY ?? 400)) continue;
+      if (terrain.clear.some(c => Math.hypot(c[0] - x, c[1] - z) < c[2])) continue; const y = terrain.at(x, z); if (y < water + (o.shore ?? 1.5) || y > (o.maxY ?? 400)) continue;
       if (terrain.slopeAt(x, z) > (o.slope ?? 0.6)) continue; if (o.patch && n(x * 0.011 + o.patch, z * 0.011) < (o.cut ?? 0)) continue;
       const s = lerp(...(o.size ?? [0.8, 1.3]), r()); (d < split ? near : far).push([x, y - 0.1, z, r() * TAU, s, s * (0.9 + r() * 0.25)]);
     }
@@ -135,6 +186,12 @@ export function buildFlora(course, t, terrain, quality) {
     case 'noon': put('saguaro', 330, { split: 9999, slope: 0.35, size: [0.8, 1.35], spread: 60 }); put('bush', 1000, { variants: 2, slope: 0.5, min: 1.5, spread: 60 }, '#57572c', '#b9a861'); rocks(620, { slope: 1.4, size: [0.4, 3] }); grass(3800, '#8a6a35', '#e2bf78', { patch: 5, cut: 0 }); break;
     case 'dusk': put('cypress', 1000, { patch: 3, cut: -0.02, size: [0.8, 1.35], spread: 60, road: 0.45, slope: 0.7 }); put('pine', 1500, { min: 6, spread: 90, road: 0.35, slope: 0.7, size: [0.85, 1.4] }); put('bush', 900, { variants: 2, min: 1.2, spread: 34, slope: 0.8 }, '#4b4d23', '#a78fc0'); rocks(330, { slope: 1.8, shore: -3, size: [0.5, 2.6] }); grass(8500, '#5f5526', '#e0bf6a'); break;
     case 'night': put('spruce', 3400, { min: 4.5, spread: 120, road: 0.4, slope: 0.85, size: [0.8, 1.7] }); rocks(260, { slope: 1.6, size: [0.5, 2.4] }); break;
+    case 'jungle':
+      put('kapok', 560, { min: 6, spread: 80, road: 0.5, split: 44, slope: 0.7, size: [0.8, 1.35] }); put('broadleaf', 3100, { min: 4.5, spread: 70, road: 0.5, slope: 1, size: [0.8, 1.7], split: 34 }); put('palm', 1100, { min: 2.4, spread: 34, road: 0.85, size: [0.75, 1.35], split: 34 });
+      put('banana', 2600, { min: 1.3, spread: 24, road: 1, size: [0.8, 1.7], shore: 0.4, split: 22 }); put('fern', 2400, { min: 1.3, spread: 28, road: 1, size: [0.8, 1.7], shore: 0.4, split: 22 }); put('bush', 900, { variants: 2, min: 1.6, spread: 26, road: 1, split: 22 }, '#123f1c', '#4f9a34'); put('bush', 260, { variants: 1, min: 1.6, spread: 16, road: 1, split: 22 }, '#1c5a24', '#f0563c'); rocks(240, { slope: 1.8, shore: -2, size: [0.5, 2.6] }); grass(6500, '#1f4214', '#9ac14a'); break;
+    case 'dark':
+      put('birch', 1300, { min: 3, spread: 60, road: 0.7, patch: 4, cut: -0.25, size: [0.8, 1.35], shore: 0.8 }); put('snag', 420, { min: 3, spread: 60, road: 0.6, shore: -0.8, maxY: 16, size: [0.8, 1.4] }); put('spruce', 700, { min: 12, spread: 120, road: 0.3, slope: 0.85, patch: 9, cut: 0.05, size: [0.8, 1.4] }); put('bush', 800, { variants: 2, min: 1.2, spread: 26, slope: 0.8 }, '#33381a', '#d6b445');
+      rocks(320, { slope: 1.6, shore: -1, size: [0.4, 2] }); grass(6000, '#4a4426', '#c9bd84', { spread: 13 }); grass(3600, '#4c4a2c', '#cfc391', { road: 0.4, spread: 60, shore: -0.7, maxY: 7.2, size: [2, 3.6] }); break; // reeds
   }
   return group;
 }
@@ -146,6 +203,10 @@ export function buildLandmarks(course, t, terrain) {
   const flat = (x, z, w) => Math.min(terrain.at(x - w, z - w), terrain.at(x + w, z - w), terrain.at(x - w, z + w), terrain.at(x + w, z + w));
   const beside = (count, gap0, gap1, w, side) => { // building plots facing the road
     const list = []; let tries = 900; while (list.length < count && tries--) { const f = r() * t.N, sd = side || (r() < 0.5 ? -1 : 1), p = t.pos(f, sd * (E + gap0 + r() * (gap1 - gap0)), {}); if (terrain.roadDist(p.px, p.pz) < E + gap0 - 1.5) continue; const y = flat(p.px, p.pz, w); if (y < (course.water ?? -99) + 1.5 || terrain.slopeAt(p.px, p.pz) > 0.42) continue; if (list.some(q => Math.hypot(q[0] - p.px, q[2] - p.pz) < w * 2.6)) continue; list.push([p.px, y, p.pz, p.yaw - sd * Math.PI / 2, 0.92 + r() * 0.2]); } return list; };
+  const wires = (tint, opacity, bent = 0) => { // poles and three sagging lines along one side of the road
+    const poles = [], lines = []; let prev = null; for (let i = 0; i < t.N; i += 19) { const p = t.pos(i, E + 7, {}), d = terrain.roadDist(p.px, p.pz); if (d < E + 5) { prev = null; continue; } const y = terrain.at(p.px, p.pz); poles.push([p.px, y, p.pz, p.yaw, 1, 1, bent * Math.sin(i), bent * Math.cos(i * 1.7)]); const tops = [-1, 0, 1].map(k => new THREE.Vector3(p.px + p.rx * k * 1.1, y + 8.05, p.pz + p.rz * k * 1.1)); if (prev) tops.forEach((q, k) => { for (let s = 0; s < 8; s++) for (const u of [s / 8, (s + 1) / 8]) { const v = prev[k].clone().lerp(q, u); v.y -= Math.sin(Math.PI * u) * 1.1; lines.push(v); } }); prev = tops; }
+    add(merge([cyl(0.12, 0.17, 9.5, 7, tint, 0, 3.6, 0), box(2.8, 0.16, 0.16, tint, 0, 7.8, 0)]), poles); const wl = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(lines), new THREE.LineBasicMaterial({ color: '#2c211c', transparent: true, opacity })); wl.frustumCulled = false; group.add(wl);
+  };
   const add = (geo, list, c) => { if (list.length) group.add(...instanced(geo, mat, list, true, 1, c)); };
   if (course.id === 'dusk') {
     const house = v => {
@@ -184,13 +245,14 @@ export function buildLandmarks(course, t, terrain) {
     const stripes = [['#e4452c', '#fff2d8'], ['#1c6e8c', '#ffcf56'], ['#f08a24', '#7a1f3d'], ['#fff2d8', '#2f7a6b']];
     for (let i = 0; i < 9; i++) { const [a, b] = stripes[i % 4].map(c => new THREE.Color(c)), g = new THREE.SphereGeometry(9, 32, 24), P = g.attributes.position; for (let q = 0; q < P.count; q++) { const y = P.getY(q); if (y < 0) { const s = 1 - 0.32 * (y / 9) ** 2; P.setXYZ(q, P.getX(q) * s, y * 1.32, P.getZ(q) * s); } } g.computeVertexNormals(); const m = new THREE.Mesh(merge([paint(g, a, (x, y, z) => { const k = Math.floor((Math.atan2(z, x + 1e-4) / TAU + 0.5) * 16) % 2; return Math.abs(y) < 1.1 ? new THREE.Color('#fff8ea') : k ? a : b; }), box(2.2, 1.7, 2.2, '#7b5433', 0, -15.4, 0), ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => box(0.07, 4, 0.07, '#4d3b30', x, -12.8, z))]), mat); const p = t.pos(r() * t.N, (r() - 0.5) * 300, {}); m.position.set(p.px, p.py + 85 + r() * 90, p.pz); m.scale.setScalar(1.2 + r() * 0.8); const y0 = m.position.y, ph = r() * 9; anim.push(tm => { m.position.y = y0 + Math.sin(tm * 0.12 + ph) * 6; }); group.add(m); }
     // telegraph line
-    const poles = [], wires = []; let prev = null; for (let i = 0; i < t.N; i += 19) { const p = t.pos(i, E + 7, {}), d = terrain.roadDist(p.px, p.pz); if (d < E + 5) { prev = null; continue; } const y = terrain.at(p.px, p.pz); poles.push([p.px, y, p.pz, p.yaw, 1]); const tops = [-1, 0, 1].map(k => new THREE.Vector3(p.px + p.rx * k * 1.1, y + 8.05, p.pz + p.rz * k * 1.1)); if (prev) tops.forEach((q, k) => { for (let s = 0; s < 8; s++) for (const u of [s / 8, (s + 1) / 8]) { const v = prev[k].clone().lerp(q, u); v.y -= Math.sin(Math.PI * u) * 1.1; wires.push(v); } }); prev = tops; }
-    add(merge([cyl(0.12, 0.17, 9.5, 7, '#6a4a34', 0, 3.6, 0), box(2.8, 0.16, 0.16, '#6a4a34', 0, 7.8, 0)]), poles); const wl = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(wires), new THREE.LineBasicMaterial({ color: '#2c211c', transparent: true, opacity: 0.55 })); wl.frustumCulled = false; group.add(wl);
+    wires('#6a4a34', 0.55);
     add(merge([cyl(2.6, 2.6, 4, 18, '#a9553a', 0, 11, 0), cyl(0.1, 2.9, 1.5, 18, '#6e3826', 0, 13.7, 0), ...[[1.8, 1.8], [1.8, -1.8], [-1.8, 1.8], [-1.8, -1.8]].map(([x, z]) => box(0.22, 11, 0.22, '#5e4434', x, 4, z)), box(3.8, 0.16, 0.16, '#5e4434', 0, 5, 1.8), box(3.8, 0.16, 0.16, '#5e4434', 0, 5, -1.8)]), beside(6, 9, 34, 3));
   }
   if (course.id === 'night') {
     const cabin = merge([box(8, 6, 6.4, '#5a3a2a', 0, 0.4, 0), box(8.6, 2.6, 7, '#3d4046', 0, -1.4, 0), ...[-2.6, 0, 2.6].map(x => box(1.35, 1.35, 0.08, GLOW(1.2), x, 1.7, 3.23)), ...[-2.6, 2.6].map(x => box(1.35, 1.35, 0.08, GLOW(1.2), x, 1.7, -3.23)), box(0.08, 1.2, 1.2, GLOW(1.2), 4.03, 4.2, 0), box(0.08, 1.2, 1.2, GLOW(1.2), -4.03, 4.2, 0), gable(8, 3.6, 6.4, '#4a2e22', 0, 3.4, 0), gable(9.6, 4.1, 8.4, '#e6eff9', 0, 3.52, 0), box(0.9, 3, 0.9, '#53565d', 2, 6.6, 0)]);
     add(cabin, beside(30, 8, 50, 4.5));
   }
+  const tools = { course, t, terrain, group, r, spot, mat, E, anim, flat, beside, add, wires };
+  if (course.id === 'jungle') templeRuins(tools); if (course.id === 'dark') fenRuins(tools);
   return { group, update: tm => { for (const f of anim) f(tm); } };
 }

@@ -114,8 +114,8 @@ body.touch .keysOnly, body:not(.touch) .touchOnly { display: none !important; }
 #cGoals .sun { grid-template-columns: 16px 1fr auto; gap: 12px; } #cGoals .sun::before { content: ''; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff9; } #cGoals .won::before, .stop u .won { border-color: #ffc639; background: #ffc639; } #cGoals .won::before { box-shadow: 0 0 10px #ffc63999; }
 #cGoals .sun ~ li:not(.sun) { padding-left: 28px; }
 .side .go { width: 100%; text-align: left; white-space: nowrap; font-size: clamp(22px, 2.1cqw, 34px); }
-/* the seven roads in the order of the day: a curve for the height of the sun, and one column for each */
-.day { grid-area: day; --curve: clamp(54px, 10cqh, 96px); position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--card); border-radius: 10px; }
+/* the nine roads in the order of the day: a curve for the height of the sun, and one column for each */
+.day { grid-area: day; --curve: clamp(54px, 10cqh, 96px); position: relative; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); background: var(--card); border-radius: 10px; }
 .day svg { position: absolute; left: 0; top: 18px; width: 100%; height: var(--curve); overflow: visible; } .curve { fill: none; stroke: url(#dayInk); stroke-width: 3; vector-effect: non-scaling-stroke; } .below { fill: url(#dayInk); opacity: .13; }
 #sun { position: absolute; width: 34px; height: 34px; margin: 1px -17px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 28%, transparent), 0 0 34px 6px color-mix(in srgb, var(--accent) 55%, transparent); transition: background .3s, box-shadow .3s; pointer-events: none; }
 .stop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: calc(var(--curve) + 32px) 2px 14px; text-align: center; line-height: 1.15; border-radius: 10px; transition: transform .16s var(--out), background .18s; } .stop:is(:focus-visible, .sel) { background: #ffffff14; }

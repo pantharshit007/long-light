@@ -1,8 +1,8 @@
 # Long Light
 
-An arcade racer about one day of driving. Seven roads from dawn to midnight, including the island circuit at Marea Keys.
+An arcade racer about one day of driving. Nine roads from before dawn to midnight, including the island circuit at Marea Keys, a jungle with swinging logs and a fen with no light but your own.
 No two days are the same: weather, direction, rivals and ramps change with the date.
-The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are generated in code. The two boost bottles and the boost icon in `src/art` are drawn as vectors (`nitro.svg`), and the brake pedal is a picture of a 3D model. They are packed into the page. The passing cars, the horns and six of the drivers' lines in `src/sound` are recordings supplied by the project's owner. The other ten lines are made with [ElevenLabs](https://elevenlabs.io). The splashes and the drops on the windscreen are from [BigSoundBank](https://bigsoundbank.com) (CC0).
+The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are generated in code. The two boost bottles and the boost icon in `src/art` are drawn as vectors (`nitro.svg`), and the brake pedal is a picture of a 3D model. They are packed into the page. The passing cars, the horns and six of the drivers' lines in `src/sound` are recordings supplied by the project's owner. The other ten lines are made with [ElevenLabs](https://elevenlabs.io). The splashes and the drops on the windscreen are from [BigSoundBank](https://bigsoundbank.com) (CC0). The swinging logs, the breaking headlight, the jungle birds and the marsh at night are new takes of public-domain recordings, made with [earshot](https://github.com/Leonxlnx/earshot).
 
 [Play in your browser](https://pantharshit007.github.io/long-light/) or open `dist/index.html` directly after building for offline play. Opened as a file, the browser won't let it load the recordings in `dist/sound`, so you hear plain generated horns and whooshes and no voices. `npm run lan` plays offline with every sound.
 
@@ -11,7 +11,7 @@ The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are 
 1. One driver downloads **LAN race → Download host** or uses `dist/long-light.cjs` from this project. On a computer with Node.js 20 or newer, run `node long-light.cjs` in the file's folder. This single file includes the game, its sounds and the server. Download it from the website: a page opened straight from disk can't add the recorded sounds.
 2. Open the printed Wi-Fi address in a browser. Enter a driver name, leave the room code blank and choose **Create room**.
 3. Friends on the same network scan the room QR code or open the displayed link, enter their own names and choose **Join room**. They only need a browser with WebGL 2. A room code also works from the same host's start screen.
-4. Pick a car and paint. The room host chooses one of seven tracks, one to three laps and the day: Classic, Today or a new one. Changing the race resets readiness. When all guests are ready, the host can start a race for 2–8 people.
+4. Pick a car and paint. The room host chooses one of nine tracks, one to three laps and the day: Classic, Today or a new one. Changing the race resets readiness. When all guests are ready, the host can start a race for 2–8 people.
 5. Keep the command running. Use **Back to room** for a rematch and Ctrl+C in the terminal to shut down.
 
 Use a trusted private network. The server listens on all IPv4 interfaces on port 8787 by default. Set `PORT` to change it. If the QR code shows a VPN or virtual network, select **Change address** until it shows the host's Wi-Fi address. The loopback address 127.0.0.1 works only on the host machine. Allow the app on the private network if prompted. Guest Wi-Fi with client isolation can prevent connections.
@@ -43,7 +43,7 @@ A day sets:
 
 - **Direction.** Any road can run in reverse.
 - **Weather.** Rain leaves standing water that splashes up as you hit it (on the dashboard camera some of it lands on the windscreen with a little dirt, and the wind clears it in two or three seconds), frost puts ice in the bends that melts as the race goes on, and blown sand covers one side of the road. Slippery patches cut your grip but pay extra charge if you drift through them. Rivals see them coming too.
-- **Canisters, ramps and barrels**, which move around the road.
+- **Canisters, ramps and barrels** (or logs), which move around the road.
 - **Rivals who suit it.** Sam is quickest on a dry road and careful on a slippery one. Elon barely lifts in the wet. Mark takes every shortcut. Sundar covers the inside line. Jensen brakes late and runs wide on the last lap. Yuki saves boost for the last lap. Dario is fast off the line and fades.
 - **A goal**, such as three clean passes or a race without damage. Your progress shows next to the clock.
 
@@ -86,7 +86,7 @@ The plate under the clock always shows your task and how much of it is left. Its
 
 ## Ramp shortcuts
 
-Pick **Lagoon · 14:15** to race Marea Keys. Follow the gold arrows on the right for Lagoon Express, the first of its three shortcuts. Costa Lume, Sol Basin and Haku Sound each have two more. All nine work in solo and LAN races.
+Pick **Lagoon · 14:15** to race Marea Keys. Follow the gold arrows on the right for Lagoon Express, the first of its three shortcuts. Costa Lume, Sol Basin and Haku Sound each have two more. Selva Balam has two, over the treetops and across the river. All eleven work in solo and LAN races.
 
 At a shortcut sign, line up with the marked ramp at speed (about 100 km/h or 60 mph). Clear the gap to take the shorter upper road, collect blue canisters and drop back onto the main road. Steer past the ramp to stay on the lower road. The map shows upper roads in gold.
 
@@ -103,6 +103,25 @@ Cars, vans and trucks come the other way in the left-hand lane, in every mode an
 - **Oncoming traffic** in Settings switches between Off, Light and Busy from the next start. LAN hosts choose it for the room.
 - The cars are in the same places every time you start a given road and day. Best laps and ghosts are kept separately for each traffic setting.
 
+## Swinging logs
+
+Selva Balam at 10:20 has no barrels. Five tree trunks hang on ropes over the road and swing from side to side.
+
+- Watch for the red and white sign and the timber frame. Every log swings at the same speed, so aim for the side it has just left.
+- It hangs lowest over the middle of the road, and rises as it swings out. You can drive under the high end.
+- Slip past or under one at speed for 8% boost. Get hit and it costs you health, speed and your line.
+- Rivals, police and oncoming drivers wait for their moment too. Sometimes they get it wrong.
+- In LAN races the logs swing by the shared race clock, so everyone sees them in the same place.
+
+## Driving in the dark
+
+Raven Fen at 02:30 has no moon and no street lamps. All you can see is what your headlights reach.
+
+- **Read the reflectors.** They shine back from far beyond your beam: white down the middle, red on the left edge, amber on the right, and green where a side road leaves.
+- **Boost is full beam.** While you boost, the light reaches about 190 m instead of 118.
+- **Look after your headlights.** Below 62% health one of them goes out, and the beam gets shorter and narrower until the car is repaired. Close to a wreck, the other one flickers.
+- The mist shows your beam, rivals and oncoming cars show theirs, and those pale green dots by the road are eyes.
+
 ## Photo mode
 
 Pause and choose **Take a photo**. Drag to turn the camera and scroll or pinch to zoom. To move it, use W A S D and Q and E for down and up, drag with the right mouse button or with Shift held, or drag with two fingers on a touchscreen. **Back to the car** resets the view.
@@ -116,7 +135,7 @@ Every road has two dirt side roads, marked by a wooden signpost and a gap in the
 - Single race lasts three laps. The full day tour combines the original four courses. Time trial lets you chase your best lap.
 - In solo Elimination, the last car drops out every 20 seconds. Stay ahead of the cut seven times to win.
 - Both drivers are protected from damage during car contact and for one second afterward. Hard wall strikes and fast barrel hits otherwise cost up to 8% health per impact. At zero health the car stops for three seconds while the race continues. Repairs restore full health and give you 1.5 seconds of protection to rejoin the pack. Manual recovery cannot skip repairs.
-- A hurt car shows it: scratched paint, dents, cracked glass, a dead headlight, parts that rattle and then fall off, smoke and finally flames. It is only for show and never slows you down.
+- A hurt car shows it: scratched paint, dents, cracked glass, a dead headlight, parts that rattle and then fall off, smoke and finally flames. It never slows you down, and it is only for show, except at Raven Fen, where the dead headlight is one you need.
 - Take turquoise ramps for a straight jump and normal airtime boost. Pink ramps have a raised outer edge that launches a barrel roll. Land it for an extra 25% boost. Orange barrels slow you down when smashed and return after 12 seconds.
 
 ## Publishing
@@ -132,7 +151,8 @@ Pushes to `main` build both files and deploy `dist/` to GitHub Pages. The game r
 
 The driving model and rival strategy live in `src/physics.js`, shared pickup rules in `src/charges.js` and pass and launch rewards in `src/race.js`.
 Oncoming traffic is in `src/traffic.js` (rules, shared with the LAN host) and `src/traffic-view.js` (how it looks).
-The sounds of passing cars and their horns are timed in `src/passing.js`, what drivers shout is in `src/drivers.js`, and `src/recordings.js` loads every recording once. To add one, put it in `src/sound` and list it in `src/sounds.js`.
+The sounds of passing cars and their horns are timed in `src/passing.js`, what drivers shout is in `src/drivers.js`, everything else you hear is in `src/audio.js`, and `src/recordings.js` loads every recording once. To add one, put it in `src/sound` and list it in `src/sounds.js`.
+The swinging logs are in `src/logs.js` (rules, shared with the LAN host) and `src/hazard-view.js`. The headlight beam at Raven Fen is in `src/headlights.js`, the reflectors in `src/reflectors.js`. Trees are in `src/flora.js`, and the temples, stones and masts in `src/ruins.js`.
 Side roads and shortcuts are laid out in `src/routes.js`, and the finish and arrest scenes are in `src/scene.js`.
 Police chase rules and pursuit driving are in `src/chase.js`, the siren in `src/siren.js`, patrol car looks in `src/police.js`, and car wear and falling parts in `src/car.js`.
 `src/day.js` turns one seed into a day, `src/surface.js` lays out what is on the road for the tyres, the rivals and the picture alike, and `src/rivals.js` holds each driver's habits. The LAN host and the browser build the same day from the same seed, so only the seed is sent.

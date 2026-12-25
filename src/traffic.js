@@ -23,7 +23,7 @@ export class Traffic {
   /** With `sirens` they hear the chase coming, slow down and move to the side, close enough for the driver to watch it. */
   constructor(track, hazards, level = 1, sirens = false) {
     this.track = track; this.stop = null; this.sirens = sirens; const r = rng(track.course.seed * 53 + 11), N = track.N, room = track.length - FIRST - LAST, n = Math.max(2, Math.round(room / SPACING[level]));
-    this.lane = this.#lane(hazards.items); this.free = this.#free(); this.time = 0;
+    this.hazards = hazards; this.lane = this.#lane(hazards.items); this.free = this.#free(); this.time = 0;
     this.list = Array.from({ length: n }, (_, id) => {
       const k = r(), kind = KINDS[k < 0.55 ? 0 : k < 0.85 ? 1 : 2], start = mod((FIRST + (id + 0.5 + (r() - 0.5) * 0.5) * room / n) / track.ds, N);
       return { id, kind, colour: (id + Math.floor(r() * 2) * 3) % COLOURS, start, side: 0, r: {}, bumped: new Map() }; // who hit it last, and when
@@ -56,6 +56,7 @@ export class Traffic {
   #lane(items) {
     const t = this.track, N = t.N, base = -t.W * 0.5, a = new Float32Array(N).fill(base), pad = 1.45;
     for (const p of items) {
+      if (p.kind === 'log') continue; // they wait for a gap in its swing instead
       const ramp = p.kind === 'ramp', half = ramp ? RAMP_HALF_WIDTH : 0.55, need = p.lat + half + pad; if (p.lat - half - pad > base || need < base) continue;
       const from = Math.round((ramp ? RAMP_LENGTH + 34 : 34) / t.ds), to = Math.round(34 / t.ds);
       for (let o = -from; o <= to; o++) { const i = mod(Math.round(p.f) + o, N); a[i] = Math.max(a[i], Math.min(need, t.W - 1.7)); }
@@ -105,6 +106,11 @@ export class Traffic {
       let want = CRUISE; const a = v.lead, back = a && !a.tossed ? this.gap(v.p, a.p) : null, paired = back != null && back > -60 && back < 120;
       if (paired) want = Math.max(0, a.v + clamp((back - this.apart(v)) * 0.9, -4, 4)); if (this.sirens) { const near = cars.some(c => { const d = this.gap(v.p, c.f); return d > -25 && d < HEARD; }); v.heard = near ? v.heard + dt : 0; v.over = clamp(v.over + (near ? dt : -dt) / MOVE); want = Math.min(want, CRUISE + 4 - 9 * v.over, paired ? 99 : CRUISE - 9 * v.over); } const wait = d => { want = Math.min(want, Math.sqrt(Math.max(0, d) * 18)); };
       for (const o of list) if (o !== v && !(o === v.mate && !o.tossed)) { const d = this.gap(v.p, o.tossed ? o.f : o.p); if (d > 0 && d < 40 && Math.abs((o.tossed ? o.r.lat : o.lat) - v.lat) < 2.4) wait(d - (v.kind.L + o.kind.L) / 2 - 3); }
+      for (const p of this.hazards.logs) { // hold back from a swinging log until there is time to get past it
+        const d = this.gap(v.p, p.f) - v.kind.L / 2, reach = v.kind.L + 1.4; if (d < 0.6 || d > 46) continue;
+        const run = Math.sqrt(v.v * v.v + 10 * d), eta = (Math.min(run, CRUISE) - v.v) / 5 + Math.max(0, d - (Math.min(run, CRUISE) ** 2 - v.v ** 2) / 10) / CRUISE;
+        if (this.hazards.blocked(p, this.laneAt(p.f), v.kind.hw, eta - 0.25, eta + reach / Math.max(5, Math.min(run, CRUISE)) + 0.25)) wait(d - 4.5);
+      }
       if (this.stop != null) { const d = this.gap(v.p, this.stop); if (d > 0 && d < 90) wait(d - 45); }
       for (const c of cars) { // they pull up for a car that is standing in their lane, not for one coming at them
         if (c.out || c.route || Math.abs(c.r.lat - v.lat) > v.kind.hw + c.spec.hw + 0.4) continue; const d = this.gap(v.p, c.f); if (d > 0 && d < 40 && c.v * Math.cos(c.dir - c.r.yaw) < 8) wait(d - v.kind.L / 2 - c.spec.L / 2 - 2.5);

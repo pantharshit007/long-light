@@ -6,4 +6,5 @@ export const SOUNDS = [
   'say-hey-1.ogg', 'say-hey-2.ogg', 'say-hey-3.ogg', 'say-oi.ogg', 'say-damn.mp3', 'say-fuck.ogg', 'say-asshole.ogg', 'say-watch-where.ogg', 'say-pay.ogg',
   'say-too-close.ogg', 'say-careful.ogg', 'say-slow-down.ogg', 'say-paint.ogg', 'say-learn.ogg', 'say-crazy.ogg', 'say-blind.ogg',
   'splash-1.mp3', 'splash-2.mp3', 'splash-3.mp3', 'patter-1.mp3', 'patter-2.mp3',
+  'log-hit-1.ogg', 'log-hit-2.ogg', 'log-swing-1.ogg', 'log-swing-2.ogg', 'lamp-out.ogg', 'bed-jungle.ogg', 'bed-fen.ogg',
 ];

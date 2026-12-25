@@ -148,7 +148,7 @@ export const COURSES = [
     ],
     jumps: [[1.9, 2.2, 20], [13, 2, 20]],
     width: 7.4, shoulder: 2.2, barrier: 'snow', water: 16, bridges: [], gallery: [[13.2, 14.9], [22.6, 23.6]],
-    sun: { az: 300, el: 34, color: '#9dbcff', power: 1.05 }, moon: true, lamps: true,
+    sun: { az: 300, el: 34, color: '#9dbcff', power: 1.05 }, moon: true, lamps: true, beams: true,
     sky: { zenith: '#030b20', mid: '#0a2446', horizon: '#1e4a66', glow: '#2f6f8a', k: [3.2, 1.2], cloud: 0.16, cloudLit: '#29506e', cloudShade: '#0c1c33', cloudScale: 0.6, stars: 1, aurora: 1 },
     hemi: ['#3f7f9c', '#26405c', 1.15], fog: [0.0013, 28, 0.03, 0.0012], shafts: 0.0, exposure: 1.3,
     grade: { lift: '#041a33', liftAmt: 0.05, gain: '#eefaff', sat: 1.1, contrast: 1.03 },
@@ -295,6 +295,92 @@ export const ALL_COURSES = [
       vec3 c = mix(chalk, turf, smoothstep(.66,.89,n.y+.1*fleck));
       c = mix(vec3(.9,.72,.43)*(.72+.3*fleck), c, smoothstep(2.,7.,p.y+reefMask*2.));
       rough = .9;`,
+  },
+  {
+    id: 'jungle', hour: '10:20', time: 10 + 1 / 3, name: 'Selva Balam', word: 'Jungle', seed: 137,
+    blurb: 'Green gloom, red mud and old temples. Time your run past the swinging logs.',
+    accent: '#c8f05a', ink: '#12301c',
+    pts: [
+      [-360, 330, 22], [-210, 335, 22], [-60, 320, 23], [70, 270, 26], [190, 250, 30], [310, 300, 33], [430, 340, 33],
+      [530, 270, 30], [530, 150, 25], [470, 50, 22], [420, -60, 24], [470, -180, 31], [420, -300, 39], [300, -330, 46],
+      [210, -240, 52], [230, -120, 56], [140, -50, 58], [20, -90, 57], [-20, -210, 54], [-80, -330, 50], [-210, -370, 45],
+      [-330, -310, 40], [-340, -190, 35], [-230, -110, 31], [-290, -10, 27], [-400, 60, 23], [-500, 150, 22], [-470, 270, 22],
+    ],
+    trails: [
+      { name: 'Tapir Track', from: 4.55, to: 7.35, side: 1, pts: [[288.9, 313.2, 33.1], [319.1, 338.8, 34.1], [351.4, 361.7, 34.7], [394.7, 378.2, 34.7], [450.5, 377.2, 34.3], [495.6, 355.9, 33.5], [527.8, 322, 32], [547.3, 278.2, 30.3]] },
+      { name: 'Temple Path', from: 19.1, to: 21.9, side: 1, pts: [[-125.3, -376.7, 48.3], [-166.9, -399.6, 47.6], [-216.6, -409.8, 46.7], [-266.7, -401.1, 45.4], [-311.5, -380.6, 44], [-351.9, -345.9, 42.3], [-373, -293, 39.9], [-369.3, -243.1, 37.5]] },
+    ],
+    routes: [
+      { name: 'Canopy Walk', from: 9, to: 12.6, side: -1, rise: 17 },
+      { name: 'Vine Bridge', from: 24, to: 27.4, side: 1, rise: 15, roll: true },
+    ],
+    jumps: [[3.2, 2.4, 21], [17.3, 2, 21]], mist: 0.0125, hazard: 'log',
+    width: 7.6, shoulder: 2.4, barrier: 'bamboo', water: 12, bridges: [[8.05, 8.9], [24.3, 25.75]],
+    sun: { az: 148, el: 37, color: '#fff0c4', power: 5.2 },
+    sky: { zenith: '#2f7f9c', mid: '#9ccfbe', horizon: '#e2ecc4', glow: '#fff2b8', k: [4, 1.5], cloud: 0.55, cloudLit: '#fffdf0', cloudShade: '#93b0a4', cloudScale: 0.62 },
+    hemi: ['#b4dcc0', '#4f6a34', 1.05], fog: [0.0019, 16, 0.045, 0.0026], shafts: 0.6, exposure: 1.12,
+    grade: { lift: '#0c2f1f', liftAmt: 0.045, gain: '#fbffec', sat: 1.12, contrast: 1.07 },
+    weather: { type: 'leaf', count: 210 },
+    height(x, z, d, ry, n) {
+      const bank = 95 + 42 * Math.sin(x / 170) + 9 * n(x * 0.017, 3.3), w = Math.abs(z - bank), far = Math.hypot(x, z);
+      const hills = 27 + n.fbm(x * 0.0042, z * 0.0042, 4) * 26 - z * 0.03 + 25 * Math.exp(-((x - 110) ** 2 + (z + 70) ** 2) / 36000);
+      // limestone towers: sheer sides and round tops, thin inside the lap and thick around it
+      const p = n.fbm(x * 0.0066 + 31, z * 0.0066 - 8, 3), core = smooth(0.1, 0.24, p + 0.2 * smooth(420, 900, far) - 0.02);
+      let h = lerp(ry + (hills - ry) * 0.72, hills, smooth(20, 140, d)) + core * smooth(60, 118, d) * (44 + 120 * smooth(0.1, 0.5, p) + 46 * smooth(380, 1000, far)) * (1 + 0.16 * n(x * 0.03, z * 0.03));
+      h = Math.max(h, 15 + n(x * 0.02, z * 0.02) * 1.5);
+      return lerp(4 + n(x * 0.03, z * 0.03) * 2.5, h, smooth(15, 47, w));
+    },
+    ground: `
+      float s = nz(p.xz*.085).g, m = nz(p.xz*.013).r, k = nz(p.xz*.034 + .4).a;
+      vec3 moss = mix(vec3(.018,.060,.016), vec3(.085,.190,.030), m*.75 + s*.45);
+      vec3 earth = mix(vec3(.150,.050,.022), vec3(.330,.120,.048), s*.6 + m*.4); // red laterite under the leaves
+      vec3 floor_ = mix(moss, earth, smoothstep(.60,.72,k)*.8);
+      floor_ = mix(floor_, vec3(.075,.062,.030)*(.7+.7*s), smoothstep(.52,.70,nz(p.xz*.21).r)*.45);
+      vec3 lime = mix(vec3(.17,.18,.155), vec3(.50,.50,.43), nz(vec2(p.x+p.z,p.y*.30)*.045).r*.75 + s*.25); // rain-streaked cliffs
+      lime = mix(lime, vec3(.030,.085,.022), smoothstep(.44,.60,nz(vec2(p.x-p.z,p.y*.7)*.03).a)*.85);
+      vec3 c = mix(lime, floor_, smoothstep(.56,.78,n.y+(s-.5)*.18));
+      c = mix(mix(vec3(.10,.050,.026), vec3(.21,.115,.055), s), c, smoothstep(12.1,15.2,p.y+s*1.2));
+      rough = mix(.62, .96, smoothstep(12.4,17.,p.y));`,
+  },
+  {
+    id: 'dark', hour: '02:30', time: 2.5, name: 'Raven Fen', word: 'Blackout', seed: 163,
+    blurb: 'No moon and no street lamps. Follow the reflectors, and look after your headlights.',
+    accent: '#ffc247', ink: '#1a1206',
+    pts: [
+      [-300, -360, 12], [-160, -370, 12], [-20, -350, 12], [110, -300, 14], [230, -330, 18], [360, -360, 24], [470, -290, 31], [470, -170, 37],
+      [370, -100, 41], [250, -130, 43], [150, -60, 42], [200, 50, 38], [330, 80, 32], [450, 140, 25], [500, 260, 18], [420, 360, 12],
+      [280, 370, 9], [140, 340, 8], [0, 350, 8], [-130, 390, 8], [-270, 370, 9], [-380, 300, 13], [-360, 190, 18], [-250, 140, 22],
+      [-130, 170, 24], [-40, 90, 25], [-100, -10, 23], [-230, -30, 20], [-350, -80, 17], [-440, -180, 14], [-410, -300, 12],
+    ],
+    trails: [
+      { name: 'Peat Road', from: 4.8, to: 7.3, side: -1, pts: [[386.9, -374.3, 25.4], [431.5, -368.1, 27.7], [472.5, -347.8, 30], [505.9, -308.2, 32.1], [521.5, -258.2, 34.1], [515.3, -211.3, 35.6], [492.4, -169.9, 36.9]] },
+      { name: 'Reed Bank', from: 21.05, to: 23.35, side: -1, pts: [[-406.4, 243.3, 15.4], [-405.8, 196.5, 16.9], [-379.8, 152, 18.5], [-340, 124.6, 19.8], [-297.4, 112.7, 21], [-251.5, 118.2, 22]] },
+    ],
+    jumps: [[4.6, 2, 20], [12.4, 2, 21]], mist: 0.006,
+    width: 7.6, shoulder: 2.2, barrier: 'post', water: 5.2, bridges: [[17.2, 18.4]],
+    sun: { az: 62, el: 32, color: '#8fa6d6', power: 0.16 }, moon: true, beams: true, dark: true,
+    sky: { zenith: '#010204', mid: '#03060c', horizon: '#0b1018', glow: '#141c28', k: [5.5, 1.6], cloud: 0.62, cloudLit: '#0a0f18', cloudShade: '#020306', cloudScale: 0.6, stars: 0.35 },
+    hemi: ['#31405e', '#14181d', 0.36], fog: [0.0024, 6, 0.06, 0.0032], shafts: 0, exposure: 1.5,
+    grade: { lift: '#0a1424', liftAmt: 0.028, gain: '#fff7ea', sat: 1.04, contrast: 1.05 },
+    weather: { type: 'mote', count: 300 },
+    height(x, z, d, ry, n) {
+      const wet = smooth(120, 250, z + 50 * n(x * 0.006, 2.2)) * smooth(760, 560, Math.abs(x) + z * 0.2);
+      let h = 19 + n.fbm(x * 0.0045, z * 0.0045, 4) * 24 + 23 * Math.exp(-((x - 270) ** 2 + (z + 120) ** 2) / 42000)
+        + n.ridge(x * 0.0017 + 5, z * 0.0017, 5) * 110 * smooth(430, 1000, Math.hypot(x, z));
+      h = Math.max(h, 9 + n(x * 0.03, z * 0.03) * 1.5);
+      h = lerp(ry + (h - ry) * 0.75, h, smooth(20, 130, d));
+      return lerp(h, 4.9 + n.fbm(x * 0.021, z * 0.021, 3) * 4.2, wet); // black pools between tussocks
+    },
+    ground: `
+      float s = nz(p.xz*.09).g, m = nz(p.xz*.012).r;
+      vec3 heath = mix(vec3(.10,.085,.045), vec3(.27,.25,.12), m*.7+s*.45);
+      heath = mix(heath, vec3(.17,.085,.12), smoothstep(.56,.72,nz(p.xz*.027+.2).a)*.7);
+      vec3 peat = mix(vec3(.030,.022,.016), vec3(.085,.060,.040), s);
+      heath = mix(heath, peat, smoothstep(.58,.70,nz(p.xz*.045+.7).r)*.8);
+      vec3 rock = mix(vec3(.12,.125,.13), vec3(.33,.33,.32), nz(vec2(p.x+p.z,p.y*2.)*.035).r);
+      vec3 c = mix(rock, heath, smoothstep(.60,.80,n.y+(s-.5)*.16));
+      c = mix(peat, c, smoothstep(5.2,7.6,p.y+s));
+      rough = mix(.55,.95,smoothstep(5.4,8.,p.y));`,
   },
 ];
 export const courseById = id => ALL_COURSES.find(c => c.id === id);

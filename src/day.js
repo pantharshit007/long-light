@@ -10,7 +10,7 @@ export const SKIES = {
   frost: { name: 'Frost', tip: 'Ice in the bends melts a little every lap.' },
   sand: { name: 'Blown sand', tip: 'Drifts lie on one side of the road and slow you down.' },
 };
-const CLIMATE = { dawn: ['rain', 'frost'], noon: ['sand', 'rain'], dusk: ['rain', 'sand'], night: ['frost'], sol: ['sand', 'rain'], haku: ['rain', 'frost'], keys: ['rain', 'sand'] };
+const CLIMATE = { dawn: ['rain', 'frost'], noon: ['sand', 'rain'], dusk: ['rain', 'sand'], night: ['frost'], sol: ['sand', 'rain'], haku: ['rain', 'frost'], keys: ['rain', 'sand'], jungle: ['rain'], dark: ['rain', 'frost'] };
 
 export const GOALS = {
   clean: { need: 1, text: () => 'Finish without damage' },
@@ -98,7 +98,7 @@ export function courseFor(course, day) {
 
 /* ---------- three suns a road ---------- */
 export const SUNS = { win: 'Win a race', lap: 'Beat the target lap', goal: 'Complete a goal' };
-const TARGET = { dawn: [52, 49.5], noon: [62, 59], dusk: [54.5, 51.5], night: [58, 54.5], sol: [54.5, 51.5], haku: [60, 57], keys: [59.5, 56] }, SLOWER = { clear: 1, rain: 1.02, frost: 1.035, sand: 1.02 };
+const TARGET = { dawn: [52, 49.5], noon: [62, 59], dusk: [54.5, 51.5], night: [58, 54.5], sol: [54.5, 51.5], haku: [60, 57], keys: [59.5, 56], jungle: [54, 51], dark: [59.5, 56.5] }, SLOWER = { clear: 1, rain: 1.02, frost: 1.035, sand: 1.02 };
 /** Lap times to beat: one for the sun, and a harder one shown only after it. */
 export const targets = (id, d) => TARGET[id].map(t => Math.round(t * SLOWER[d.sky] * 10) / 10);
 export const sunCount = suns => Object.values(suns).reduce((n, s) => n + Object.keys(SUNS).filter(k => s[k]).length, 0);

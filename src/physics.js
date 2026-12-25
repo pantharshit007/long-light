@@ -349,6 +349,7 @@ export class Driver {
     } else this.dodge = null;
     this.sway = damp(this.sway || 0, this.dodge != null ? 1 : 0, 2.2, dt); if (this.dodge != null) this.aim = this.dodge;
     if (this.sway > 0.02) lane = lerp(lane, this.aim, this.sway);
+    if (c.track.hazards) lane = c.track.hazards.clear(c, lane);
     let wide = 0; if (c.track.traffic) { const free = c.track.traffic.clear(c, lane); wide = free - lane; lane = free; }
     const tx = q.x + q.rx * lane, tz = q.z + q.rz * lane, err = wrapPi(Math.atan2(tx - c.x, tz - c.z) - c.dir);
     I.steer = clamp(-err * 5.2, -1, 1); t.sample(c.f + c.v * 0.16 / t.ds, q); let cap = q.vmax * (this.skill + (H?.skill || 0)) * this.nerve * Math.sqrt(c.spec.lat * c.grip / 28) * target;

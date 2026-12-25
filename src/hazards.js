@@ -1,5 +1,6 @@
 import { layPickups } from './charges.js';
-import { smooth, clamp, lerp, wrapPi } from './util.js';
+import { LOG, layLogs, logAt, logHeight } from './logs.js';
+import { smooth, clamp, lerp, mod, wrapPi } from './util.js';
 
 // The placement sample is the takeoff lip. The deck runs up to it from behind.
 export const RAMP_LENGTH = 9, RAMP_HALF_WIDTH = 2.15, BANK_SLOPE = 0.48;
@@ -15,8 +16,10 @@ function layout(t) {
       x: p.px, y: p.py, z: p.pz, yaw: p.yaw, grade: p.grade, slope: p.slope });
   }
   let rampCount = 0;
+  const swinging = t.course.hazard === 'log'; // the jungle hangs logs over the road instead of standing barrels on it
   for (let i = 0; i < count; i++) {
-    const ramp = i % 3 === 0, center = ((i + 0.65 + (t.course.phase || 0)) * t.N / count) % t.N;
+    const ramp = i % 3 === 0; if (!ramp && swinging) continue;
+    const center = ((i + 0.65 + (t.course.phase || 0)) * t.N / count) % t.N;
     let best, score = Infinity;
     for (let f = Math.round(center) - 65; f <= center + 65; f += 2) {
       if (f < 70 || f + 65 >= t.N || pickups.some(p => Math.abs(f - p.f) * t.ds < (ramp ? 105 : 46))) continue;
@@ -37,6 +40,7 @@ function layout(t) {
     const bank = ramp && rampCount++ % 2 === 1 ? -Math.sign(best.lat) : 0;
     items.push({ ...best, bank, kind: ramp ? 'ramp' : 'barrel', gone: 0, x: p.px, y: p.py, z: p.pz, yaw: p.yaw, grade: p.grade, slope: p.slope });
   }
+  if (swinging) items.push(...layLogs(t, items, pickups));
   return items;
 }
 
@@ -46,10 +50,15 @@ export class Hazards {
   constructor(track) {
     this.track = track;
     this.items = layout(track);
+    this.logs = this.items.filter(p => p.kind === 'log');
     this.flights = new Map();
+    this.time = 0; // the logs swing by this clock, so everyone who shares it sees them in the same place
+    track.hazards = this;
   }
   reset() {
+    this.time = 0;
     for (const p of this.items) p.gone = 0;
+    for (const p of this.logs) { p.kick = null; p.met.clear(); }
     for (const c of this.flights.keys()) c.stuntRoll = 0;
     this.flights.clear();
   }
@@ -99,7 +108,49 @@ export class Hazards {
     c.air = c.stuntRoll = 0;
     if (fast) this.flights.set(c, { bank: p.bank, yaw: c.r.yaw });
   }
+  /** Metres from sample `b` forward to sample `a`, the short way round. */
+  gap(a, b) { const N = this.track.N; return (mod(a - b + N / 2, N) - N / 2) * this.track.ds; }
+  /** Where a driver should aim instead of `lat` so that no log is there when they arrive. */
+  clear(c, lat) {
+    if (c.route || !this.logs.length) return lat;
+    const v = Math.max(12, c.v), W = this.track.W - 1.3, room = LOG.half + c.spec.hw + 1.1;
+    for (const p of this.logs) {
+      const d = this.gap(p.f, c.f); if (d < -3 || d > 12 + v * 2.2) continue;
+      const at = logAt(p, this.time + Math.max(0, d) / v); if (Math.abs(lat - at) > room) continue;
+      const sides = [at - room, at + room].filter(x => Math.abs(x) <= W), from = lerp(lat, c.r.lat, 0.5);
+      lat = sides.length ? sides.sort((a, b) => Math.abs(a - from) - Math.abs(b - from))[0] : -Math.sign(at) * W;
+    }
+    return lat;
+  }
+  /** Would a car `hw` wide that keeps to `lat` have to pass a log between `from` and `to` seconds from now? */
+  blocked(p, lat, hw, from, to) {
+    for (let s = from; s <= to; s += 0.12) if (Math.abs(logAt(p, this.time + s) - lat) < LOG.half + hw + 0.7) return true;
+    return false;
+  }
+  /** One car against one log. The log has a real height, so it can also swing over a car or be jumped. */
+  swing(c, p, i) {
+    const last = p.met.get(c), gap = this.gap(p.f, c.f), reach = c.spec.L / 2 + LOG.radius;
+    if (Math.abs(gap) > 14) { if (last && this.time - last.t > 1) p.met.delete(c); return; }
+    const x = logAt(p, this.time), low = p.y + x * p.slope + logHeight(x), off = c.r.lat - x, over = LOG.half + c.spec.hw - Math.abs(off);
+    const high = low - (c.y + c.spec.roofY), level = high < 0 && c.y < low + LOG.radius * 2, m = last || { t: -9, near: 9, gap };
+    if (Math.abs(gap) < reach) m.near = Math.min(m.near, level ? -over : Math.max(-over, high));
+    if (Math.abs(gap) < reach && over > 0 && level && Math.abs(c.v) > 2 && this.time - m.t > 0.9) {
+      const v = (logAt(p, this.time + 0.02) - logAt(p, this.time - 0.02)) / 0.04, side = Math.sign(off) || 1, nose = m.gap > reach - 0.8 || m.gap < 0.8 - reach, square = clamp(over / 1.1);
+      const push = nose ? v * 0.7 + side * 4 * (1 - square) : side * Math.max(5, v * side * 1.25 + 3), hard = Math.abs(c.v);
+      m.t = this.time; m.near = -1;
+      if (nose) c.v *= lerp(0.86, 0.58, square);
+      c.kx += c.r.rx * push; c.kz += c.r.rz * push; if (c.drifting) c.endDrift(false);
+      p.kick = { t: this.time, push: (nose ? 1 : 0.25) * clamp(hard / 60, 0.2, 1) * Math.sign(c.v || 1) };
+      const k = nose ? clamp((hard - 22) / 55) * lerp(0.7, 1, square) : clamp(Math.abs(v) / 14);
+      c.events.push(['log', i, clamp(k, 0.25, 1), p.kick.push]); c.recordImpact(k, 'Log');
+    }
+    // Past it without a touch, and not by much.
+    if (m.gap > 0 && gap <= 0 && c.v > 24 && this.time - m.t > 0.9 && m.near < 1.3 && !inactive(c)) { c.boost = Math.min(1, c.boost + 0.08); c.events.push(['ducked', i, high > 0 && over > 0]); }
+    if (gap < -reach) m.near = 9;
+    m.gap = gap; p.met.set(c, m);
+  }
   step(cars, dt) {
+    this.time += dt;
     // Drop onto the main road at the far lip. The two roads share progress,
     // so switching surfaces never advances the lap counter.
     for (const c of cars) {
@@ -140,6 +191,7 @@ export class Hazards {
       }
     }
     for (const [i, p] of this.items.entries()) {
+      if (p.kind === 'log') { for (const c of cars) if (!inactive(c) && !c.route) this.swing(c, p, i); continue; }
       p.gone = Math.max(0, p.gone - dt);
       if (p.gone) continue;
       let hit, nearest = Infinity;
