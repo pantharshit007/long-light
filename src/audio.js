@@ -53,6 +53,8 @@ export class Audio {
   boost(l = 1) { const k = l > 1 ? 1.25 : 1; this.burst({ f0: 260, f1: 5200, d: 0.55 * k, v: 0.34 * k, q: 0.9, a: 0.05 }); this.tone({ f0: 80, f1: 230 * k, d: 0.4 * k, v: 0.25, w: 'triangle' }); if (l === 2) [76, 83].forEach((m, i) => this.tone({ f0: mtof(m), d: 0.45, v: 0.07, at: i * 0.06, w: 'triangle', rev: this.rev })); if (l === 4) { this.tone({ f0: 70, f1: 30, d: 0.7, v: 0.5 }); this.burst({ f0: 900, f1: 120, d: 0.8, v: 0.3, q: 0.5, at: 0.04 }); } }
   /** Canister: a short glassy step that climbs along a row; the gold one adds the chord. */
   can(big, n = 0) { (big ? [69, 76, 81, 85] : [[73, 80], [76, 83], [80, 85]][n]).forEach((m, i) => this.tone({ f0: mtof(m), d: big ? 0.55 : 0.28, v: 0.085, at: i * 0.045, w: 'triangle', rev: this.rev })); this.burst({ f0: 5200, f1: 2400, d: 0.12, v: 0.09, q: 1.5 }); }
+  /** The moment to tap again for a perfect boost: two quick rising notes. */
+  ready() { [81, 88].forEach((m, i) => this.tone({ f0: mtof(m), d: 0.16, v: 0.13, at: i * 0.065, w: 'triangle' })); }
   pop(v) { this.burst({ f0: 420, f1: 150, d: 0.07, v: v * 2.2, q: 0.8 }); }
   pass() { this.burst({ f0: 1800, f1: 320, d: 0.42, v: 0.13, q: 0.7, a: 0.07 }); }
   /** Wheels hit standing water. `k` is how hard, 0 to 1, and `d` how many metres away the car is. */

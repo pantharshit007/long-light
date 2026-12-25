@@ -79,7 +79,7 @@ The panel at the top of the screen always shows your task and how much of it is 
 - Drift, slipstream, jump and make close, clean passes to charge boost. A clean pass adds 16%.
 - Rivals target the same canisters. Blue adds 12% and returns after 1.5 seconds. Gold fills the bar and returns after 14 seconds.
 - Start with two of four boost blocks. Tap once to boost until the charge runs out. Brake in a straight line to cancel early. A blue striped block shows the target for a perfect boost when you start with more than 25% charge.
-- When the fill reaches the striped block, tap again for ice-blue perfect boost. A quick second press outside the block gives a shorter red burst. On a full bar, double tap for a violet full blast.
+- When the fill reaches the striped block, the gauge and the Boost button light up with a short sound. Tap again then for ice-blue perfect boost. A quick second press outside the block gives a shorter red burst. On a full bar, double tap for a violet full blast.
 - Choose Easy, Normal, Hard or Expert rivals in the garage. Expert rivals carry more speed through corners and keep pushing even when far ahead.
 
 ## Ramp shortcuts
