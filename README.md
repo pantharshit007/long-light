@@ -2,7 +2,7 @@
 
 An arcade racer about one day of driving. Seven roads from dawn to midnight, including the island circuit at Marea Keys.
 No two days are the same: weather, direction, rivals and ramps change with the date.
-The game uses WebGL 2 and Three.js. All models, textures, effects and music are generated in code.
+The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are generated in code. The two boost bottles and the boost icon are pictures in `src/art`, made with an image model and packed into the single file.
 
 [Play in your browser](https://pantharshit007.github.io/long-light/) or open `dist/index.html` directly after building for offline play.
 
@@ -58,7 +58,8 @@ You are wanted, and the police want a word. Pick **Police chase** on the title s
 - **Get away** by staying about 110 metres clear until the green bar fills. It takes 7 to 10 seconds, and only counts once the chase has run for 35.
 - **Busted** if you are held almost still with police beside you until the red bar fills, or if your car gives out. Police ram you, and there are no repairs.
 - **Shake them off** by threading the gap in a roadblock or taking a ramp shortcut. Either one leaves them scrambling for 10 to 13 seconds, which is your moment to boost.
-- **Fight back.** Shove patrol cars into walls and barrels. They wreck sooner than you do.
+- **Ram them.** Steer into a patrol car or boost into the back of it. The bar over its roof shows what is left of it, and pushing it into a wall costs it more. Each takedown pays bounty and refills 35% of your boost. A heavier car hits harder.
+- **Side roads** split them up. Two cars follow you down the dirt while the others wait for you to come back.
 - **Heat** climbs from 1 to 5. More cars join, some come at you from in front, and roadblocks come more often.
 - **Bounty** grows faster at higher heat. You keep it only if you get away, so choose when to run.
 
@@ -76,7 +77,11 @@ You are wanted, and the police want a word. Pick **Police chase** on the title s
 
 Pick **Lagoon · 14:15** to race Marea Keys. Follow the gold arrows on the right for Lagoon Express, the first of its three shortcuts. Costa Lume, Sol Basin and Haku Sound each have two more. All nine work in solo and LAN races.
 
-At a shortcut sign, line up with the marked ramp at speed (about 100 km/h or 60 mph). Clear the gap to take the shorter upper road, collect blue canisters and drop back onto the main road. Steer past the ramp to stay on the lower road. The minimap shows upper roads in gold.
+At a shortcut sign, line up with the marked ramp at speed (about 100 km/h or 60 mph). Clear the gap to take the shorter upper road, collect blue canisters and drop back onto the main road. Steer past the ramp to stay on the lower road. The map shows upper roads in gold.
+
+## Side roads
+
+Every road has two dirt side roads, marked by a wooden signpost and a gap in the barrier. Turn off, go the long way round and join the road again further on. They cost you time against rivals, and the tyres slide more, but drifts charge 30% faster there, and blue and gold bottles wait along the way. The map shows them in a dashed tan line.
 
 ## Race rules
 
@@ -98,7 +103,8 @@ Pushes to `main` build both files and deploy `dist/` to GitHub Pages. The game r
     npm run lan            # builds and runs the LAN host
 
 The driving model and rival strategy live in `src/physics.js`, shared pickup rules in `src/charges.js` and pass and launch rewards in `src/race.js`.
-Police chase rules and pursuit driving are in `src/chase.js`, patrol car looks in `src/police.js`, and car wear and falling parts in `src/car.js`.
+Side roads and shortcuts are laid out in `src/routes.js`, and the finish and arrest scenes are in `src/scene.js`.
+Police chase rules and pursuit driving are in `src/chase.js`, the siren in `src/siren.js`, patrol car looks in `src/police.js`, and car wear and falling parts in `src/car.js`.
 `src/day.js` turns one seed into a day, `src/surface.js` lays out what is on the road for the tyres, the rivals and the picture alike, and `src/rivals.js` holds each driver's habits. The LAN host and the browser build the same day from the same seed, so only the seed is sent.
-Graphics settings per device are in `src/quality.js`. Ambient occlusion and mist are in `src/post.js`, shadows in `src/shadows.js`, reflections in `src/mirror.js` and the shared roughness map in `src/atmos.js`.
+Graphics settings per device are in `src/quality.js`. Ambient occlusion and mist are in `src/post.js`, shadows in `src/shadows.js`, reflections in `src/mirror.js`, the northern lights in `src/aurora.js` and the shared roughness map in `src/atmos.js`.
 `src/main.js` coordinates the game and `src/stage.js` keeps it landscape on touchscreens. Size UI in `cqw` and `cqh`, not `vw` and `vh`, so it stays right when the stage is turned. The LAN browser client is in `src/lan.js`, the WebSocket room logic in `server/server.js` and the authoritative simulation in `server/race.js`.

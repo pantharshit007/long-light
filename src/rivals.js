@@ -29,7 +29,7 @@ export function habit(d, c, laps) {
   const T = d.trait; if (!T) return null;
   const lap = clamp(Math.floor(c.progress / c.track.N), 0, 99), last = lap >= laps - 1, u = mod(c.progress, c.track.N) / c.track.N;
   return {
-    skill: (d.sky === 'clear' ? T.dry || 0 : (T.dry || 0) * 0.4) - (T.fade || 0) * Math.min(lap, 2) - (T.forkCost || 0) * c.track.routes.length ** 2,
+    skill: (d.sky === 'clear' ? T.dry || 0 : (T.dry || 0) * 0.4) - (T.fade || 0) * Math.min(lap, 2) - (T.forkCost || 0) * c.track.routes.filter(r => !r.trail).length ** 2,
     slick: T.slick || 1, late: T.late || 0, forks: !!T.forks, covers: !!T.covers, hoard: !!T.saves && !last,
     err: !!T.errs && last && u > d.wobble && u < d.wobble + 0.05,
   };

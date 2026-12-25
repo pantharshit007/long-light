@@ -1,11 +1,13 @@
 import { COURSES, ALL_COURSES } from './courses.js';
 import { CARS, LIVERIES } from './car.js';
-import { clamp, fmtTime, store } from './util.js';
+import { clamp, damp, fmtTime, store, wrapPi } from './util.js';
 import { stage } from './stage.js';
 import { SUNS } from './day.js';
 
 const $ = s => document.querySelector(s), el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const x in a) x in e && x !== 'style' ? (e[x] = a[x]) : e.setAttribute(x, a[x]); e.append(...k); return e; };
 import { PACE, BLOCK } from './physics.js';
+/** Low and high ground on the map, and how far past the road it reaches, in metres. */
+const LAND = { dawn: [[74, 92, 58], [142, 134, 124]], noon: [[150, 92, 56], [196, 130, 86]], dusk: [[122, 112, 62], [176, 150, 108]], night: [[96, 116, 138], [176, 192, 212]] }, EDGE = 190;
 const T0 = 3, T1 = 26, dayX = h => (h - T0) / (T1 - T0), dayY = h => 0.5 - 0.44 * Math.cos((h - 12.6) / 24 * Math.PI * 2);
 
 export class UI {
@@ -22,7 +24,7 @@ export class UI {
     this.skills = PACE.map(({ name: n }, i) => { const b = el('button', { type: 'button', textContent: n, 'aria-label': n + ' rivals' }); b.onclick = () => this.onSkill(i); $('#kSkill').append(b); return b; });
     $('#kStats').append(...['Top speed', 'Launch', 'Grip', 'Drift'].flatMap(n => [el('dt', { textContent: n }), el('dd', {}, el('i'))]));
   }
-  show(name) { this.screen = name; document.body.dataset.screen = name; stage.sync(); if (name !== 'none') this.hud(false); document.activeElement?.blur?.(); this.mark(null); if (name !== 'none') $('#' + name).scrollTop = 0; }
+  show(name) { this.screen = name; $('#finale').classList.remove('on'); document.body.dataset.screen = name; stage.sync(); if (name !== 'none') this.hud(false); document.activeElement?.blur?.(); this.mark(null); if (name !== 'none') $('#' + name).scrollTop = 0; }
   theme(c) { const r = document.documentElement.style; r.setProperty('--accent', c.accent); r.setProperty('--ink', c.ink); r.setProperty('--skew', { dawn: 52, noon: 14, dusk: -56, night: -34 }[c.base || c.id] + 'deg'); }
   /* ---- one-dimensional focus with a spatial feel, shared by keyboard and gamepad ---- */
   items() { const s = $('#' + this.screen); return s ? [...s.querySelectorAll('button, input')].filter(b => b.offsetParent !== null && !b.disabled && !b.classList.contains('locked')) : []; }
@@ -44,6 +46,7 @@ export class UI {
     const distance = (length / (miles ? 1609.344 : 1000)).toFixed(2) + (miles ? ' mi' : ' km');
     $('#cMode').textContent = tour ? 'Full day · 4 races' : (kind === 'trial' ? 'Time trial' : kind === 'chase' ? 'Police chase' : kind === 'elimination' ? 'Elimination · 8 cars' : 'Single race · 3 laps') + ' · ' + distance;
     if (!tour && c.routes) $('#cMode').textContent += ' · ' + c.routes.length + ' shortcuts';
+    if (!tour && c.trails) $('#cMode').textContent += ' · ' + c.trails.length + ' side roads';
     $('#cName').textContent = c.name; $('#cBlurb').textContent = tour ? 'Four roads, dawn to midnight. Points at every finish, one winner.' : c.blurb; $('#cFacts').textContent = tour ? 'Starts at Kumo Ridge, 05:40' : kind === 'chase' ? 'Get out of reach until they lose you. Do not get boxed in.' : kind === 'elimination' ? 'Every 20 seconds, the last car drops out. Survive seven cuts to win.' : best ? `Your best lap ${fmtTime(best)}${store.volatile ? ', kept until you close this tab' : ''}` : 'No lap set yet'; this.stops.forEach((b, i) => { b.hidden = tour && i >= COURSES.length; b.disabled = tour; b.setAttribute('aria-pressed', ALL_COURSES[i].id === c.id); b.classList.toggle('locked', tour); }); this.sun(c.time); }
   /** The day's card: weather, who to watch, what to try for, and the suns already won here. */
   forecast({ on, sky, title, tip, rival, goal, suns, target, tour }) {
@@ -55,13 +58,15 @@ export class UI {
   suns(box, won = {}) { box.replaceChildren(...Object.entries(SUNS).map(([k, text]) => el('span', { className: won[k] ? 'won' : '', title: text, textContent: text }))); }
   /** Two short lines while the camera circles the grid. */
   brief(day, goal) { $('#brief b').textContent = day; $('#brief span').textContent = goal; $('#brief').classList.toggle('on', !!(day || goal)); }
+  /** The word that lands when it is over, between two film bars. `tone` is busted, away or empty. */
+  finale(word, line, tone) { const f = $('#finale'); $('#finale b').textContent = word; $('#finale span').textContent = line; f.className = 'on ' + tone; }
   sun(h) { const from = this.sunH ?? 0, t0 = performance.now(), s = $('#sun'); this.sunH = h; const id = (this.sunId = (this.sunId || 0) + 1); const f = () => { if (id !== this.sunId) return; const u = clamp((performance.now() - t0) / 1100), e = 1 - Math.pow(1 - u, 3.4), x = from ? from + (h - from) * e : h; s.style.left = dayX(x) * 100 + '%'; s.style.top = dayY(x) * 100 + '%'; if (u < 1 && from) requestAnimationFrame(f); }; f(); }
   car(i, p, sk, trial, locked, chase) { $('#kSkill span').textContent = chase ? 'Police' : 'Rivals'; const c = CARS[i]; $('#kName').textContent = c.name; $('#kKind').textContent = c.kind; $('#kBlurb').textContent = c.blurb; Object.values(c.stats).forEach((v, k) => { $('#kStats').querySelectorAll('i')[k].style.transform = `scaleX(${v})`; }); this.cars.forEach((b, k) => b.setAttribute('aria-pressed', k === i)); this.paints.forEach((b, k) => { const no = locked(k), l = LIVERIES[k]; b.setAttribute('aria-pressed', k === p); b.classList.toggle('shut', no); b.title = no ? `${l.name}, ${l.suns} suns` : l.name; b.setAttribute('aria-label', b.title); }); this.skills.forEach((b, k) => b.setAttribute('aria-pressed', k === sk)); $('#kSkill').style.display = trial ? 'none' : ''; $('#car .go').textContent = trial ? 'Start time trial' : chase ? 'Start chase' : 'Start race'; }
   settings(S, change) {
     const f = $('#fields'); f.textContent = ''; const seg = (name, key, opts) => { const row = el('div', { className: 'row' }), bs = opts.map(([v, n]) => { const b = el('button', { type: 'button', textContent: n }); b.setAttribute('aria-pressed', S[key] === v); b.onclick = () => { change(key, v); bs.forEach(x => x.setAttribute('aria-pressed', x === b)); }; return b; }); row.append(...bs); f.append(el('div', { className: 'f' }, name, row)); };
     const rng = (name, key) => { const r = el('input', { type: 'range', min: 0, max: 1, step: 0.05 }); r.value = S[key]; r.oninput = () => change(key, +r.value); r.onpointermove = e => { if (!stage.turned || !e.buttons) return; const b = r.getBoundingClientRect(); r.value = (e.clientY - b.top) / b.height; r.oninput(); }; /* browsers only follow sideways drags, and a turned slider runs down the screen */ f.append(el('label', {}, name, r)); }; rng('Music', 'music'); rng('Car and effects', 'sfx'); if (stage.canFill) seg('Full screen', 'full', [[true, 'On'], [false, 'Off']]); seg('Picture', 'quality', [['auto', 'Auto'], ['high', 'High'], ['low', 'Low']]); seg('Speed in', 'units', [['kmh', 'km/h'], ['mph', 'mph']]); seg('Steering help', 'help', [[true, 'On'], [false, 'Off']]); seg('Camera shake', 'shake', [[true, 'On'], [false, 'Off']]);
   }
-  results(title, sub, rows, next, again, same, suns, note) { $('#rSuns').hidden = !suns && !note; this.suns($('#rSuns div'), suns); $('#rSuns p').textContent = note || ''; $('#rSame').style.display = again && same ? '' : 'none'; $('#rAgain').textContent = same ? 'New day' : 'Race again'; $('#rTitle').textContent = title; $('#rSub').textContent = sub; const t = $('#rTable'); t.textContent = ''; for (const r of rows) t.append(el('tr', { className: r.me ? 'me' : '' }, ...r.cells.map(x => el('td', { textContent: x })))); $('#rNext').textContent = next || ''; $('#rNext').style.display = next ? '' : 'none'; $('#rAgain').style.display = again ? '' : 'none'; }
+  results(title, sub, rows, next, again, same, suns, note, scene) { $('#results').className = 'screen veil' + (scene ? ' scene ' + scene : ''); $('#rSuns').hidden = !suns && !note; this.suns($('#rSuns div'), suns || {}); $('#rSuns p').textContent = note || ''; $('#rSame').style.display = again && same ? '' : 'none'; $('#rAgain').textContent = same ? 'New day' : 'Race again'; $('#rTitle').textContent = title; $('#rSub').textContent = sub; const t = $('#rTable'); t.textContent = ''; for (const r of rows) t.append(el('tr', { className: r.me ? 'me' : '' }, ...r.cells.map(x => el('td', { textContent: x })))); $('#rNext').textContent = next || ''; $('#rNext').style.display = next ? '' : 'none'; $('#rAgain').style.display = again ? '' : 'none'; }
   /* ---- loading ---- */
   cover(c, p, m) { const k = $('#cover'); if (!c) { k.classList.add('off'); return; } k.classList.remove('off'); $('#coverHour').textContent = c.hour; $('#coverName').textContent = c.name; $('#coverBar').style.transform = `scaleX(${p})`; $('#coverMsg').textContent = m; }
   /* ---- HUD ---- */
@@ -75,22 +80,34 @@ export class UI {
   flash(a) { const f = $('#flash'); f.style.transition = 'none'; f.style.opacity = a; void f.offsetWidth; f.style.transition = 'opacity .5s'; f.style.opacity = 0; }
   list(rows) { const key = rows.map(r => r.join()).join('|'); if (key === this.lk) return; this.lk = key; const o = $('#hList'); o.textContent = ''; for (const [p, n, g, me] of rows) o.append(el('li', { className: me ? 'me' : '' }, el('span', { textContent: p }), el('span', { textContent: n }), el('span', { textContent: g }))); }
   /* ---- minimap ---- */
-  mapPrep(t, accent) { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < t.N; i++) { a = Math.min(a, t.x[i]); b = Math.max(b, t.x[i]); c = Math.min(c, t.z[i]); d = Math.max(d, t.z[i]); } this.m = { s: 260 / Math.max(b - a, d - c), cx: (a + b) / 2, cz: (c + d) / 2 }; const p = new Path2D(), q = this.m; for (let i = 0; i < t.N; i += 4) { const x = 150 + (t.x[i] - q.cx) * q.s, y = 150 + (t.z[i] - q.cz) * q.s; i ? p.lineTo(x, y) : p.moveTo(x, y); } p.closePath(); const g = $('#map canvas').getContext('2d'), x = 150 + (t.x[0] - q.cx) * q.s, y = 150 + (t.z[0] - q.cz) * q.s, rx = t.rx[0] * 9, rz = t.rz[0] * 9;
-    g.clearRect(0, 0, 300, 300); g.lineJoin = 'round'; g.strokeStyle = 'rgba(10,6,16,.45)'; g.lineWidth = 11; g.stroke(p); g.strokeStyle = '#fff6ea'; g.lineWidth = 4.5; g.stroke(p); g.beginPath(); g.moveTo(x - rx, y - rz); g.lineTo(x + rx, y + rz); g.lineWidth = 4; g.strokeStyle = accent; g.stroke();
-    for (const route of t.routes) {
-      g.beginPath();
-      for (let i = route.start; i <= route.end; i++) {
-        g.lineTo(150 + (route.x[i] - q.cx) * q.s, 150 + (route.z[i] - q.cz) * q.s);
-      }
-      g.lineWidth = 8; g.strokeStyle = '#17121cb0'; g.stroke();
-      g.lineWidth = 4.5; g.strokeStyle = '#ffc639'; g.stroke();
+  /** Draw the whole area once, from above: land, water and every road to scale. */
+  mapPrep(t, course, terrain) {
+    let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < t.N; i++) { a = Math.min(a, t.x[i]); b = Math.max(b, t.x[i]); c = Math.min(c, t.z[i]); d = Math.max(d, t.z[i]); }
+    const cv = $('#map canvas'), P = cv.width, size = Math.max(b - a, d - c) + 2 * EDGE, x0 = (a + b - size) / 2, z0 = (c + d - size) / 2, k = P / size, g = cv.getContext('2d'); this.m = { size, x0, z0 };
+    const n = 256, land = document.createElement('canvas'), lg = (land.width = land.height = n, land.getContext('2d')), im = lg.createImageData(n, n), [lo, hi] = LAND[course.base || course.id], st = size / n;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const x = x0 + (i + 0.5) * st, z = z0 + (j + 0.5) * st, h = terrain.at(x, z), wet = course.water != null && h < course.water, lit = clamp(0.5 + (terrain.at(x + st, z + st) - terrain.at(x - st, z - st)) / st * 0.32, 0.12, 1), u = clamp((h - 5) / 110), q = (j * n + i) * 4;
+      for (let e = 0; e < 3; e++) im.data[q + e] = wet ? [28, 78, 108][e] * (1 - clamp((course.water - h) / 40) * 0.35) : (lo[e] + (hi[e] - lo[e]) * u) * (0.55 + 0.75 * lit); im.data[q + 3] = 255;
     }
-    this.dots ||= [...document.querySelectorAll('#map i')]; }
-  /** The track is drawn once; only the dots move, as transforms, so the map costs nothing per frame. */
-  map(cars, me, ghost, foe) {
-    const q = this.m, D = this.dots; if (!q) return; let n = 0;
-    const dot = (o, cls, bg) => { const d = D[n++]; if (d.className !== cls) d.className = cls; if (d.bg !== bg) d.style.background = d.bg = bg; d.style.transform = `translate(${(50 + (o.x - q.cx) * q.s / 3).toFixed(2)}cqw, ${(50 + (o.z - q.cz) * q.s / 3).toFixed(2)}cqw)`; };
-    if (ghost) dot(ghost, 'gh', ''); for (const o of cars) if (o !== me && !o.out && !o.left) dot(o, o === foe ? 'on foe' : o.police ? 'on cop' : 'on', o.police ? '' : o.livery?.c[0] || '#fff'); dot(me, 'me', ''); while (n < D.length) { if (D[n].className) D[n].className = ''; n++; }
+    lg.putImageData(im, 0, 0); g.imageSmoothingQuality = 'high'; g.drawImage(land, 0, 0, P, P);
+    const line = (r, from, to, shut) => { const p = new Path2D(); for (let i = from; i <= to; i += 2) p.lineTo((r.x[i % t.N] - x0) * k, (r.z[i % t.N] - z0) * k); if (shut) p.closePath(); return p; }, ink = (p, w, col, dash = []) => { g.setLineDash(dash.map(v => v * k)); g.lineWidth = w * k; g.strokeStyle = col; g.stroke(p); };
+    g.lineJoin = g.lineCap = 'round'; for (const r of t.trails) { const p = line(r, r.start, r.end); ink(p, 19, '#120d18b8'); ink(p, 11, '#d9a765', [14, 15]); }
+    const main = line(t, 0, t.N - 1, true); ink(main, 27, '#120d18d9'); ink(main, 18, '#f6efe2');
+    for (const r of t.routes) if (!r.trail) { const p = line(r, r.start, r.end); ink(p, 20, '#120d18d9'); ink(p, 12, '#ffc639'); }
+    g.setLineDash([]); g.lineCap = 'butt'; for (const [o, col] of [[0, '#17121c'], [1, course.accent]]) { g.beginPath(); for (const s of [-1, 1]) { const x = (t.x[0] + t.tx[0] * o * 6 - x0) * k, y = (t.z[0] + t.tz[0] * o * 6 - z0) * k; g.lineTo(x + t.rx[0] * 15 * s * k, y + t.rz[0] * 15 * s * k); } g.lineWidth = 6 * k; g.strokeStyle = col; g.stroke(); }
+    this.dots ||= [...document.querySelectorAll('#map i')]; this.turn = null;
+  }
+  /** Your heading is always up. The picture is drawn once and only moves as a transform, so the map costs nothing to
+      paint. Police and the rival to watch wait at the rim when they are further away than it shows. */
+  map(cars, me, ghost, foe, dt = 0) {
+    const q = this.m, D = this.dots; if (!q) return; let n = 0; const turn = this.turn = this.turn == null ? me.dir : this.turn + wrapPi(me.dir - this.turn) * (1 - Math.exp(-9 * dt)), wide = this.wide = damp(this.wide ?? 300, 270 + clamp(me.v / 80) * 130, 1.5, dt), k = 100 / wide, th = turn - Math.PI, cs = Math.cos(th), sn = Math.sin(th), CY = 64;
+    $('#map canvas').style.transform = `translate(50cqw, ${CY}cqw) rotate(${th.toFixed(4)}rad) scale(${(q.size * k / 100).toFixed(4)}) translate(${(-(me.x - q.x0) / q.size * 100).toFixed(3)}cqw, ${(-(me.z - q.z0) / q.size * 100).toFixed(3)}cqw)`;
+    const dot = (o, cls, bg, pin) => {
+      const dx = (o.x - me.x) * k, dz = (o.z - me.z) * k; let x = 50 + dx * cs - dz * sn, y = CY + dx * sn + dz * cs, out = Math.hypot(x - 50, y - 50); if (out > 46) { if (!pin) return; x = 50 + (x - 50) * 47 / out; y = 50 + (y - 50) * 47 / out; cls += ' far'; }
+      const d = D[n++]; if (!d) return; if (d.className !== cls) d.className = cls; if (d.bg !== bg) d.style.background = d.bg = bg; d.style.transform = `translate(${x.toFixed(2)}cqw, ${y.toFixed(2)}cqw)`;
+    };
+    if (ghost) dot(ghost, 'gh', ''); for (const o of cars) if (o !== me && !o.out && !o.left && !o.tossed) dot(o, o === foe ? 'on foe' : o.police ? 'on cop' : 'on', o.police ? '' : o.livery?.c[0] || '#fff', o === foe || o.police); dot(me, 'me', ''); while (n < D.length) { if (D[n].className) D[n].className = ''; n++; }
+    $('#map > b').style.transform = `translate(${(50 + 46 * sn).toFixed(2)}cqw, ${(50 - 46 * cs).toFixed(2)}cqw) translate(-50%, -50%)`;
   }
 }
 export { $, fmtTime, store };

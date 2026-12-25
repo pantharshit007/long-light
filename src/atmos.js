@@ -47,7 +47,7 @@ export const U = {
   tBake: { value: white }, uBakeP: { value: new THREE.Vector3(0, 0, 1) },
   uCloud: { value: 0.5 }, uCloudScale: { value: 0.6 }, uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() },
   uStars: { value: 0 }, uAurora: { value: 0 }, uMoon: { value: 0 }, uWet: { value: 0 }, uThaw: { value: 1 }, uMist: { value: 0 },
-  tGrain: { value: null }, tMirror: { value: white }, uMirror: { value: new THREE.Vector2() }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorP: { value: new THREE.Vector4(0, 1, 0, 0) },
+  tGrain: { value: null }, tAurora: { value: white }, tMirror: { value: white }, uMirror: { value: new THREE.Vector2() }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorP: { value: new THREE.Vector4(0, 1, 0, 0) },
 };
 export const initAtmos = () => { U.tNoise.value = noiseTexture(); U.tGrain.value = grainTexture(); softenShadows(); };
 
@@ -62,7 +62,7 @@ export function setCourseLight(c) {
 
 export const PARS = `
 uniform float uTime, uCloudShadow, uCloud, uCloudScale, uStars, uAurora, uMoon;
-uniform sampler2D tNoise, tBake, tGrain, tMirror; uniform float uWet, uThaw; uniform vec2 uMirror; uniform mat4 uMirrorM; uniform vec4 uMirrorP;
+uniform sampler2D tNoise, tBake, tGrain, tMirror, tAurora; uniform float uWet, uThaw; uniform vec2 uMirror; uniform mat4 uMirrorM; uniform vec4 uMirrorP;
 uniform vec3 uSunDir, uSunCol, uZenith, uMid, uHorizon, uGlow, uBakeP, uCloudLit, uCloudShade;
 uniform vec2 uSkyK; uniform vec4 uFogP;
 #define nz(p) texture2D(tNoise, p)
@@ -157,19 +157,7 @@ vec4 clouds(vec3 rd, int oct){
   c = mix(skyBase(normalize(vec3(rd.x, .03, rd.z))), c, smoothstep(.0, .20, rd.y));
   return vec4(c, a*smoothstep(.005, .07, rd.y));
 }
-vec3 aurora(vec3 rd){
-  if (rd.y < .02) return vec3(0.);
-  vec3 c = vec3(0.); float jt = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
-  for (int i = 0; i < 14; i++){
-    float h = .8 + (float(i) + jt)*.055; vec2 p = rd.xz/(rd.y + .18)*h*.12;
-    p.x += (nz(p*.9 + uTime*.0016).r - .5)*.35;
-    float b = nz(vec2(p.x*1.3 + p.y*.35, p.y*.16 + uTime*.0021)).r;
-    float r = smoothstep(.055, .0, abs(b - .52))*(.35 + nz(vec2(p.x*7., uTime*.01)).g);
-    float t = float(i)/14.;
-    c += r*mix(vec3(.10, 1., .55), vec3(.50, .16, .95), t*t*1.1)*(1. - t)*.17;
-  }
-  return c*smoothstep(.02, .3, rd.y)*.85;
-}
+vec3 aurora(vec3 rd){ return rd.y < .02 ? vec3(0.) : textureLod(tAurora, vec2(atan(rd.z, rd.x)/6.2831853 + .5, sqrt(rd.y)), 0.).rgb; } // drawn in aurora.js
 vec3 skyFull(vec3 rd, bool disc){
   vec3 c = skyBase(rd);
   if (uStars > 0. && disc){

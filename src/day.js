@@ -60,6 +60,7 @@ export function reversed(c) {
     ...c, flip: n, pts: c.pts.map((_, i) => c.pts[mod(-i, n)]), jumps: (c.jumps || []).map(([u, h, w]) => [n - u, h, w]),
     bridges: (c.bridges || []).map(span), gallery: (c.gallery || []).map(span),
     ...(c.routes && { routes: c.routes.map(o => ({ ...o, from: n - o.to, to: n - o.from, side: -o.side })) }),
+    ...(c.trails && { trails: c.trails.map(o => ({ ...o, from: n - o.to, to: n - o.from, side: -o.side, pts: [...o.pts].reverse() })) }),
   };
 }
 

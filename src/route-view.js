@@ -26,6 +26,7 @@ function sign(track, route) {
 export function routeView(track, terrain) {
   const group = new THREE.Group(), material = propMat({ side: THREE.DoubleSide });
   for (const r of track.routes) {
+    if (r.trail) continue;
     const parts = [];
     const strip = (section, color) => parts.push(paint(sweep(r, r.lip, r.end - r.lip, section, { flat: true }), color));
     strip([[-6, 0.04], [6, 0.04]], '#344254');

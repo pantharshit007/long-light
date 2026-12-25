@@ -14,6 +14,7 @@ async function bundle(entry, settings) {
 function gameScript(lan, download = '') {
   return bundle('src/main.js', {
     format: 'esm',
+    loader: { '.webp': 'dataurl' },
     define: { __LAN_HOST__: String(lan), __HOST_DOWNLOAD__: JSON.stringify(download) },
   });
 }
@@ -22,7 +23,7 @@ async function build() {
   const start = performance.now();
   const [lanScript, css] = await Promise.all([
     gameScript(true),
-    bundle('src/style.css', { loader: { '.woff2': 'dataurl' } }),
+    bundle('src/style.css', { loader: { '.woff2': 'dataurl', '.webp': 'dataurl' } }),
   ]);
   const template = fs.readFileSync('src/index.html', 'utf8')
     .replace('/*VERSION*/', JSON.parse(fs.readFileSync('package.json', 'utf8')).version)
