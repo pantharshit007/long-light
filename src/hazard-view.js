@@ -56,8 +56,8 @@ function gallows(track, p) {
   return merge(g);
 }
 function trunk() {
-  const L = LOG.half * 2, R = LOG.radius, g = [], body = new THREE.CylinderGeometry(R, R, L, 16, 12).rotateZ(Math.PI / 2);
-  g.push(paint(body, '#7a5a3c', (x, y, z) => { const a = Math.atan2(z, y), band = Math.abs(x) > 1.02 && Math.abs(x) < 1.78; return band ? new THREE.Color(Math.floor((Math.abs(x) - 1.02) / 0.255) % 2 ? '#fff3dc' : '#e0301a') : Math.abs(x) >= LOG.half - 0.01 ? new THREE.Color('#d9b27a') : 0.72 + 0.34 * Math.abs(Math.sin(a * 6 + x * 2)); }));
+  const L = LOG.half * 2, R = LOG.radius, g = [], body = new THREE.CylinderGeometry(R, R, L, 16, 36).rotateZ(Math.PI / 2);
+  g.push(paint(body, '#7a5a3c', (x, y, z) => { const a = Math.atan2(z, y), band = Math.abs(x) > 0.62; return band && Math.abs(x) < LOG.half - 0.01 ? Math.floor((Math.abs(x) - 0.62) / 0.32) % 2 ? new THREE.Color('#ffffff') : new THREE.Color(1.6, 0.13, 0.03) /* over 1.5 it glows, so haze and rain can't hide it */ : Math.abs(x) >= LOG.half - 0.01 ? new THREE.Color('#d9b27a') : 0.72 + 0.34 * Math.abs(Math.sin(a * 6 + x * 2)); }));
   for (const s of [-1, 1]) for (const [r, c] of [[0.4, '#c99f66'], [0.27, '#e6c48e'], [0.13, '#b98a52']]) g.push(paint(new THREE.CircleGeometry(r, 16).rotateY(s * Math.PI / 2).translate(s * (LOG.half + 0.004 + (0.4 - r) * 0.02), 0, 0), c));
   for (const x of [-1.35, 1.35]) for (let k = 0; k < 3; k++) g.push(paint(new THREE.TorusGeometry(R + 0.02, 0.05, 5, 14).rotateY(Math.PI / 2).translate(x + (k - 1) * 0.1, 0, 0), '#b79a62'));
   return merge(g);
@@ -78,7 +78,7 @@ export class HazardView {
   constructor(hazards) {
     this.group = new THREE.Group(); this.hazards = hazards;
     this.items = hazards.items;
-    const { track } = hazards, dark = track.course.dark, drum = barrel(dark), mat = propMat(), both = propMat({ side: THREE.DoubleSide }), log = hazards.logs.length && trunk(), rope = log && paint(new THREE.CylinderGeometry(0.05, 0.05, LOG.rope, 6, 24).translate(0, -LOG.rope / 2, 0), '#c9ab70', (x, y) => 0.75 + 0.3 * Math.sin(y * 22));
+    const { track } = hazards, dark = track.course.dark, drum = barrel(dark), mat = propMat(), both = propMat({ side: THREE.DoubleSide }), log = hazards.logs.length && trunk(), rope = log && paint(new THREE.CylinderGeometry(0.075, 0.075, LOG.rope, 6, 24).translate(0, -LOG.rope / 2, 0), '#c9ab70', (x, y) => 0.75 + 0.3 * Math.sin(y * 22));
     for (const p of this.items) {
       if (p.kind === 'log') {
         const g = new THREE.Group(), frame = new THREE.Mesh(gallows(track, p), both), swing = new THREE.Group(), hung = [new THREE.Mesh(rope, mat), new THREE.Mesh(rope, mat)], beam = new THREE.Mesh(log, both); g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw; swing.position.y = LOG.low + LOG.radius + LOG.rope;

@@ -165,8 +165,9 @@ export function buildFlora(course, t, terrain, quality) {
     const s = scatter(count, o), V = o.variants ?? 2;
     for (let v = 0; v < V; v++) {
       const f = (_, i) => i % V === v, seed = course.seed + v * 31;
-      if (s.near.length) group.add(...instanced(TREES[kind](rng(seed), true, ...args), mat, s.near.filter(f), true, 4, tint));
-      if (s.far.length) group.add(...instanced(TREES[kind](rng(seed), false, ...args), mat, s.far.filter(f), false, 3, tint));
+      const add = l => { for (const m of l) m.userData.grass = !!o.low; group.add(...l); }; // `low`: too small to be missed in a reflection
+      if (s.near.length) add(instanced(TREES[kind](rng(seed), true, ...args), mat, s.near.filter(f), true, 4, tint));
+      if (s.far.length) add(instanced(TREES[kind](rng(seed), false, ...args), mat, s.far.filter(f), false, 3, tint));
     }
   };
   const rocks = (count, o) => {
@@ -188,7 +189,7 @@ export function buildFlora(course, t, terrain, quality) {
     case 'night': put('spruce', 3400, { min: 4.5, spread: 120, road: 0.4, slope: 0.85, size: [0.8, 1.7] }); rocks(260, { slope: 1.6, size: [0.5, 2.4] }); break;
     case 'jungle':
       put('kapok', 560, { min: 6, spread: 80, road: 0.5, split: 44, slope: 0.7, size: [0.8, 1.35] }); put('broadleaf', 3100, { min: 4.5, spread: 70, road: 0.5, slope: 1, size: [0.8, 1.7], split: 34 }); put('palm', 1100, { min: 2.4, spread: 34, road: 0.85, size: [0.75, 1.35], split: 34 });
-      put('banana', 2600, { min: 1.3, spread: 24, road: 1, size: [0.8, 1.7], shore: 0.4, split: 22 }); put('fern', 2400, { min: 1.3, spread: 28, road: 1, size: [0.8, 1.7], shore: 0.4, split: 22 }); put('bush', 900, { variants: 2, min: 1.6, spread: 26, road: 1, split: 22 }, '#123f1c', '#4f9a34'); put('bush', 260, { variants: 1, min: 1.6, spread: 16, road: 1, split: 22 }, '#1c5a24', '#f0563c'); rocks(240, { slope: 1.8, shore: -2, size: [0.5, 2.6] }); grass(6500, '#1f4214', '#9ac14a'); break;
+      put('banana', 2600, { min: 1.3, spread: 24, road: 1, size: [0.8, 1.7], shore: 0.4, split: 22, low: true }); put('fern', 2400, { min: 1.3, spread: 28, road: 1, size: [0.8, 1.7], shore: 0.4, split: 22, low: true }); put('bush', 900, { variants: 2, min: 1.6, spread: 26, road: 1, split: 22, low: true }, '#123f1c', '#4f9a34'); put('bush', 260, { variants: 1, min: 1.6, spread: 16, road: 1, split: 22, low: true }, '#1c5a24', '#f0563c'); rocks(240, { slope: 1.8, shore: -2, size: [0.5, 2.6] }); grass(6500, '#1f4214', '#9ac14a'); break;
     case 'dark':
       put('birch', 1300, { min: 3, spread: 60, road: 0.7, patch: 4, cut: -0.25, size: [0.8, 1.35], shore: 0.8 }); put('snag', 420, { min: 3, spread: 60, road: 0.6, shore: -0.8, maxY: 16, size: [0.8, 1.4] }); put('spruce', 700, { min: 12, spread: 120, road: 0.3, slope: 0.85, patch: 9, cut: 0.05, size: [0.8, 1.4] }); put('bush', 800, { variants: 2, min: 1.2, spread: 26, slope: 0.8 }, '#33381a', '#d6b445');
       rocks(320, { slope: 1.6, shore: -1, size: [0.4, 2] }); grass(6000, '#4a4426', '#c9bd84', { spread: 13 }); grass(3600, '#4c4a2c', '#cfc391', { road: 0.4, spread: 60, shore: -0.7, maxY: 7.2, size: [2, 3.6] }); break; // reeds

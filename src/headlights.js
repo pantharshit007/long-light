@@ -53,7 +53,7 @@ export class Headlights {
     const out = this.out = car.health < ONE_LAMP, dead = view.deadSide, dying = car.health < 25; l.map = out ? (dead > 0 ? this.right : this.left) : this.both; // +x is the car's left
     let on = car.repair ? 0.12 : 1; if (!steady && (this.flick > 0 || dying)) { const n = Math.sin(time * 71) + Math.sin(time * 43 + 1) + Math.sin(time * 13.7 + 2); on *= n > (this.flick > 0 ? 0.35 : 1.7) ? 0.25 : 1; }
     const reach = (DIP.reach + (FULL.reach - DIP.reach) * this.k) * (out ? 0.72 : 1), power = (DIP.power + (FULL.power - DIP.power) * this.k) * (out ? 0.8 : 1) * on;
-    this.reach = damp(this.reach, reach, 9, dt); this.power = damp(this.power, power, 38, dt); l.distance = this.reach * 1.25; l.intensity = 1750 * this.power;
+    this.reach = damp(this.reach, reach, 9, dt); this.power = damp(this.power, power, 38, dt); l.distance = this.reach * 1.25; l.intensity = 1450 * this.power;
     view.localToWorld(l.position.set(out ? (dead > 0 ? -1 : 1) * car.spec.hw * 0.6 : 0, 0.98 * HIGH, car.spec.L / 2 + 0.05)); view.localToWorld(l.target.position.set(out ? (dead > 0 ? -1 : 1) * 1.7 : 0, 0.98 * HIGH - 0.3 + this.k * 0.45, car.spec.L / 2 + 30)); l.updateMatrixWorld(); l.target.updateMatrixWorld();
     P.setFromMatrixPosition(l.matrixWorld); T.setFromMatrixPosition(l.target.matrixWorld).sub(P).normalize(); U.uBeamP.value.set(P.x, P.y, P.z, this.power * (out ? 0.7 : 1)); U.uBeamD.value.set(T.x, T.y, T.z, this.reach);
   }

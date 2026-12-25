@@ -27,7 +27,7 @@ export function reflectors(track, terrain) {
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, premultipliedAlpha: true, uniforms: U,
     vertexShader: `attribute vec4 aP, aC; varying vec2 v; varying vec3 vC; ${PARS} void main(){
       v = position.xy; vec4 e = viewMatrix*vec4(aP.xyz, 1.); float d = max(-e.z, .1), one = aP.w, shown = max(one, d*.00125); // never smaller than about a pixel, so they do not crawl
-      float back = beamAt(aP.xyz), near = 1.; if (aC.w > .5) { float s = fract(aC.w)*37.; near = smoothstep(13., 26., d)*step(.06, fract(uTime*(.17 + s*.004) + s)); } // eyes blink, and are gone before you get there
+      float back = max(beamAt(aP.xyz), .16*min(1., uBeamP.w)*smoothstep(120., 40., d)), /* a little of the light goes everywhere, so a bend shows even past the edge of the beam */ near = 1.; if (aC.w > .5) { float s = fract(aC.w)*37.; near = smoothstep(13., 26., d)*step(.06, fract(uTime*(.17 + s*.004) + s)); } // eyes blink, and are gone before you get there
       vC = aC.rgb*back*near*min(1., 1.25*one/shown + .35)*exp(-d*uFogP.x*1.1)*9.; if (vC.r + vC.g + vC.b < .012) { gl_Position = vec4(2., 2., 2., 1.); return; }
       e.xy += v*shown*1.9; e.z += .12 + d*.004; gl_Position = projectionMatrix*e; }`,
     fragmentShader: 'varying vec2 v; varying vec3 vC; void main(){ float r = length(v); gl_FragColor = vec4(vC*(smoothstep(.62, .30, r) + .16*pow(max(0., 1. - r), 2.)), 0.); }' }));
