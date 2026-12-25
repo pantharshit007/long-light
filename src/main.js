@@ -475,7 +475,7 @@ class Game {
         const word = r.trail ? 'Side road' : 'Shortcut'; routeHint = (r.side > 0 ? word + ' ↗ ' : '↖ ' + word + ' ') + distance;
       }
     }
-    ui.set('#health', c.shield ? 'protected' : c.health <= 30 ? 'critical' : c.health <= 60 ? 'damaged' : '', 'className');
+    ui.set('#health', c.shield ? 'protected' : c.health <= 30 ? 'critical' : '', 'className');
     ui.set('#hp', c.health);
     ui.set('#health', c.health / 100, '--hp');
     ui.set('#repair', c.repair ? String(Math.ceil(c.repair - 1e-8)) : '');
