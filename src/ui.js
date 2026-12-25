@@ -10,6 +10,9 @@ import { PACE, BLOCK } from './physics.js';
 const LAND = { dawn: [[74, 92, 58], [142, 134, 124]], noon: [[150, 92, 56], [196, 130, 86]], dusk: [[122, 112, 62], [176, 150, 108]], night: [[96, 116, 138], [176, 192, 212]] }, EDGE = 190;
 const T0 = 3, T1 = 26, dayX = h => (h - T0) / (T1 - T0), dayY = h => 0.5 - 0.44 * Math.cos((h - 12.6) / 24 * Math.PI * 2);
 
+/** The three views, in the order the button and the C key go through them. */
+export const CAMERAS = ['Low', 'Wide', 'Dashboard'];
+
 export class UI {
   constructor(audio) {
     this.audio = audio; this.go = () => {}; this.screen = 'boot'; this.cache = new Map();
@@ -83,6 +86,8 @@ export class UI {
   hud(on) { document.body.classList.toggle('hud', on); }
   /** Messages wait for the countdown to clear, so the two never share the screen. */
   /** A short message. One marked `keep` stays its full time: only another like it replaces it. */
+  /** The dots on the camera button say which of the three views is on. */
+  camera(n) { const b = $('#camBtn'); b.dataset.cam = n; b.setAttribute('aria-label', `Change camera, now ${CAMERAS[n]}`); }
   toast(t, ms = 1500, keep = false) { if (!keep && performance.now() < (this.kept || 0)) return; clearTimeout(this.tw); const wait = (this.countEnd || 0) - performance.now(); if (wait > 0) { this.tw = setTimeout(() => this.toast(t, ms, keep), wait + 60); return; } this.kept = keep ? performance.now() + ms : 0; const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => e.classList.remove('on'), ms); }
   count(t) { this.kept = 0; const e = $('#count'); e.textContent = t; e.classList.remove('pop'); void e.offsetWidth; clearTimeout(this.ct); clearTimeout(this.tw); this.countEnd = 0; $('#toast').classList.remove('on'); if (!t) return; e.classList.add('pop'); this.countEnd = performance.now() + 850; this.ct = setTimeout(() => { e.classList.remove('pop'); e.textContent = ''; }, 850); }
   /** The speed dial. The scale is drawn once for each unit; after that only two numbers change. */

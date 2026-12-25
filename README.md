@@ -2,7 +2,7 @@
 
 An arcade racer about one day of driving. Seven roads from dawn to midnight, including the island circuit at Marea Keys.
 No two days are the same: weather, direction, rivals and ramps change with the date.
-The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are generated in code. The two boost bottles and the boost icon are pictures in `src/art`, made with an image model and packed into the single file.
+The game uses WebGL 2 and Three.js. All models, surfaces, effects and music are generated in code. The two boost bottles and the boost icon are pictures in `src/art`, made with an image model and packed into the single file. The horns of oncoming traffic in `src/sound` are real recordings from [BigSoundBank](https://bigsoundbank.com) (CC0).
 
 [Play in your browser](https://pantharshit007.github.io/long-light/) or open `dist/index.html` directly after building for offline play.
 
@@ -26,7 +26,7 @@ The computer runs the race clock, collisions, boost pickups and finish order. Th
 | Drift | Down or S while steering | Left trigger, RB or B |
 | Tap to boost | Space, Shift or E | X or LB |
 | Music on or off | M | — |
-| Camera, look back | C, Q | View, Y |
+| Camera, look back | C or the camera button, Q | View, Y |
 | Back on the road, menu | R, Esc | —, Menu |
 
 On phones and tablets the game is always landscape. It goes full screen and locks sideways where the browser allows it. Where it can't, such as on iPhone or with rotation lock on, the picture turns itself, so just hold the phone sideways. Only the LAN join form stays upright, for typing. Turn full screen off in Settings.

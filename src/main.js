@@ -13,7 +13,7 @@ import { cleanPasses, launch, elimination, CUT_INTERVAL } from './race.js';
 import { Lan } from './lan.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
-import { UI, $ } from './ui.js';
+import { CAMERAS, UI, $ } from './ui.js';
 import { stage } from './stage.js';
 import { tierFor, Scaler } from './quality.js';
 import { NAMES, lineup } from './rivals.js';
@@ -54,7 +54,7 @@ class Game {
     I.on.blur = () => { if (this.mode === 'race') this.pause(); }; const back = () => { const s = ui.screen; if (this.mode === 'race' && s === 'none') this.pause(); else if (s === 'pause') this.act('resume'); else if (s === 'settings') this.act('closeSettings'); else if (s === 'photo') this.act('endPhoto'); else if (s === 'lan') this.act('leave'); else if (s === 'course' || s === 'car') this.act('back'); };
     I.on.key = e => { this.audio.start(); const c = e.code; if (c === 'KeyM' && !e.repeat) { if (!S.music) S.music = 0.55; return this.setMusic(!S.musicOn); } if (c === 'Escape' || (c === 'KeyP' && this.mode === 'race')) return back(); if (this.mode === 'race' && ui.screen === 'none') { if (c === 'KeyC') this.nextCam(); if (c === 'KeyR' && this.live && !this.chase?.bust) this.lan.racing ? this.lan.send('recover') : this.me.recover(); return; } const d = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[c]; if (d) { e.preventDefault(); ui.nav(d); } if ((c === 'Enter' || c === 'Space') && !document.activeElement?.closest?.('button, input')) { e.preventDefault(); ui.press(); } };
     I.on.pad = k => { this.audio.start(); if (k === 'start') return back(); if (this.mode === 'race' && ui.screen === 'none') { if (k === 'view') this.nextCam(); return; } if (k === 'ok') ui.press(); else if (k === 'no') back(); else if (k !== 'view') ui.nav(k); };
-    $('#pauseBtn').onclick = e => { e.currentTarget.blur(); this.pause(); }; $('#musicBtn').onclick = e => { e.currentTarget.blur(); if (!S.music) S.music = 0.55; this.setMusic(!S.musicOn); }; this.setMusic(S.musicOn, false); addEventListener('pointerdown', () => this.audio.start(), { capture: true });
+    $('#pauseBtn').onclick = e => { e.currentTarget.blur(); this.pause(); }; $('#musicBtn').onclick = e => { e.currentTarget.blur(); if (!S.music) S.music = 0.55; this.setMusic(!S.musicOn); }; this.setMusic(S.musicOn, false); ui.camera(S.cam); $('#camBtn').onclick = e => { e.currentTarget.blur(); this.nextCam(); }; addEventListener('pointerdown', () => this.audio.start(), { capture: true });
     const pts = new Map(), V2 = this.canvas, held = this.held = new Set(); V2.addEventListener('pointerdown', e => pts.set(e.pointerId, e)); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => pts.delete(e.pointerId)); V2.addEventListener('contextmenu', e => { if (this.ph3) e.preventDefault(); });
     addEventListener('keydown', e => { if (this.ph3 && !e.ctrlKey && !e.metaKey && /^Key[WASDQE]$/.test(e.code)) held.add(e.code); }); addEventListener('keyup', e => held.delete(e.code)); addEventListener('blur', () => held.clear());
     addEventListener('pointermove', e => { if (!this.ph3 || !pts.has(e.pointerId)) return; const o = pts.get(e.pointerId), [x, y] = stage.at(e.clientX, e.clientY), [x0, y0] = stage.at(o.clientX, o.clientY); if (pts.size === 2) { const q = [...pts.values()].find(p => p.pointerId !== e.pointerId); this.ph3.d = clamp(this.ph3.d * Math.hypot(o.clientX - q.clientX, o.clientY - q.clientY) / Math.max(20, Math.hypot(e.clientX - q.clientX, e.clientY - q.clientY)), 1.6, 60); this.pan((x - x0) / 2, (y - y0) / 2); } else if (e.shiftKey || e.buttons & 6) this.pan(x - x0, y - y0); else { this.ph3.a -= (x - x0) * 0.006; this.ph3.e = clamp(this.ph3.e + (y - y0) * 0.004, 0.03, 1.4); } pts.set(e.pointerId, e); }); addEventListener('wheel', e => { if (this.ph3) this.ph3.d = clamp(this.ph3.d * Math.exp(e.deltaY * 0.001), 1.6, 60); }, { passive: true });
@@ -74,7 +74,7 @@ class Game {
   save() { store.set('settings', S); }
   /** Music only: engines, tyres and hits keep playing. */
   setMusic(on, say = true) { S.musicOn = on; this.audio.setVol('music', on ? S.music : 0); $('#musicBtn').setAttribute('aria-pressed', on); if (say && this.mode === 'race' && this.ui.screen === 'none') this.ui.toast(on ? 'Music on' : 'Music off', 900); this.save(); }
-  nextCam() { S.cam = (S.cam + 1) % 3; this.ui.toast(['Chase', 'Far', 'Bonnet'][S.cam], 700); this.save(); }
+  nextCam() { S.cam = (S.cam + 1) % 3; this.ui.camera(S.cam); this.ui.toast(CAMERAS[S.cam] + ' camera', 900); this.save(); }
   async act(a) {
     const ui = this.ui; if (['tour', 'race', 'trial', 'elimination', 'chase', 'start', 'restart', 'resume'].includes(a)) this.fill();
     switch (a) {
@@ -380,8 +380,8 @@ class Game {
     for (const v of T.list) {
       const dx = v.x - me.x, dz = v.z - me.z, d = Math.hypot(dx, dz); if (d > 200) { v.honk = false; v.ahead = 0; continue; }
       if (v.tossed) { if (Math.random() < 14 * dt) this.parts.add({ x: v.x, y: v.y + 0.9, z: v.z, vx: Math.random() - 0.5, vy: 2.2, vz: Math.random() - 0.5, s: 0.5, grow: 1.5, life: 1.2, r: 0.09, g: 0.09, b: 0.1, a: 0.6, grav: -0.4, drag: 0.4 }); v.ahead = 0; continue; }
-      const along = dx * Math.sin(me.dir) + dz * Math.cos(me.dir), across = Math.abs(-dx * Math.cos(me.dir) + dz * Math.sin(me.dir)), pan = (dx * R[0] + dz * R[2]) / (d || 1), quiet = this.phase !== 'race' || me.repair || me.route;
-      if (!quiet && !v.honk && me.v > 14 && along > 0 && along < (me.v + v.v) * 1.5 && Math.abs(me.r.lat - v.lat) < 2.1) { v.honk = true; this.audio.horn(pan, v.kind.id === 'truck'); }
+      const along = dx * Math.sin(me.dir) + dz * Math.cos(me.dir), side = -dx * Math.cos(me.dir) + dz * Math.sin(me.dir), across = Math.abs(side), pan = (dx * R[0] + dz * R[2]) / (d || 1), quiet = this.phase !== 'race' || me.repair || me.route;
+      if (!quiet && !v.honk && me.v > 14 && along > 0 && along < (me.v + v.v) * 1.5 && Math.abs(me.r.lat - v.lat) < 2.1) { v.honk = true; this.audio.horn(v, pan, Math.sign(side), along / (me.v + v.v), me.v + v.v); }
       if (!quiet && v.ahead > 0 && along <= 0 && across < 7 && me.v > 18) this.audio.pass(); v.ahead = along;
     }
   }

@@ -14,7 +14,7 @@ async function bundle(entry, settings) {
 function gameScript(lan, download = '') {
   return bundle('src/main.js', {
     format: 'esm',
-    loader: { '.webp': 'dataurl' },
+    loader: { '.webp': 'dataurl', '.mp3': 'dataurl' },
     define: { __LAN_HOST__: String(lan), __HOST_DOWNLOAD__: JSON.stringify(download) },
   });
 }
