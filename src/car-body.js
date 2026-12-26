@@ -170,7 +170,7 @@ export function buildCar(c, q, atlasUV) {
   const path = (u0, u1, y, n, sink = 0, nose = false) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, q = skin(sAt(lerp(u0, u1, t), nose), typeof y === 'function' ? y(t) : y); const l = Math.hypot(q.n[0], q.n[2]) || 1, m = [q.n[0] / l, 0, q.n[2] / l]; return { p: q.p.map((v, j) => v - m[j] * sink), n: m }; }); // lamps stand upright however the metal leans
   /** Mirror a path so a bar can run right across the car. */
   const span = p => [...p.slice(1).reverse().map(({ p, n }) => ({ p: [-p[0], p[1], p[2]], n: [-n[0], n[1], n[2]] })), ...p];
-  const N = n => Math.max(2, Math.round(n * [1, 0.5, 0.3][q])), led = (p, w, lamp, depth = 0.008, taper = 0) => { const s = bar(p, w, depth, taper), full2 = p[0].p[0] < -0.01; glass.push([full2 ? s : s.both(), lit(lamp)]); };
+  const N = n => Math.max(2, Math.round(n * [0.7, 0.5, 0.3][q])), led = (p, w, lamp, depth = 0.008, taper = 0) => { const s = bar(p, w, depth, taper), full2 = p[0].p[0] < -0.01; glass.push([full2 ? s : s.both(), lit(lamp)]); };
   const tail = f => p => (p[6] < 1.4 ? f(arc(p[6]), p[1]) : 1), front = f => p => (p[6] > 1.6 ? f(arc(p[6]), p[1]) : 1);
   const box3 = (w, hh, l, x, y, z, o, rx = 0, ry = 0, rz = 0, two = true) => { const g = new THREE.BoxGeometry(w, hh, l); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); if (rz) g.rotateZ(rz); g.translate(x, y, z); const s = skinOf(g); two ? both(s, o) : put(s, o); };
   const E = {};

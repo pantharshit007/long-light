@@ -19,7 +19,7 @@ const open = (x, y, z) => { const r = Math.hypot(y, z); return r > RIM + 0.02 ? 
 export function wheelShape(style, far) {
   const list = [], put = (s, o) => list.push([s, o]);
   if (far) { put(lathe([[RIM, HALF * 0.95], [0.93, HALF], [1, HALF * 0.7], [1, -HALF * 0.7], [0.9, -HALF]], 18, true), RUBBER); put(lathe([[0, 0.12], [0.3, 0.13], [RIM, 0.10]], 10, true), PIT); for (let i = 0; i < 5; i++) put(spoke([[0.05, 0.2, 0.10, 0.05], [RIM, 0.27, 0.085, 0.05]], i * TAU / 5), { c: '#74777f', r: 0.32, m: 0.8 }); return weld(finish(list, open)); }
-  const S = STYLES[style], n = 30;
+  const S = STYLES[style], n = 26;
   put(lathe([[0.755, HALF * 0.80], [0.80, HALF * 0.95], [0.87, HALF], [0.94, HALF * 0.97], [0.985, HALF * 0.82], [1, HALF * 0.62], [1, HALF * 0.33], [0.98, HALF * 0.27], [1.001, HALF * 0.21], [1.001, -HALF * 0.21], [0.98, -HALF * 0.27], [1, -HALF * 0.33], [0.985, -HALF * 0.82], [0.92, -HALF]], n, true), RUBBER);
   put(lathe([[0.905, HALF * 1.0], [0.900, HALF * 1.018], [0.888, HALF * 1.018], [0.883, HALF * 1.0]], n), { c: '#17171a', r: 0.7 });
   { const s = new Skin(); for (const [from, w] of [[0.15, [1, 0.8, 1, 0.5, 1, 1]], [0.15 + Math.PI, [1, 1, 0.6, 1, 0.9]]]) { let a = from; for (const k of w) { const b = a + 0.062 * k, P = (r, t) => [HALF * 1.022, Math.cos(t) * r, Math.sin(t) * r, 1, 0, 0, 0, 0]; s.tri(P(0.812, a), P(0.866, a), P(0.866, b)); s.tri(P(0.812, a), P(0.866, b), P(0.812, b)); a = b + 0.026; } } put(s, { c: '#8a8c90', r: 0.8 }); } // the maker's name
@@ -32,12 +32,19 @@ export function wheelShape(style, far) {
   return weld(finish(list, open));
 }
 
-const near = [], simple = [];
+/** A brake caliper gripping the top rear of the disc. It steers with its wheel and does not turn. */
+function caliperShape() {
+  const arc = (r, x) => Array.from({ length: 6 }, (_, i) => { const a = 0.35 + i * 0.17; return [x, Math.cos(a) * r, -Math.sin(a) * r]; }), rows = [arc(0.37, -0.02), arc(0.37, 0.045), arc(0.40, 0.075), arc(0.585, 0.075), arc(0.625, 0.04), arc(0.625, -0.02)], s = sheet(rows, true);
+  for (const e of [0, 5]) { const a = 0.35 + e * 0.17, k = e ? 1 : -1, n = [0, -Math.sin(a) * k, -Math.cos(a) * k], q = rows.map(r => [...r[e], ...n, 0, 0]); for (let i = 1; i < 5; i++) e ? s.tri(q[0], q[i], q[i + 1]) : s.tri(q[0], q[i + 1], q[i]); }
+  return weld(finish([[s, { c: '#c21d14', r: 0.35 }]], () => 0.8));
+}
+
+const near = [], simple = []; let caliper;
 /** Every wheel on the road, drawn in one go per design. Cars far away carry fixed wheels in their own mesh instead. */
 export class WheelSet {
   constructor(n, material) {
     this.mesh = new THREE.Group(); const make = g => { const m = new THREE.InstancedMesh(g, material, n * 4); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; m.receiveShadow = true; m.frustumCulled = false; this.mesh.add(m); return m; };
-    this.near = STYLES.map((_, i) => make(near[i] ||= wheelShape(i))); this.far = make(simple[0] ||= wheelShape(0, true));
+    this.near = STYLES.map((_, i) => make(near[i] ||= wheelShape(i))); this.far = make(simple[0] ||= wheelShape(0, true)); this.brakes = make(caliper ||= caliperShape());
     this.a = new THREE.Matrix4(); this.b = new THREE.Matrix4(); this.e = new THREE.Euler(0, 0, 0, 'YXZ'); this.q = new THREE.Quaternion(); this.p = new THREE.Vector3(); this.s = new THREE.Vector3();
   }
   /** Start a new frame: every car that is drawn calls `set` after this. */
@@ -45,8 +52,9 @@ export class WheelSet {
   /** `bent` is 0 to 1: the front left wheel leans and wobbles. */
   set(slot, view, spec, steer, spin, susp, bent = 0) {
     if (view.level === 2) return; const m = view.level ? this.far : this.near[spec.look];
-    for (let i = 0; i < 4; i++) { const side = i & 1 ? 1 : -1, front = i < 2; this.e.set(spin * (side > 0 ? 1 : -1), (front ? -steer : 0) + (side > 0 ? 0 : Math.PI) + (bent && i === 1 ? bent * (0.1 + 0.05 * Math.sin(spin)) : 0), bent && i === 1 ? bent * (0.16 + 0.05 * Math.cos(spin)) : bent && i === 2 ? -bent * 0.09 : 0); this.p.set(side * (spec.hw - TRACK), spec.R + (susp ? susp[i] : 0), (front ? 1 : -1) * spec.wb / 2); this.a.compose(this.p, this.q.setFromEuler(this.e), this.s.setScalar(spec.R)); this.b.multiplyMatrices(view.matrixWorld, this.a); m.setMatrixAt(m.count++, this.b); }
-    m.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < 4; i++) { const side = i & 1 ? 1 : -1, front = i < 2; this.e.set(spin * (side > 0 ? 1 : -1), (front ? -steer : 0) + (side > 0 ? 0 : Math.PI) + (bent && i === 1 ? bent * (0.1 + 0.05 * Math.sin(spin)) : 0), bent && i === 1 ? bent * (0.16 + 0.05 * Math.cos(spin)) : bent && i === 2 ? -bent * 0.09 : 0); this.p.set(side * (spec.hw - TRACK), spec.R + (susp ? susp[i] : 0), (front ? 1 : -1) * spec.wb / 2); this.a.compose(this.p, this.q.setFromEuler(this.e), this.s.setScalar(spec.R)); this.b.multiplyMatrices(view.matrixWorld, this.a); m.setMatrixAt(m.count++, this.b);
+      if (!view.level) { this.e.x = side > 0 ? 0 : -1.4; this.a.compose(this.p, this.q.setFromEuler(this.e), this.s); this.b.multiplyMatrices(view.matrixWorld, this.a); this.brakes.setMatrixAt(this.brakes.count++, this.b); } }
+    m.instanceMatrix.needsUpdate = true; if (!view.level) this.brakes.instanceMatrix.needsUpdate = true;
   }
 }
 /** How far the middle of a wheel sits inside the widest point of the car. */
