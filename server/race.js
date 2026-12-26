@@ -54,6 +54,7 @@ export class Race {
     input.throttle = clamp(number(data.throttle));
     input.brake = clamp(number(data.brake));
     input.steer = clamp(number(data.steer), -1, 1);
+    if (this.time >= 0 && data.brakeTap === true) input.brakeTap = true;
     input.drift = data.drift === true;
     input.direct = data.direct === true;
     const down = data.boost === true;
@@ -73,7 +74,7 @@ export class Race {
       c.was = c.progress;
       if (this.time - c.lastInput > 0.6) {
         c.level = 0;
-        Object.assign(c.input, { throttle: 0, brake: 0, steer: 0, drift: false, boost: false, boostPresses: 0 });
+        Object.assign(c.input, { throttle: 0, brake: 0, steer: 0, drift: false, brakeTap: false, boost: false, boostPresses: 0 });
       }
       if (prev < 0 && c.revT >= -0.5 && c.input.throttle > 0.5) launch(c);
       c.step(STEP, true);

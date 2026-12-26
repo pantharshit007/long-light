@@ -39,19 +39,32 @@ function curve(pts) { // smooth interpolation through [x, y] knots
     const t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * h * m(i) + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * h * m(i + 1);
   };
 }
-function loft(stations, section, pick, caps) {
+function loft(stations, section, pick, bumper) {
   const out = {}, put = (k, ...v) => { const a = out[k] || (out[k] = []); for (const p of v) a.push(p[0], p[1], p[2]); };
   const S = stations.map(z => section(z).map(([x, y]) => [x, y, z]));
   for (let i = 0; i < S.length - 1; i++) for (let j = 0; j < S[i].length - 1; j++) {
     const k = pick(stations[i], stations[i + 1], j), a = S[i][j], b = S[i][j + 1], c = S[i + 1][j], d = S[i + 1][j + 1], f = p => [-p[0], p[1], p[2]];
     put(k, a, b, d, a, d, c); put(k, f(a), f(d), f(b), f(a), f(c), f(d));
   }
-  if (caps) for (const [s, front] of [[S[0], 0], [S.at(-1), 1]]) for (let j = 0; j < s.length - 1; j++) {
-    const a = s[j], b = s[j + 1], A = [-a[0], a[1], a[2]], B = [-b[0], b[1], b[2]]; if (front) put('paint', a, b, B, a, B, A); else put('paint', a, B, b, a, A, B);
+  if (bumper) for (const [s, front] of [[S[0], 0], [S.at(-1), 1]]) for (let j = 0; j < s.length - 1; j++) {
+    if (s[j][1] === s[j + 1][1]) continue; // The flat underside already spans this strip.
+    // Subdivide across the face so the lamps wrap around the corners.
+    // Use the same displacement on the adjacent panels to keep the seams shut.
+    const row = (p, u) => [p[0] * u, p[1], p[2]];
+    for (let i = -8; i < 8; i++) {
+      const a = row(s[j], i / 8), b = row(s[j + 1], i / 8);
+      const c = row(s[j], (i + 1) / 8), d = row(s[j + 1], (i + 1) / 8);
+      if (front) put('paint', a, c, d, a, d, b);
+      else put('paint', a, d, c, a, b, d);
+    }
+  }
+  if (bumper) {
+    const p = out.paint;
+    for (let i = 0; i < p.length; i += 3) p[i + 2] = bumper(p[i], p[i + 1], p[i + 2]);
   }
   /* a flat stretch at a cap gives triangles with no area: no normal, so they would draw as white dots */
   const solid = a => { const r = []; for (let i = 0; i < a.length; i += 9) { const ux = a[i + 3] - a[i], uy = a[i + 4] - a[i + 1], uz = a[i + 5] - a[i + 2], vx = a[i + 6] - a[i], vy = a[i + 7] - a[i + 1], vz = a[i + 8] - a[i + 2]; if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) > 1e-6) for (let j = 0; j < 9; j++) r.push(a[i + j]); } return r; };
-  const geo = {}; for (const k in out) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(solid(out[k]), 3)); geo[k] = toCreasedNormals(g, k === 'glass' ? 0.9 : 0.52); }
+  const geo = {}; for (const k in out) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(solid(out[k]), 3)); geo[k] = toCreasedNormals(g, k === 'glass' ? 0.9 : 0.65); }
   return geo;
 }
 
@@ -82,38 +95,65 @@ function buildBody(c) {
   const curl = z => { const r = z > 0 ? 0.34 : 0.24, t = clamp((Math.abs(z) - (h - r)) / r); return 1 - Math.sqrt(1 - t * t); }, mid = z => (z > 0 ? lerp(c.sill, top(z), 0.42) : lerp(c.sill, top(z), 0.52));
   const st = new Set(); for (let i = 0; i <= 64; i++) st.add(+(-h + (i / 64) * c.L).toFixed(4)); for (let i = 0; i < 12; i++) for (const s of [-1, 1]) st.add(+(s * (h - 0.34 * (1 - Math.sin(Math.PI / 2 * i / 12)))).toFixed(4)); for (const w of zw) for (let i = 0; i <= 22; i++) st.add(+(w - Ra * Math.cos(Math.PI * i / 22)).toFixed(4));
   const Z = [...st].sort((a, b) => a - b).filter((z, i, a) => !i || z - a[i - 1] > 0.004);
+  // Crown the nose and tail, fading the setback before the wheel openings.
+  const bumper = (x, y, z) => {
+    const edge = smooth(c.wb / 2 + Ra, h, Math.abs(z));
+    const u = x / c.hw, v = (y - mid(z)) / 0.36;
+    return z - Math.sign(z) * edge * (0.13 * u ** 2 + 0.09 * u ** 4 + 0.045 * v ** 2);
+  };
   const g = loft(Z, z => {
     const H = top(z), W = plan(z), f = fend(z), q = hip(z), side = clamp(1 - f), B = Math.min(arch(z), H - 0.09), sh = Math.max(H - 0.15 + 0.03 * q, B + 0.03), e = curl(z), m = mid(z), y = t => lerp(B, sh, t);
-    return [[W - 0.13, B], [W - 0.03 + 0.045 * f, B], [W + 0.004 + 0.062 * f, y(0.07)], [W - c.tuck * side + 0.06 * f, y(0.36)], [W - c.tuck * 0.45 * side + 0.06 * f, y(0.62)], [W + 0.016 + 0.055 * f + 0.012 * q, y(0.86)], [W - 0.022 + 0.05 * f + 0.015 * q, sh + 0.025 + 0.055 * f], [W - 0.12 + 0.02 * f, H - 0.012 + 0.052 * f + 0.02 * q], [W * 0.73, H + 0.004 + 0.02 * f], [W * 0.62, H + 0.03], [W * 0.32, H + 0.042], [0, H + 0.047]]
+    return [[W - 0.13, B], [W - 0.03 + 0.045 * f, B], [W + 0.004 + 0.062 * f, y(0.07)], [W - c.tuck * side + 0.06 * f, y(0.36)], [W - c.tuck * 0.45 * side + 0.06 * f, y(0.62)], [W + 0.016 + 0.055 * f + 0.012 * q, y(0.86)], [W + 0.006 + 0.055 * f, sh + 0.03 * f],
+      [W - 0.034 + 0.045 * f, lerp(sh, H, 0.54) + 0.055 * f],
+      [W - 0.105 + 0.022 * f, H - 0.014 + 0.07 * f + 0.025 * q],
+      [W - 0.17, H + 0.009 + 0.058 * f + 0.02 * q], [W * 0.73, H + 0.016 + 0.032 * f], [W * 0.62, H + 0.03], [W * 0.32, H + 0.042], [0, H + 0.047]]
       .map(([x, yy]) => [x * (1 - 0.09 * e), lerp(yy, m, e * 0.36)]);
-  }, () => 'paint', true);
+  }, () => 'paint', bumper);
   // cabin
   const knots = [[c.deck, top(c.deck)], [c.rr, c.roofY - 0.02], [(c.rr + c.rf) / 2, c.roofY], [c.rf, c.roofY - 0.02], [c.cowl, top(c.cowl)]];
-  const lin = z => { let i = 0; if (z <= knots[0][0]) return knots[0][1]; if (z >= knots[4][0]) return knots[4][1]; while (z > knots[i + 1][0]) i++; return lerp(knots[i][1], knots[i + 1][1], (z - knots[i][0]) / (knots[i + 1][0] - knots[i][0])); };
-  const roof = z => { let s = 0; for (let k = -4; k <= 4; k++) s += lin(z + k * 0.028); return s / 9; }, belt = top(c.B), full = c.roofY - belt;
+  const roof = curve(knots), belt = top(c.B), full = c.roofY - belt;
   const cs = new Set([c.rf, c.rr, c.B - 0.045, c.B + 0.045]); for (let i = 0; i <= 46; i++) cs.add(lerp(c.deck, c.cowl, i / 46)); const CZ = [...cs].sort((a, b) => a - b).filter((z, i, a) => !i || z - a[i - 1] > 0.006 || z === c.rf || z === c.rr);
   const cab = loft(CZ, z => {
     const y0 = top(z) + 0.012, y1 = Math.max(roof(z), y0 + 0.004), hh = y1 - y0, k = clamp(hh / 0.28), wb = plan(z) * 0.85, wr = lerp(wb * 0.93, c.roofHW, smooth(0, 1, hh / full));
-    return [[wb, y0 - 0.05], [lerp(wb, wr, 0.5) + 0.022 * k, y0 + hh * 0.48], [wr + 0.028 * k, y1 - 0.06 * k], [wr - 0.04, y1 - 0.012 * k], [wr * 0.55, y1 + 0.016 * k], [0, y1 + 0.024 * k]];
+    return [[wb, y0 - 0.05], [lerp(wb, wr, 0.5) + 0.022 * k, y0 + hh * 0.48], [wr + 0.028 * k, y1 - 0.06 * k], [wr - 0.046, y1 - 0.022 * k], [wr * 0.72, y1 + 0.006 * k], [wr * 0.4, y1 + 0.027 * k], [0, y1 + 0.035 * k]];
   }, (z0, z1, j) => {
     const z = (z0 + z1) / 2, hh = roof(z) - top(z);
     if (j <= 1) return hh > 0.13 && Math.abs(z - c.B) > 0.044 && z > c.deck + (c.B - c.deck) * 0.42 ? 'glass' : 'paint';
     if (j === 2) return 'paint'; return z > c.rf - 0.004 || z < c.rr + 0.004 ? (hh > 0.035 ? 'glass' : 'paint') : 'paint';
   });
   // everything bolted on: floor, splitter, skirts, diffuser, mirrors, pipes, wings
-  const T = [], dk = '#101014', met = '#9a9ca4', f = h, wF = plan(h - 0.15), wR = plan(-h + 0.12), yF = top(h - 0.05), yR = top(-h + 0.05), both = fn => { for (const s of [-1, 1]) fn(s); };
+  const T = [], dk = '#101014', met = '#9a9ca4', wF = plan(h - 0.15), wR = plan(-h + 0.12), yF = top(h - 0.05), yR = top(-h + 0.05), both = fn => { for (const s of [-1, 1]) fn(s); };
   /** Mark what `fn` adds as a part that can come off. */
   const part = (name, fn) => { const n = T.length; fn(); for (let i = n; i < T.length; i++) T[i].userData.part = name; };
   T.push(box(c.hw * 1.56, 0.1, c.L * 0.88, dk, 0, c.sill + 0.05, 0));
   for (const w of zw) both(s => { const k = new THREE.CylinderGeometry(Ra, Ra, 0.42, 24, 1, false); k.rotateZ(Math.PI / 2); k.translate(s * (plan(w) - 0.25), c.R, w); T.push(paint(k, '#060608')); });
-  /** A flat blade that follows the plan of the car, standing `out` proud of it. */
-  const blade = (z0, z1, out, y, th, col = dk) => { const P = [], n = 14, pt = i => { const z = lerp(z0, z1, i / n), zz = clamp(z, -h + 0.001, h - 0.001), over = Math.max(0, Math.abs(z) - h); return [plan(zz) * (1 - 0.09 * curl(zz)) + out - over * 1.4, z]; }, q = (...v) => { for (const k of [0, 1, 2, 0, 2, 3]) P.push(...v[k]); };
-    for (let i = 0; i < n; i++) { const [xa, za] = pt(i), [xb, zb] = pt(i + 1); q([-xa, y + th, za], [-xb, y + th, zb], [xb, y + th, zb], [xa, y + th, za]); q([-xa, y, za], [xa, y, za], [xb, y, zb], [-xb, y, zb]); q([xa, y, za], [xa, y + th, za], [xb, y + th, zb], [xb, y, zb]); q([-xa, y, za], [-xb, y, zb], [-xb, y + th, zb], [-xa, y + th, za]); }
-    for (const [i, s] of [[0, -1], [n, 1]]) { const [x, z] = pt(i); s > 0 ? q([-x, y, z], [x, y, z], [x, y + th, z], [-x, y + th, z]) : q([x, y, z], [-x, y, z], [-x, y + th, z], [x, y + th, z]); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); T.push(paint(g, col)); };
+  // Sample the splitter and diffuser across their width to follow the bumper crown.
+  // Both faces share a footprint so the thin outer edges remain vertical.
+  const blade = (z0, z1, out, y, th, col = dk) => {
+    const P = [], curved = z0 < -h || z1 > h, n = curved ? 8 : 14, spans = curved ? 10 : 1;
+    const quad = (...v) => { for (const k of [0, 1, 2, 0, 2, 3]) P.push(...v[k]); };
+    const rows = Array.from({ length: n + 1 }, (_, i) => {
+      const z = lerp(z0, z1, i / n), zz = clamp(z, -h + 0.001, h - 0.001);
+      const width = plan(zz) * (1 - 0.09 * curl(zz)) + out - Math.max(0, Math.abs(z) - h) * 1.4;
+      return Array.from({ length: spans + 1 }, (_, j) => {
+        const x = width * (2 * j / spans - 1), depth = curved ? bumper(x, y + th, z) : z;
+        return [[x, y, depth], [x, y + th, depth]];
+      });
+    });
+    for (let i = 0; i < n; i++) for (let j = 0; j < spans; j++) {
+      const [a, A] = rows[i][j], [b, B] = rows[i + 1][j];
+      const [d, D] = rows[i][j + 1], [e, E] = rows[i + 1][j + 1];
+      quad(A, B, E, D); quad(a, d, e, b);
+      if (!j) quad(a, b, B, A);
+      if (j === spans - 1) quad(d, D, E, e);
+      if (!i) quad(d, a, A, D);
+      if (i === n - 1) quad(b, e, E, B);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); T.push(paint(g, col));
+  };
   part('lip', () => blade(h - 0.42, h + 0.035, 0.012, c.sill - 0.03, 0.022)); blade(-c.wb / 2 + Ra + 0.02, c.wb / 2 - Ra - 0.02, 0.035, c.sill - 0.03, 0.05); blade(-h - 0.02, -h + 0.34, -0.04, c.sill + 0.045, 0.026);
-  part('lip', () => both(s => { const cn = new THREE.BoxGeometry(0.018, 0.13, 0.2); cn.translate(s * (wF - 0.02), c.sill + 0.03, h - 0.2); T.push(paint(cn, dk)); }));
-  for (let k = -2; k <= 2; k++) { const fin = new THREE.BoxGeometry(0.018, 0.1, 0.32); fin.rotateX(-0.2); fin.translate(k * wR * 0.27, c.sill + 0.035, -h + 0.16); T.push(paint(fin, '#1b1b20')); }
+  part('lip', () => both(s => { const cn = new THREE.BoxGeometry(0.018, 0.13, 0.2); cn.translate(s * (wF - 0.02), c.sill + 0.03, bumper(wF - 0.02, c.sill, h - 0.2)); T.push(paint(cn, dk)); }));
+  for (let k = -2; k <= 2; k++) { const fin = new THREE.BoxGeometry(0.018, 0.1, 0.32); fin.rotateX(-0.2); fin.translate(k * wR * 0.27, c.sill + 0.035, bumper(k * wR * 0.27, c.sill + 0.07, -h) + 0.16); T.push(paint(fin, '#1b1b20')); }
   const mz = c.cowl - 0.36; both(s => part(s < 0 ? 'mirrorR' : 'mirrorL', () => { const m = new THREE.SphereGeometry(0.1, 14, 10); m.scale(1.1, 0.55, 0.55); m.rotateY(-s * 0.2); m.translate(s * (plan(mz) + 0.05), top(mz) + 0.125, mz); const arm = new THREE.BoxGeometry(0.17, 0.02, 0.06); arm.rotateZ(s * 0.36); arm.translate(s * (plan(mz) - 0.05), top(mz) + 0.075, mz + 0.01); T.push(paint(m, dk), paint(arm, dk)); }));
   /* pipes: where they sit is part of each car's face from behind */
   const pipe = [[0.34, 0.12, 0.052, 0], [0.62, 0.11, 0.062, 1], [0.13, 0.4, 0.06, 0], [0.66, 0.1, 0.066, 1]][c.look], ey = c.sill + pipe[1], ez = -h + 0.02;
@@ -130,7 +170,8 @@ function buildBody(c) {
   });
   const fin = new THREE.ConeGeometry(0.05, 0.1, 4); fin.scale(0.3, 0.6, 1.6); fin.translate(0, c.roofY + 0.045, c.rr + 0.16); if (c.look !== 2) T.push(paint(fin, dk));
   const mergeP = list => { const l = list.filter(Boolean).map(q => { q = q.index ? q.toNonIndexed() : q; for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); return q; }); return merge(l); };
-  return (cache[c.id] = { paint: mergeP([g.paint, cab.paint]), glass: mergeP([cab.glass]), ...split(T), tailAt: [wR * 0.78, c.sill + (yR - c.sill) * 0.66, -f], exhaust: [wR * pipe[0] - pipe[3] * 0.075, ey, ez - 0.09], pipeR: pipe[2] * (1 + pipe[3] * 0.7),
+  const tailX = wR * 0.78, tailY = c.sill + (yR - c.sill) * 0.66;
+  return (cache[c.id] = { paint: mergeP([g.paint, cab.paint]), glass: mergeP([cab.glass]), ...split(T), tailAt: [tailX, tailY, bumper(tailX, tailY, -h)], exhaust: [wR * pipe[0] - pipe[3] * 0.075, ey, ez - 0.09], pipeR: pipe[2] * (1 + pipe[3] * 0.7),
     dims: { dim: [h, wF * 0.93, wR * 0.93, c.sill], face: [lerp(c.sill + 0.07, mid(h), 0.36), lerp(yF, mid(h), 0.36), lerp(c.sill + 0.07, mid(-h), 0.36), lerp(yR, mid(-h), 0.36)], plan: [c.cowl, c.rr, c.wb / 2, c.R], belt } });
 }
 
@@ -204,6 +245,15 @@ const PAINT_COLOR = `vec3 pc = uC1; vec3 on = normalize(vON); float ax = abs(vO.
     float t = bx(pf, R(0., .70), vec2(.88, .085), .03, 0.); blk = max(blk, rear*max(t, bx(pf, R(0., .10), vec2(.66, .095), .04, 0.))); float seg = st(fract((ax/uDim.z - .30)/.215), .10, .90)*st(ax/uDim.z, .30, .945); tl = rear*seg*bx(pf, R(0., .70), vec2(.88, .055), .01, 0.)*(.45 + .55*st(vO.y, uFace.z + ro.y*.70 - .012, uFace.z + ro.y*.70 + .06));
     float sc = bx(dz, vec2(0., uPl.x + .72), vec2(.25, .30), .05, 0.); blk = max(blk, up*sc*mix(.7, 1., smoothstep(.3, .5, abs(fract(vO.z*11.) - .5)))); blk = max(blk, up*bx(dz, vec2(.52, uPl.x + .62), vec2(.045, .16), .02, 0.)); blk = max(blk, sd*bx(vO.zy, vec2(uPl.z - uPl.w - .19, .60), vec2(.05, .07), .01, -.2));
   }
+  // Smoked tail panel with a polished upper edge and a recessed centre badge.
+  float trimY = uLook < .5 ? .66 : uLook < 1.5 ? .70 : uLook < 2.5 ? .63 : .70;
+  vec2 lens = R(0., trimY);
+  float surround = rear*bx(pf, lens, vec2(ro.x*.96, ro.y*.155), .065, -.018);
+  blk = max(blk, surround*.94);
+  chrome = max(chrome, rear*bx(pf, lens + vec2(0., ro.y*.16), vec2(ro.x*.84, .005), .004, -.018)*.42);
+  float emblem = abs(uLook - 2.) < .5 ? 0. : rear*bx(pf, lens, vec2(.062, .031), .018, 0.);
+  tl *= 1. - emblem;
+  chrome = max(chrome, emblem*st(pf.y - lens.y - ax*.38, -.022, -.009));
   /* panel gaps: doors, bonnet, boot, and a fuel flap on one side */
   line = sd*step(uDoor.w, vO.y)*max(st(vO.z, uDoor.x - .005, uDoor.x + .005), st(vO.z, uDoor.y - .005, uDoor.y + .005)); line = max(line, sd*st(vO.y, uDoor.w - .005, uDoor.w + .005)*st(vO.z, uDoor.x, uDoor.y));
   line = max(line, up*st(ax - .06*(uDim.x - vO.z), uDim.y*.68, uDim.y*.68 + .010)*step(uPl.x - .1, vO.z)); line = max(line, up*st(vO.z, uDim.x - .335, uDim.x - .325)*step(ax, uDim.y*.70)); line = max(line, step(vO.x, 0.)*sd*rg(vO.zy, vec2(-uPl.z - .02, uDoor.z + .02), .060, .068));
@@ -233,7 +283,7 @@ export class CarView extends THREE.Group {
   constructor(spec, livery, night) {
     super(); this.spec = spec; const b = this.body = buildBody(spec), c = livery.c.map(x => new THREE.Color(x)), [d0, d1] = spec.door; this.shell = new THREE.Group(); this.add(this.shell);
     const D = b.dims; this.uniforms = { uC1: { value: c[0] }, uC2: { value: c[1] }, uC3: { value: c[2] }, uPat: { value: livery.pat }, tNum: { value: numberTexture(livery.num) }, uDoor: { value: new THREE.Vector4(d0, d1, D.belt - 0.04, spec.sill + 0.13) }, uLook: { value: spec.look }, uDim: { value: new THREE.Vector4(...D.dim) }, uFace: { value: new THREE.Vector4(...D.face) }, uPl: { value: new THREE.Vector4(...D.plan) }, uHead: { value: new THREE.Color('#fff0d8').multiplyScalar(night ? 9 : 3.4) }, uTail: { value: new THREE.Color(1, 0.05, 0.03) }, uWear: { value: 0 }, uSeed: { value: Math.random() }, uRoof: { value: spec.roofY } }; this.deadSide = this.uniforms.uSeed.value * 7 % 1 > 0.5 ? 1 : -1; this.wear = 0; this.fallen = PARTS.map(() => 0);
-    const paintMat = this.paintMat = atmos(new THREE.MeshPhysicalMaterial({ roughness: 0.36, metalness: 0.32, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.7 }), {
+    const paintMat = this.paintMat = atmos(new THREE.MeshPhysicalMaterial({ roughness: 0.27, metalness: 0.39, clearcoat: 1, clearcoatRoughness: 0.105, envMapIntensity: 1.7 }), {
       key: 'paint', uniforms: this.uniforms, vPars: 'varying vec3 vO; varying vec3 vON; uniform float uWear, uSeed; uniform vec4 uDim, uPl, uFace;', vMain: PAINT_VERT, fPars: PAINT_PARS, fColor: PAINT_COLOR,
       fRough: 'float gloss = smoothstep(uDim.w + .05, uDim.w + .15, vO.y); roughnessFactor = mix(.9, mix(mix(roughnessFactor, .55, blk), .7 - .25*bare, rough), gloss);', fLights: 'material.clearcoat *= gloss*(1. - rough);',
       fNormal: 'if (uWear > .004) { vec3 facet = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); normal = normalize(mix(normal, facet, clamp(uWear*1.5, 0., .9))); nonPerturbedNormal = normal; }', fEmissive: 'totalEmissiveRadiance += uHead*hl + uTail*tl;',

@@ -6,7 +6,7 @@ import { setStartLights } from './road.js';
 import { CARS, LIVERIES, CarView, Wheels, Debris } from './car.js';
 import { Chase, Cop, POLICE, PATROLS, BLOCKERS, CRIMES, GRACE, REACH } from './chase.js';
 import { POLICE_LIVERY, PATROL_CARS, BLOCK_CAR, addBeacon, flashBeacons } from './police.js';
-import { Racer, Driver, PACE, collide, slipstream, rubber } from './physics.js';
+import { Racer, Driver, PACE, FULL_DRIFT, collide, slipstream, rubber } from './physics.js';
 import { Particles, Trails } from './fx.js';
 import { Post } from './post.js';
 import { Glass } from './glass.js';
@@ -33,7 +33,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), tmp = V(), tmp2 =
 
 /** One colour per boost level, used everywhere it shows: flames, light trails, the bar and the edges of the screen. */
 const BOOST = [
-  { core: [5, 2.6, 0.9], edge: [3.2, 0.9, 0.12], size: 0.35 },
+  { core: [5, 2.6, 0.9], edge: [3.2, 0.9, 0.12], size: 0.8 },
   { core: [11, 7.5, 2.6], edge: [8, 2.7, 0.25], size: 0.8 },     // gold
   { core: [5, 11, 14], edge: [0.25, 2.6, 13], size: 1.15 },      // perfect: ice blue
   { core: [14, 6, 2], edge: [11, 0.9, 0.25], size: 1.05 },       // hard: red hot
@@ -155,7 +155,7 @@ class Game {
   async pickCourse(id) { if (this.loading || this.world?.course.id === id) return; this.ui.sun(courseById(id).time); await this.load(id); this.attract(); this.toCourse(); }
   async load(id, day = this.dayOf(id)) {
     this.day = day; if (this.world?.key === dayKey(id, day)) return; this.loading = true; const c = courseFor(courseById(id), day); this.ui.theme(c); this.ui.cover(c, 0, 'Setting the sun'); this.ui.hud(false); await new Promise(r => setTimeout(r, this.world ? 420 : 30)); this.clearCars(); this.parts.clear(); this.glass.clear(this.post.u); if (this.world) { this.scene.remove(this.world.group); this.world.dispose(); }
-    const w = this.world = await buildWorld(this.renderer, c, this.shed ? { ...this.tier, soft: 0 } : this.tier, (p, m) => this.ui.cover(c, p, m)); w.key = c.key; this.scene.add(w.group); this.scene.environment = w.env.texture; const g = c.grade, u = this.post.u; u.exposure.value = c.exposure; u.lift.value.set(g.lift).convertLinearToSRGB(); u.liftAmt.value = g.liftAmt; u.gain.value.set(g.gain).convertLinearToSRGB(); u.sat.value = g.sat; u.con.value = g.contrast; this.ui.mapPrep(w.track, c, w.terrain); this.audio.play(id, 0);
+    const w = this.world = await buildWorld(this.renderer, c, this.shed ? { ...this.tier, soft: 0 } : this.tier, (p, m) => this.ui.cover(c, p, m)); w.key = c.key; this.scene.add(w.group); this.scene.environment = w.env.texture; const g = c.grade, u = this.post.u; u.exposure.value = c.exposure; u.lift.value.set(g.lift).convertLinearToSRGB(); u.liftAmt.value = g.liftAmt; u.gain.value.set(g.gain).convertLinearToSRGB(); u.sat.value = g.sat; u.con.value = g.contrast; this.ui.mapPrep(w.track, c, w.terrain, w.pickups.list); this.audio.play(id, 0);
     this.camera.position.set(w.track.x[0], w.track.y[0] + 12, w.track.z[0]); w.update(0, this.camera.position, this.camVel); this.ui.cover(c, 0.97, 'Warming up'); await new Promise(r => setTimeout(r, 20)); this.renderer.compile(this.scene, this.camera); this.ui.cover(c, 1, 'Ready'); this.warm = 1.5; this.loading = false; setTimeout(() => this.ui.cover(null), 120);
   }
   /* ---------- fields of cars ---------- */
@@ -367,7 +367,7 @@ class Game {
       if (e[0] === 'ducked') { this.say(`${e[2] ? 'Under the log' : 'Log dodged'}  +8%`, 1.2); this.gotT = 0.3; this.audio.pop(0.35); }
       if (e[0] === 'launch') this.ui.toast('Perfect start');
       if (e[0] === 'pass') { this.say('Clean pass  +16%', 1.1); this.gotT = 0.3; this.audio.pop(0.35); }
-      if (e[0] === 'land') { this.audio.land(clamp(e[1] / 14)); this.shake = Math.max(this.shake, clamp(e[1] / 22, 0, 0.6)); if (e[2] > 0.55 && this.live) this.ui.toast(`Air ${e[2].toFixed(1)} s`, 1000); } if (e[0] === 'boost') { const l = e[1]; this.audio.boost(l); this.shake = Math.max(this.shake, [0, 0.2, 0.3, 0.34, 0.6][l]); this.input.rumble(l * 0.2, 120 + l * 60); if (l > 1) this.say(['', '', 'Perfect boost', 'Hard boost', 'Full blast'][l], 1.3); if (l === 4) this.ui.flash(0.16); } if (e[0] === 'driftEnd') { this.driftHold = 0.9; this.audio.pop(0.35); this.shake = Math.max(this.shake, 0.12); } }
+      if (e[0] === 'land') { this.audio.land(clamp(e[1] / 14)); this.shake = Math.max(this.shake, clamp(e[1] / 22, 0, 0.6)); if (e[2] > 0.55 && this.live) this.ui.toast(`Air ${e[2].toFixed(1)} s`, 1000); } if (e[0] === 'boost') { const l = e[1]; this.audio.boost(l); this.shake = Math.max(this.shake, [0, 0.2, 0.3, 0.34, 0.6][l]); this.input.rumble(l * 0.2, 120 + l * 60); if (l > 1) this.say(['', '', 'Perfect boost', 'Hard boost', 'Full blast'][l], 1.3); if (l === 4) this.ui.flash(0.16); } if (e[0] === 'driftEnd') { this.driftHold = 1.15; this.audio.pop(0.5); this.input.rumble(0.2, 85); this.shake = Math.max(this.shake, 0.12); } }
     if (d2 > 170 * 170) return; this.smoulder(c, s, you, dt);
     if (c.repair) {
       if (Math.random() < 18 * dt) this.parts.add({ x: c.x, y: c.y + 0.8, z: c.z, vx: Math.random() - 0.5, vy: 2, vz: 0,
@@ -383,7 +383,7 @@ class Game {
     for (const sd of [-1, 1]) {
       const wx = c.x - fx * s.wb / 2 + rx * sd * (s.hw - 0.12), wz = c.z - fz * s.wb / 2 + rz * sd * (s.hw - 0.12), gy = c.y + (c.r.slope * ((wx - c.x) * c.r.rx + (wz - c.z) * c.r.rz)) - c.r.grade * s.wb / 2 * Math.cos(c.yaw - c.r.yaw);
       if (c.grounded && (tq > 0.12 || night)) this.world.skids.mark(i * 4 + (sd > 0 ? 1 : 0), wx, gy + 0.075, wz, rx, rz, 0.13, night ? 0.3 : clamp(tq * 0.75), this.time);
-      const rate = (tq > 0.2 ? tq * 34 : 0) + (dust ? 26 : 0) + (night && c.v > 14 ? 11 : 0) + (id === 'noon' && c.v > 30 ? 5 : 0); if (Math.random() < rate * dt * (you ? 1 : 0.55)) { const base = night ? [0.85, 0.93, 1.05] : dust || id === 'noon' ? { dawn: [0.42, 0.36, 0.28], noon: [0.78, 0.46, 0.26], dusk: [0.68, 0.52, 0.34], jungle: [0.52, 0.26, 0.14], dark: [0.34, 0.27, 0.2] }[id] : [0.8, 0.78, 0.8], L = night ? 0.3 : 0.55; this.parts.add({ x: wx - fx * 0.4, y: gy + 0.2, z: wz - fz * 0.4, vx: Math.sin(c.dir) * c.v * 0.28 + (Math.random() - 0.5) * 2, vy: 0.7 + Math.random() * 1.4, vz: Math.cos(c.dir) * c.v * 0.28 + (Math.random() - 0.5) * 2, s: 0.3 + 0.2 * tq, grow: night || dust ? 2.4 : 2.9, life: 0.7 + Math.random() * 0.7, r: base[0] * (sc.r * L + hz.r * 0.35), g: base[1] * (sc.g * L + hz.g * 0.35), b: base[2] * (sc.b * L + hz.b * 0.35), a: (dust ? 0.4 : night ? 0.26 : 0.34) * (0.5 + tq * 0.6), drag: 2.2, grav: night ? 1.2 : -0.2 }); }
+      const rate = (tq > 0.2 ? tq * (slide ? 56 : 34) : 0) + (dust ? 26 : 0) + (night && c.v > 14 ? 11 : 0) + (id === 'noon' && c.v > 30 ? 5 : 0); if (Math.random() < rate * dt * (you ? 1 : 0.55)) { const base = night ? [0.85, 0.93, 1.05] : dust || id === 'noon' ? { dawn: [0.42, 0.36, 0.28], noon: [0.78, 0.46, 0.26], dusk: [0.68, 0.52, 0.34], jungle: [0.52, 0.26, 0.14], dark: [0.34, 0.27, 0.2] }[id] : [0.8, 0.78, 0.8], L = night ? 0.3 : 0.55; this.parts.add({ x: wx - fx * 0.4, y: gy + 0.2, z: wz - fz * 0.4, vx: Math.sin(c.dir) * c.v * 0.28 + (Math.random() - 0.5) * 2, vy: 0.7 + Math.random() * 1.4, vz: Math.cos(c.dir) * c.v * 0.28 + (Math.random() - 0.5) * 2, s: 0.3 + 0.26 * tq, grow: night || dust ? 2.4 : 2.9, life: (slide ? 0.42 : 0.7) + Math.random() * 0.5, r: base[0] * (sc.r * L + hz.r * 0.35), g: base[1] * (sc.g * L + hz.g * 0.35), b: base[2] * (sc.b * L + hz.b * 0.35), a: (dust ? 0.4 : night ? 0.26 : 0.34 + slide * 0.22) * (0.5 + tq * 0.6), drag: 2.2, grav: night ? 1.2 : -0.2 }); }
     }
     if (c.boosting && Math.random() < dt * 60) { const v = this.views[i], ex = v.body.exhaust, col = BOOST[c.level]; v.localToWorld(tmp.set(ex[0] * (Math.random() < 0.5 ? -1 : 1), ex[1], ex[2] - 0.5)); this.parts.add({ x: tmp.x, y: tmp.y, z: tmp.z, vx: Math.sin(c.dir) * c.v * 0.7 + (Math.random() - 0.5) * 3, vy: Math.random() * 1.6, vz: Math.cos(c.dir) * c.v * 0.7 + (Math.random() - 0.5) * 3, s: 0.035 + Math.random() * 0.03, grow: -0.03, life: 0.15 + Math.random() * 0.25, r: col.edge[0], g: col.edge[1], b: col.edge[2], a: 1, add: 1, drag: 1, grav: 2 }); }
     if (c.scrape > 0.3 && Math.random() < dt * 30) { const sd = Math.sign(c.r.lat); this.sparks(c.x + c.r.rx * sd * s.hw, c.y + 0.45, c.z + c.r.rz * sd * s.hw, c, 2); }
@@ -458,9 +458,24 @@ class Game {
     else if (this.mode === 'menu' || (this.mode === 'race' && ['finish', 'done'].includes(this.phase) && !(this.chase?.over === 'busted' && !this.arrest))) this.cine(dt);
     else if (this.introCam) { const u = smooth(0, 3.4, this.phaseT), a = c.yaw + lerp(2.2, 3.5, u), d = lerp(15, 6.5, u); this.cp.set(c.x + Math.sin(a) * d, c.y + lerp(6.5, 2.2, u), c.z + Math.cos(a) * d); this.ct.set(c.x + Math.sin(c.yaw) * lerp(14, 3, u), c.y + 1.2, c.z + Math.cos(c.yaw) * lerp(14, 3, u)); this.fov = 50; }
     else {
-      const u = clamp(c.v / c.spec.vmax, 0, 1.25), back = this.input.back, wrecked = !!c.repair, inside = S.cam === 2 && !wrecked, look = c.yaw + c.slip * 0.62; if (!wrecked || this.jump) this.cy = this.jump || this.cy == null ? look : this.cy + wrapPi(look - this.cy) * (1 - Math.exp(-(7.5 + u * 3) * dt)); this.bz = damp(this.bz ?? 0, c.boosting ? [0, 0.8, 1.05, 1.1, 1.35][c.level] : c.surge > 0 ? 0.35 : 0, 4, dt); const fv = S.cam === 2 ? 74 : 60; this.fov = damp(this.jump ? fv : this.fov, fv + u * 15 + this.bz * 11, 5, dt);
+      const u = clamp(c.v / c.spec.vmax, 0, 1.25), back = this.input.back, wrecked = !!c.repair, inside = S.cam === 2 && !wrecked;
+      // Follow the line of travel while the tail swings out. Look into the
+      // corner so the car moves to the outside of the picture, clear of the exit.
+      const look = c.yaw + c.slip * 0.82;
+      if (!wrecked || this.jump) this.cy = this.jump || this.cy == null ? look : this.cy + wrapPi(look - this.cy) * (1 - Math.exp(-(7.5 + u * 3) * dt));
+      const swing = !back && !wrecked && !this.calm ? c.slip * smooth(0.08, 0.42, Math.abs(c.slip)) : 0;
+      this.driftPan = this.jump ? 0 : damp(this.driftPan || 0, swing, 8, dt);
+      this.bz = damp(this.jump ? 0 : this.bz ?? 0, c.boosting ? [0, 0.8, 1.05, 1.1, 1.35][c.level] : c.surge > 0 ? 0.45 : 0, 6, dt);
+      // Keep the pullback through linked turns, even as slip crosses zero.
+      // Let it settle more slowly on exit so the boost doesn't snap the view.
+      const pull = c.drifting && !inside && !back && !wrecked && !this.calm ? 1 : 0;
+      this.driftZoom = this.jump || inside || back || this.calm ? 0 : damp(this.driftZoom || 0, pull, pull ? 5 : 3.6, dt);
+      const low = S.cam === 0, fv = low ? 53 : S.cam === 2 ? 74 : 60;
+      this.fov = damp(this.jump ? fv : this.fov, fv + u * (low ? 9 : 15) + this.bz * 10 + this.driftZoom * 3, 5, dt);
       if (inside) { seat = !back; this.yy = null; const a = back ? c.yaw + Math.PI : c.yaw + c.slip * 0.5; this.cp.set(c.x + Math.sin(c.yaw) * 0.35, c.y + c.spec.roofY + 0.12, c.z + Math.cos(c.yaw) * 0.35); this.ct.set(this.cp.x + Math.sin(a) * 20, this.cp.y - 0.8 - c.pitch * 20, this.cp.z + Math.cos(a) * 20); this.roll = -c.roll * 0.5; }
-      else { const far = S.cam === 1, d = (far ? 8.4 : 5.9) + u * 0.5 - this.bz * 0.5 + (C.aspect < 0.9 ? 1.6 : 0), h = far ? 3.1 : 2.05, a = this.cy + (back ? Math.PI : 0); this.yy = this.jump || this.yy == null ? c.y : damp(this.yy, c.y, c.grounded ? 14 : 5, dt); this.gp = this.jump ? c.pitch : damp(this.gp ?? 0, clamp(c.pitch, -0.12, 0.12), 4, dt); this.cp.set(c.x - Math.sin(a) * d, this.yy + h + this.gp * d * 0.75, c.z - Math.cos(a) * d); this.ct.set(c.x + Math.sin(a) * 7, this.yy + 1.05 - this.gp * 7, c.z + Math.cos(a) * 7); this.roll = c.slip * 0.035 + c.steer * u * 0.012; const t = c.road; t.locate(this.cp.x, this.cp.z, c.f, this.cq || (this.cq = {}), 10); const lim = t.edgeAt(this.cq.f) - 0.25, main = this.world.track; let free = Math.abs(this.cq.lat) <= lim; if (!free && main.trails.length) { const q = main.locate(this.cp.x, this.cp.z, c.f, this.cm ||= {}, 14); free = c.route ? Math.abs(q.lat) < main.edge - 0.25 : !!main.gap(q.f, q.lat); } /* near a side road the view may hang over either one */ if (!free) { const o = this.cq.lat - Math.sign(this.cq.lat) * lim; this.cp.x -= this.cq.rx * o; this.cp.z -= this.cq.rz * o; } this.cp.y = Math.max(this.cp.y, this.cq.y0 + clamp(this.cq.lat, -lim, lim) * this.cq.slope + 0.9); }
+      else { const far = S.cam === 1, d = (far ? 8.4 : 5.8) + u * 0.38 - this.bz * 0.36 + this.driftZoom * (far ? 1.2 : 1.05) + (C.aspect < 0.9 ? 1.6 : 0), h = (far ? 3.1 : 1.96) + this.driftZoom * 0.49, a = this.cy + (back ? Math.PI : 0); this.yy = this.jump || this.yy == null ? c.y : damp(this.yy, c.y, c.grounded ? 14 : 5, dt); this.gp = this.jump ? c.pitch : damp(this.gp ?? 0, clamp(c.pitch, -0.12, 0.12), 4, dt); this.cp.set(c.x - Math.sin(a) * d, this.yy + h + this.gp * d * 0.75, c.z - Math.cos(a) * d); const lead = back ? 0 : this.driftPan * clamp((C.aspect - 1.2) * 3.5, 0, 3.3);
+        this.ct.set(c.x + Math.sin(a) * 7 - Math.cos(a) * lead, this.yy + (far ? 1.05 : 1.35) - this.gp * 7, c.z + Math.cos(a) * 7 + Math.sin(a) * lead);
+        this.roll = this.calm ? 0 : c.slip * 0.055 + c.steer * u * 0.012; const t = c.road; t.locate(this.cp.x, this.cp.z, c.f, this.cq || (this.cq = {}), 10); const lim = t.edgeAt(this.cq.f) - 0.25, main = this.world.track; let free = Math.abs(this.cq.lat) <= lim; if (!free && main.trails.length) { const q = main.locate(this.cp.x, this.cp.z, c.f, this.cm ||= {}, 14); free = c.route ? Math.abs(q.lat) < main.edge - 0.25 : !!main.gap(q.f, q.lat); } /* near a side road the view may hang over either one */ if (!free) { const o = this.cq.lat - Math.sign(this.cq.lat) * lim; this.cp.x -= this.cq.rx * o; this.cp.z -= this.cq.rz * o; } this.cp.y = Math.max(this.cp.y, this.cq.y0 + clamp(this.cq.lat, -lim, lim) * this.cq.slope + 0.9); }
       blur = smooth(0.55, 1.2, u) * 0.10 + this.bz * 0.09; ca = this.bz * 0.2 + this.shake * 0.4; if (S.shake) this.shake = Math.max(this.shake, c.offroad ? 0.1 * u : 0, u > 0.98 ? 0.03 + this.bz * 0.05 : 0);
     }
     C.position.copy(this.cp); C.up.set(0, 1, 0); this.shake = damp(this.shake, 0, 5.5, dt); if (S.shake && this.shake > 0.004 && !this.ph3) { const k = this.shake * 0.24, n = this.time * 31; C.position.x += Math.sin(n * 1.1) * k; C.position.y += Math.sin(n * 1.7 + 1) * k; C.position.z += Math.cos(n * 1.3) * k; } C.lookAt(this.ct); if (this.roll) C.rotateZ(this.roll); if (this.phase === 'done' && this.panel && !this.arrest) C.rotateY(Math.atan(0.42 * this.panel * Math.tan(this.fov * Math.PI / 360) * C.aspect)); /* the car moves clear of the results */ C.fov = C.aspect < 1 ? Math.min(100, this.fov * lerp(1.5, 1, clamp(C.aspect))) : this.fov; C.updateProjectionMatrix(); C.updateMatrixWorld();
@@ -471,10 +486,11 @@ class Game {
   /** The logs swing by the race clock. Before the start it counts down to zero, so nothing jumps when the lights go out. */
   sway(dt) { const H = this.world.hazards; if (!H.logs.length || this.live || this.lan.racing) return; H.time = this.mode === 'race' && ['intro', 'count'].includes(this.phase) ? this.phaseT - (this.phase === 'count' ? 3.8 : this.chase ? 3.4 : 7.2) : H.time + dt; }
   views3d(dt) {
-    const night = this.lit; this.cars.forEach((c, i) => { const v = this.views[i]; v.visible = !c.left && (!c.out || c === this.me) && !(this.lan.racing && c.done != null && c !== this.me); if (!v.visible) { this.wheels.hide(i); return; } v.position.set(c.x, c.y, c.z); if (c.tumble) v.position.y += Math.max(0, ...[-1, 1].flatMap(sd => [0, c.spec.roofY].map(h => -(sd * c.spec.hw * Math.sin(c.tumble) + h * Math.cos(c.tumble))))); /* rests on whichever side is down */ v.rotation.set(c.pitch * 0.9, c.yaw, c.roll * 0.9 + c.stuntRoll + (c.tumble || 0), 'YXZ'); const dp = 0; v.shell.position.y = -c.squat + dp; v.shell.rotation.z = -c.steer * clamp(c.v / 60) * 0.03 - c.slip * 0.05; v.shell.rotation.x = (c.input.brake && c.v > 4 ? 0.014 : 0) - (c.boosting ? 0.014 : 0); v.blob.material.visible = true; v.blob.visible = !c.stuntRoll && !c.tumble && (c.grounded || c.air < 0.25); v.brake(c.input.brake > 0.1 && !c.drifting && this.live, night); const lv = c.boosting ? c.level : 0; if (lv) v.lv = lv; v.fk = damp(v.fk || 0, c.boosting ? 1 : c.surge > 0 ? 0.6 : 0, c.boosting ? 16 : 7, dt); v.flame(v.fk, BOOST[c.boosting ? lv : c.surge > 0 ? 0 : v.lv || 0]); v.damage(c.health, clamp(c.v / 60), this.time, p => this.losePart(v, p, c)); v.updateMatrixWorld(true); this.wheels.set(i, v, c.spec, clamp(c.steer * lerp(0.42, 0.14, smooth(0.09, 0.3, Math.abs(c.slip))) - c.slip * 0.95, -0.6, 0.6), c.spin, null, smooth(45, 8, c.health)); });
+    const night = this.lit; this.cars.forEach((c, i) => { const v = this.views[i]; v.visible = !c.left && (!c.out || c === this.me) && !(this.lan.racing && c.done != null && c !== this.me); if (!v.visible) { this.wheels.hide(i); return; } v.position.set(c.x, c.y, c.z); if (c.tumble) v.position.y += Math.max(0, ...[-1, 1].flatMap(sd => [0, c.spec.roofY].map(h => -(sd * c.spec.hw * Math.sin(c.tumble) + h * Math.cos(c.tumble))))); /* rests on whichever side is down */ v.rotation.set(c.pitch * 0.9, c.yaw, c.roll * 0.9 + c.stuntRoll + (c.tumble || 0), 'YXZ'); const dp = 0; v.shell.position.y = -c.squat + dp; v.shell.rotation.z = -c.steer * clamp(c.v / 60) * 0.03 - c.slip * 0.05; v.shell.rotation.x = (c.input.brake && c.v > 4 ? 0.014 : 0) - (c.boosting ? 0.014 : 0); v.blob.material.visible = true; v.blob.visible = !c.stuntRoll && !c.tumble && (c.grounded || c.air < 0.25); v.brake(c.input.brake > 0.1 && !c.drifting && this.live, night); const lv = c.boosting ? c.level : 0; if (lv) v.lv = lv; v.fk = damp(v.fk || 0, c.boosting ? 1 : c.surge > 0 ? 0.95 : 0, c.boosting || c.surge > 0 ? 18 : 7, dt); v.flame(v.fk, BOOST[c.boosting ? lv : c.surge > 0 ? 0 : v.lv || 0]); v.damage(c.health, clamp(c.v / 60), this.time, p => this.losePart(v, p, c)); v.updateMatrixWorld(true); this.wheels.set(i, v, c.spec, clamp(c.steer * lerp(0.42, 0.14, smooth(0.09, 0.3, Math.abs(c.slip))) - c.slip * 0.95, -0.6, 0.6), c.spin, null, smooth(45, 8, c.health)); });
     this.flow?.update(this.camera.position, this.arrest && this.me); if (this.chase) flashBeacons(this.time, this.calm);
     const w = this.world, f = this.me || this.cars[0]; if (w.lamp && f) { let b = null, bd = 1e9; for (const l of w.road.userData.lamps) { const d = Math.hypot(l[0] - f.x, l[2] - f.z); if (d < bd) { bd = d; b = l; } } w.lamp.position.set(b[0], b[1] - 0.6, b[2]); w.lamp.intensity = 90 * smooth(30, 8, bd); const v = this.views[this.cars.indexOf(f)]; v.localToWorld(w.head.position.set(0, 0.95, f.spec.L / 2 - 0.1)); v.localToWorld(w.head.target.position.set(0, -0.6, f.spec.L / 2 + 24)); }
     if (w.beam && f) this.headlights(f, dt);
+    if (w.course.tunnel && f) w.weather.visible = !w.track.gallery[Math.round(f.f) % w.track.N];
   }
   /** The road with no other light: point the beam, tell the driver when a lamp goes, and lift the gloom a little where there is no race to win. */
   headlights(c, dt) {
@@ -486,12 +502,13 @@ class Game {
     const c = this.me, v = this.views[this.cars.indexOf(c)], u = this.post.u, on = !!(c && v && c.boosting && this.mode !== 'show'), col = BOOST[on ? c.level : 0]; if (on) u.bCol.value.setRGB(...col.edge); u.bAmt.value = damp(u.bAmt.value, on && !this.ph3 && !this.calm ? 0.55 + col.size * 0.4 : 0, on ? 9 : 4, dt || 0.016);
     this.cars.forEach((car, i) => {
       const trail = this.trails[i], view = this.views[i];
-      if (!car.boosting && !trail.mesh.visible) return;
+      const glowing = car.boosting || (car.surge > 0 && !this.calm);
+      if (!glowing && !trail.mesh.visible) return;
       const [x, y, z] = view.body.tailAt;
       trail.update([-1, 1].map(s => {
         view.shell.localToWorld(tmp.set(x * s, y, z));
         return [tmp.x, tmp.y, tmp.z];
-      }), -Math.cos(car.yaw), Math.sin(car.yaw), car.boosting, BOOST[car.level].edge, dt);
+      }), -Math.cos(car.yaw), Math.sin(car.yaw), glowing, BOOST[car.level].edge, dt);
     });
   }
   hud(dt) {
@@ -518,9 +535,24 @@ class Game {
       ui.set('#hLap', this.pos === remaining && this.live ? 'atRisk' : '', 'className');
     } else { ui.set('#hPos', String(this.pos || this.cars.length)); ui.set('#hOf', '/' + this.cars.length); ui.set('#hLap', `Lap ${this.lapNo || 1} of ${this.lan.racing ? this.lan.room.laps : LAPS}`); }
     if (!trial && !C && this.order && (this.hudN = (this.hudN || 0) + 1) % 12 === 0) { const p = this.pos - 1, a = clamp(p - 2, 0, Math.max(0, this.order.length - 5)); ui.list(this.order.slice(a, a + 5).map((o, i) => { const g = (o.dist - c.dist) / Math.max(20, c.v); return [a + i + 1, o.name, o === c ? '' : (g > 0 ? '−' : '+') + Math.abs(g).toFixed(1), o === c]; })); } if (trial) ui.list([]);
-    this.noteT = Math.max(0, (this.noteT || 0) - dt); if (c.repair) ui.drift('', '', false); else if (this.phase === 'count' && this.lastCount === 3 && !c.input.throttle && !this.input.isTouch) ui.drift('', 'Accelerate just before Go', true);
-    else if (!c.level && c.boost >= 0.995 && !c.drifting && !this.noteT) ui.drift('', 'Double tap for full blast', true);
-    else if (this.noteT > 0) ui.drift('', this.note, true); else if (c.drifting) { this.driftHold = 0; ui.drift(Math.round(c.driftScore).toLocaleString('en'), c.boost > 0.99 ? 'Boost full' : c.slick > 0.4 && this.day.sky !== 'sand' ? 'Extra charge' : 'Charging boost', c.driftTime > 0.25); } else { this.driftHold = Math.max(0, (this.driftHold || 0) - dt); if (this.driftHold > 0) ui.drift(Math.round(c.driftScore).toLocaleString('en'), 'Clean exit', true); else ui.drift('', c.draft > 0.45 ? 'Slipstream' : '', c.draft > 0.45); } if (c.wrong > 1.2) ui.toast('Wrong way', 500); ui.map(this.cars, c, this.ghost.visible ? this.ghost : null, this.callouts.cars, dt, this.traffic);
+    this.noteT = Math.max(0, (this.noteT || 0) - dt);
+    this.driftHold = c.drifting || c.repair || !c.driftDistance ? 0 : Math.max(0, this.driftHold - dt);
+    const sliding = c.drifting && c.driftDistance >= 2, clean = this.driftHold > 0;
+    ui.set('#slide', clean ? 'clean' : sliding ? 'active' : '', 'className');
+    if (sliding || clean) {
+      ui.set('#slide span', clean ? 'Clean exit' : 'Drift');
+      ui.set('#slide b', S.units === 'mph' ? Math.round(c.driftDistance * 3.281) + ' ft' : Math.round(c.driftDistance) + ' m');
+      ui.set('#slide i', 'scaleX(' + (clean ? 1 : clamp(c.driftDistance / FULL_DRIFT).toFixed(2)) + ')', 'transform');
+    }
+    let note = '';
+    if (this.phase === 'count' && this.lastCount === 3 && !c.input.throttle && !this.input.isTouch) note = 'Accelerate just before Go';
+    else if (this.noteT > 0) note = this.note;
+    else if (sliding && c.slick > 0.4 && this.day.sky !== 'sand' && c.boost < 1) note = 'Extra charge';
+    else if (!sliding && !clean && !c.level && c.boost >= 0.995) note = 'Double tap for full blast';
+    else if (!sliding && c.draft > 0.45) note = 'Slipstream';
+    ui.set('#drift', note && !c.repair ? 'on' : '', 'className');
+    if (note) ui.set('#drift span', note);
+    if (c.wrong > 1.2) ui.toast('Wrong way', 500); ui.map(this.cars, c, this.ghost.visible ? this.ghost : null, this.callouts.cars, dt, this.traffic);
   }
   /** Name the nearest cars, with their place and how far off they are. */
   names() {
