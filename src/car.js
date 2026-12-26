@@ -20,7 +20,7 @@ export const CARS = [
     vmax: 74.5, acc: 26.2, lat: 26.2, slide: 43.5, L: 4.75, hw: 0.99, wb: 2.86, R: 0.375, sill: 0.2, roofY: 1.29, cowl: 0.56, rf: -0.12, rr: -0.96, deck: -1.7, B: -0.8, roofHW: 0.55 },
 ];
 export const LIVERIES = [
-  { name: 'Ember', c: ['#d9341c', '#fff1dc', '#1b1420'], pat: 0, num: '7' }, { name: 'Tide', c: ['#0e5f7c', '#ffb45c', '#0b1f2c'], pat: 1, num: '23' },
+  { name: 'Ember', c: ['#c2161a', '#fff1dc', '#1b1420'], pat: 0, num: '7' }, { name: 'Tide', c: ['#0e5f7c', '#ffb45c', '#0b1f2c'], pat: 1, num: '23' },
   { name: 'Bone', c: ['#efe3cc', '#c4371f', '#203050'], pat: 2, num: '4' }, { name: 'Saffron', c: ['#f2a30f', '#25202c', '#fff4dd'], pat: 3, num: '51' },
   { name: 'Moss', c: ['#1f4a34', '#e8d9a6', '#0e1c16'], pat: 0, num: '12' }, { name: 'Violet', c: ['#4b2a7b', '#ff9aa8', '#150b26'], pat: 1, num: '88' },
   { name: 'Ice', c: ['#bcd7e6', '#17324f', '#ff6a3d'], pat: 2, num: '30' }, { name: 'Ink', c: ['#17171d', '#ff7a2f', '#f2e6d2'], pat: 3, num: '66' },
@@ -141,7 +141,7 @@ export class CarView extends THREE.Group {
       key: 'paint', uniforms: this.uniforms, vPars: VERT + CAR, vMain: PASS + DENTS, fPars: FRAG + CAR + 'uniform sampler2D tLivery, tGap;', fColor: PAINT,
       fRough: 'roughnessFactor = mix(roughnessFactor, .7 - .25*bare, rough);', fLights: 'material.clearcoat *= (1. - rough)*(1. - line)*smoothstep(.15, .5, vM.z);', fNormal: FLAKE, fOut: SHADE,
     });
-    this.glassMat = atmos(new THREE.MeshStandardMaterial({ color: '#000', roughness: 0.04, envMapIntensity: 1.1 }), { key: 'glass', uniforms: this.uniforms, vPars: VERT + 'varying vec3 vEye;', vMain: PASS + 'vEye = (cameraPosition - modelMatrix[3].xyz)*mat3(modelMatrix);', fPars: FRAG + CAR + 'varying vec3 vEye;' + CABIN, fRough: LAMPS,
+    this.glassMat = atmos(new THREE.MeshStandardMaterial({ color: '#000', roughness: 0.04, envMapIntensity: 2.4 }), { key: 'glass', uniforms: this.uniforms, vPars: VERT + 'varying vec3 vEye;', vMain: PASS + 'vEye = (cameraPosition - modelMatrix[3].xyz)*mat3(modelMatrix);', fPars: FRAG + CAR + 'varying vec3 vEye;' + CABIN, fRough: LAMPS,
       fEmissive: `if (id > .5) totalEmissiveRadiance += lampCol; else { vec3 d = normalize(vO - vEye); totalEmissiveRadiance += cabin(vO, d, normalize(vWPos - cameraPosition), length(vViewPosition)*.0012); ${CRACK} }`, fOut: 'if (id > .5) outgoingLight = totalEmissiveRadiance;' });
     this.farMat = farMaterial(this.uniforms);
     // Its own view of the shared meshes, so each car can lose its own parts. Handed back in `dispose`.

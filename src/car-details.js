@@ -16,17 +16,17 @@ const hexes = (o, f, size, style, u1, y0, y1, sink, nose) => {
 /** Slats across an opening, following the skin. */
 const slats = (o, u, ys, h, sink, style, nose) => { for (const y of ys) o.put(o.bar(o.span(o.path(0, u(y), y, o.N(8), sink, nose)), h, 0.012), style); };
 const pipe = (o, x, y, z, r, len, style = CHROME, sx = 1, two = true) => {
-  const n = o.full ? 20 : 8, ring = (rr, zz) => Array.from({ length: n + 1 }, (_, i) => { const a = i / n * TAU; return [x + Math.cos(a) * rr * sx, y + Math.sin(a) * rr, zz]; }), put = two ? o.both : o.put;
+  const n = o.full ? 16 : 8, ring = (rr, zz) => Array.from({ length: n + 1 }, (_, i) => { const a = i / n * TAU; return [x + Math.cos(a) * rr * sx, y + Math.sin(a) * rr, zz]; }), put = two ? o.both : o.put;
   put(sheet([ring(r * 0.94, z + len), ring(r, z + 0.02), ring(r, z + 0.004), ring(r * 0.965, z), ring(r * 0.87, z + 0.006), ring(r * 0.85, z + 0.03)], true), style); put(sheet([ring(r * 0.85, z + 0.03), ring(r * 0.82, z + len * 0.8), ring(0, z + len * 0.8)], true), PIT);
 };
 /** A wing section swept across the car: `span` wide, `chord` deep, drooping and narrowing towards the tips. */
 const foil = (o, span, chord, th, y, z, tilt, droop, style, sweep = 0) => {
-  const pr = o.full ? [[0.5, 0], [0.42, 0.35], [0.2, 0.62], [-0.1, 0.55], [-0.4, 0.2], [-0.5, 0.06], [-0.5, -0.04], [-0.3, -0.12], [0, -0.32], [0.3, -0.36], [0.45, -0.2], [0.5, 0]] : [[0.5, 0], [0.1, 0.6], [-0.5, 0.05], [0, -0.32], [0.5, 0]], n = o.full ? 16 : 6, C = Math.cos(tilt), S = Math.sin(tilt);
+  const pr = o.full ? [[0.5, 0], [0.42, 0.35], [0.2, 0.62], [-0.1, 0.55], [-0.4, 0.2], [-0.5, 0.06], [-0.5, -0.04], [-0.3, -0.12], [0, -0.32], [0.3, -0.36], [0.45, -0.2], [0.5, 0]] : [[0.5, 0], [0.1, 0.6], [-0.5, 0.05], [0, -0.32], [0.5, 0]], n = o.full ? 12 : 6, C = Math.cos(tilt), S = Math.sin(tilt);
   const rows = Array.from({ length: n + 1 }, (_, i) => { const u = i / n * 2 - 1, k = chord * (1 - 0.14 * u ** 4); return pr.map(([a, b]) => { const cz = a * k, cy = b * th; return [u * span / 2, y + cy * C + cz * S * -1 - droop * u * u, z + cy * S + cz * C + sweep * u * u]; }); });
   const s = sheet(rows, true); for (const [r, d] of [[rows[0], -1], [rows[n], 1]]) for (let i = 1; i < r.length - 1; i++) { const q = [r[0], r[i], r[i + 1]].map(p => [...p, d, 0, 0, 0, 0]); d < 0 ? s.tri(q[0], q[1], q[2]) : s.tri(q[0], q[2], q[1]); } o.put(s, style);
 };
 const mirrors = (o, y, z, out, style = GLOSS) => { for (const sd of [-1, 1]) o.part(sd < 0 ? 'mirrorR' : 'mirrorL', () => {
-  const g = new THREE.SphereGeometry(1, o.full ? 16 : 7, o.full ? 10 : 5), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), v = P.getY(i), w = P.getZ(i), sq = t => Math.sign(t) * Math.abs(t) ** 0.72; P.setXYZ(i, sq(x) * 0.092, sq(v) * 0.050 * (1 - 0.18 * x * sd), (w < -0.35 ? -0.35 : w) * 0.095); } g.computeVertexNormals(); g.rotateY(-sd * 0.16); g.translate(sd * out, y, z); o.put(skinOf(g), style);
+  const g = new THREE.SphereGeometry(1, o.full ? 12 : 7, o.full ? 8 : 5), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), v = P.getY(i), w = P.getZ(i), sq = t => Math.sign(t) * Math.abs(t) ** 0.72; P.setXYZ(i, sq(x) * 0.092, sq(v) * 0.050 * (1 - 0.18 * x * sd), (w < -0.35 ? -0.35 : w) * 0.095); } g.computeVertexNormals(); g.rotateY(-sd * 0.16); g.translate(sd * out, y, z); o.put(skinOf(g), style);
   if (o.full) { const m = new THREE.PlaneGeometry(0.135, 0.062); m.rotateY(Math.PI - sd * 0.16); m.translate(sd * out, y, z - 0.036); o.put(skinOf(m), { c: '#9aa3ad', r: 0.04, m: 1 }); }
   const a = new THREE.BoxGeometry(0.15, 0.018, 0.05); a.rotateZ(sd * 0.32); a.translate(sd * (out - 0.115), y - 0.058, z + 0.012); o.put(skinOf(a), DARK); }); };
 /** Splitter under the nose, skirts along the sill and upright fins under the tail. */
@@ -63,8 +63,8 @@ export const DETAILS = {
   /* Corso: a grand tourer. One blade of light in a slot under a ducktail, a round-shouldered dark bumper below. */
   corso(o) {
     const { press, path, span, led, tail, front, full, h, part, c, N, E, both, put, bar } = o;
-    press(tail(sdPoly([[-0.3, 0.788], [-0.3, 0.704], [0.55, 0.704], [0.92, 0.722], [1.22, 0.772], [1.22, 0.786], [0.8, 0.793]], 0.012)), 0.042, GLOSS);
-    led(span(path(0, 1.16, t => lerp(0.762, 0.774, t ** 2), N(24), 0.034)), 0.010, LAMP.tail, 0.020); led(path(0.44, 1.02, t => lerp(0.727, 0.752, t ** 1.6), N(14), 0.034), 0.016, LAMP.stop, 0.016); led(path(0.44, 0.452, 0.745, 1, 0.034), 0.05, LAMP.tail, 0.02);
+    press(tail(sdPoly([[0.33, 0.752], [0.42, 0.708], [0.62, 0.702], [0.94, 0.722], [1.24, 0.778], [1.22, 0.792], [0.8, 0.796], [0.36, 0.782]], 0.010)), 0.042, GLOSS);
+    led(path(0.39, 1.17, t => lerp(0.764, 0.780, t ** 2), N(18), 0.032), 0.013, LAMP.tail, 0.020); led(path(0.46, 1.02, t => lerp(0.728, 0.754, t ** 1.6), N(12), 0.034), 0.017, LAMP.stop, 0.016); led(path(0.385, 0.45, t => lerp(0.762, 0.727, t), 2, 0.032), 0.013, LAMP.tail, 0.020);
     press(tail((u, y) => sdBox(u, y - 0.575 + 0.004, 0.275, 0.058, 0.012)), 0.03, DARK, { skin: true }); o.plate(0.571, 0.03);
     const B = sdPoly([[-0.3, 0.10], [-0.3, 0.445], [0.40, 0.445], [0.62, 0.475], [1.02, 0.50], [1.28, 0.40], [1.34, 0.10]], 0.03); press(tail(B), 0.018, DARK);
     press(tail(sdPoly([[0.80, 0.425], [0.98, 0.465], [1.08, 0.45], [1.02, 0.37], [0.86, 0.36]], 0.014)), 0.04, PIT); led(path(0.70, 0.90, t => lerp(0.488, 0.500, t), 4, 0.012), 0.008, LAMP.tail, 0.006);

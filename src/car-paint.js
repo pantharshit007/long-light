@@ -62,7 +62,7 @@ export function livery(F, A, l) {
   const low3 = tailY - 0.05;
   const PAT = [
     { side(v) { band(c2, d.doors[0] - 0.6, d.doors[1] + 0.9, z => sill(z) + 0.085, z => sill(z) + 0.125); band(c2, d.doors[0] - 0.6, d.doors[1] + 0.9, z => sill(z) + 0.142, z => sill(z) + 0.15); disc(v); },
-      top() { rect(c2, -9, 0.075, 9, 0.255); rect(c2, -9, 0.283, 9, 0.30); }, end() { rect(c2, 0.075, 0, 0.255, 2); rect(c2, 0.283, 0, 0.30, 2); } },
+      top() { rect(c2, -9, 0.026, 9, 0.185); }, end() { rect(c2, 0.026, 0, 0.185, 2); } },
     { side(v) { const y = rise; band(c3, -h - 1, h + 1, () => 0, y); band(c2, -h - 1, h + 1, y, z => y(z) + 0.034); band(c2, -h - 1, h + 1, z => y(z) + 0.052, z => y(z) + 0.061); number(g, v, nx, ny, 0.40, l.num, c2, 0.14); },
       top() { rect(c2, -9, 0.33, 9, 0.44); rect(c2, -9, 0.46, 9, 0.472); }, end(v) { const y = rise(v.id === 'tail' ? -h + 0.25 : h - 0.25); rect(c3, -1, 0, 2, y); rect(c2, -1, y, 2, y + 0.022); rect(c2, 0.33, y, 0.44, 2); rect(c2, 0.46, y, 0.472, 2); } },
     { side(v) { const s = (col, z, w) => fill(col, [[z, 0], [z + w, 0], [z + w - 0.62, 1.4], [z - 0.62, 1.4]]); s(c2, -0.72, 0.46); s(c3, -0.20, 0.13); s(c3, -0.02, 0.045); fill(c2, [[h - 0.62, 0], [h - 0.30, 1.4], [h + 1, 1.4], [h + 1, 0]]); number(g, v, nx + 0.02, ny, 0.38, l.num, c2, 0.2); },

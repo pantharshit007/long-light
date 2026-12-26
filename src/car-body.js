@@ -140,19 +140,19 @@ export function buildCar(c, q, atlasUV) {
 
   /* ---- the sheet ---- */
   const S = []; const run = (a, b, n, e = x => x) => { for (let i = 0; i < n; i++) S.push(lerp(a, b, e(i / n))); };
-  const [nt, ns, nn] = [[22, 44, 20], [10, 18, 9], [5, 9, 5]][q]; run(0, 1, nt); run(1, 2, ns); run(2, 3, nn); S.push(3);
-  const lines = []; for (let k = 0; k < K; k++) { lines.push(k); if (full && k < K - 1 && ![0, 6, 7].includes(k)) lines.push(k + 0.5); }
+  const [nt, ns, nn] = [[16, 32, 14], [10, 18, 9], [5, 9, 5]][q]; run(0, 1, nt); run(1, 2, ns); run(2, 3, nn); S.push(3);
+  const lines = []; for (let k = 0; k < K; k++) { lines.push(k); if (full && k < K - 1 && [2, 3, 4, 8, 9].includes(k)) lines.push(k + 0.5); }
   /* between two lines the panel bows a little instead of running straight */
   const bow = (s, k) => { const i = Math.floor(k); if (k === i) return at(s, k); const p = at(s, k), a = at(s, Math.max(0, i - 1)), b = at(s, i), e = at(s, i + 1), f = at(s, Math.min(K - 1, i + 2)); return i === 0 || i >= K - 2 ? p : p.map((v, j) => v + (b[j] + e[j] - a[j] - f[j]) * 0.045); };
   const use = far ? [0, 2, 4, 6, 8, 10, 11] : q === 1 ? lines.filter(k => ![1, 7].includes(k)) : lines;
   let body = sheet(use.map(k => S.map(s => [...bow(s, k), s, k])), true, 0);
-  const cols = [[1, 0.955, 0.9, 0.82, 0.74, 0.66, 0.6, 0.55, 0.5, 0.44, 0.38, 0.25, 0.12, 0], [1, 0.9, 0.76, 0.6, 0.5, 0.4, 0.2, 0], [1, 0.7, 0.4, 0]][q], cb = d.cab;
+  const cols = [[1, 0.95, 0.87, 0.77, 0.67, 0.57, 0.50, 0.42, 0.22, 0], [1, 0.9, 0.76, 0.6, 0.5, 0.4, 0.2, 0], [1, 0.7, 0.4, 0]][q], cb = d.cab;
   let top = sheet(cols.map(t => S.map(s => { const p = at(s, K - 1), x = p[0] * t; return [x, deck(x, p[2]), p[2], s, K + 1 - t]; })), true, 0);
   if (!far) top = top.keep((x, y, z) => !(Math.abs(x) < cb.low * 0.78 && z < cb.front - 0.42 && z > cb.rear + 0.28)); // hidden under the cabin
 
   /* ---- wheel arches ---- */
   const wheelCut = p => p[0] < 0.4 ? 1 : Math.min(...[wz, -wz].map(w => Math.hypot(p[2] - w, p[1] - c.R) - Ra)); let r = cut(body, wheelCut); body = r.out;
-  if (!far) { paint.push([hem(r.edge, full ? [[0, 0, 0, 1], [-0.004, 0.006, 0.2, 1], [0.004, 0.009, 0.75, 0.7], [0.011, 0.003, 1, 0], [0.012, -0.05, 1, 0]] : fold(0.05)).both(), {}]); }
+  if (!far) { paint.push([hem(r.edge, full ? [[0, 0, 0, 1], [-0.002, 0.007, 0.4, 1], [0.010, 0.004, 1, 0.1], [0.012, -0.05, 1, 0]] : fold(0.05)).both(), {}]); }
   for (const w of [wz, -wz]) { // the liner
     const n = far ? 6 : full ? 16 : 10, x1 = F.wide(w) - 0.02, x0 = x1 - 0.32, ring = Array.from({ length: n + 1 }, (_, i) => { const a = -0.45 + (Math.PI + 0.9) * i / n; return [w + Math.cos(a) * (Ra + 0.012), c.R + Math.sin(a) * (Ra + 0.012)]; });
     const under = x => ring.map(([z, y]) => [x, Math.min(y, deck(x, z) - 0.02), z]); both(sheet([under(x1), under(x0)], true), PIT); both(sheet([under(x0), ring.map(() => [x0, c.R, w])], true), PIT);
@@ -165,7 +165,7 @@ export function buildCar(c, q, atlasUV) {
   /** A thin dark line on the skin, where two panels meet, for cars that carry no painted picture. */
   const engrave = f => { if (q < 2) both(ribbon(body, f), PIT); };
   /** A frame that stands proud along an edge. */
-  const trimLine = (edge, w, o, up = 0.004) => { if (full) both(hem(edge, [[-w, 0, -0.4, 1], [-w * 0.8, up, -0.2, 1], [0, up, 0.3, 1], [w * 0.25, -0.006, 1, 0.3]]), o); };
+  const trimLine = (edge, w, o, up = 0.004) => { if (full) both(hem(edge, [[-w, 0, -0.6, 1], [-w * 0.4, up, 0, 1], [w * 0.25, -0.006, 1, 0.3]]), o); };
   /** Points along the skin from `u0` to `u1` metres round the corner, at a height that may change on the way. */
   const path = (u0, u1, y, n, sink = 0, nose = false) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, q = skin(sAt(lerp(u0, u1, t), nose), typeof y === 'function' ? y(t) : y); const l = Math.hypot(q.n[0], q.n[2]) || 1, m = [q.n[0] / l, 0, q.n[2] / l]; return { p: q.p.map((v, j) => v - m[j] * sink), n: m }; }); // lamps stand upright however the metal leans
   /** Mirror a path so a bar can run right across the car. */
@@ -182,10 +182,10 @@ export function buildCar(c, q, atlasUV) {
   function plate(y, depth) { if (!full) return; const a = skin(0, y - 0.05).p, b = skin(0, y + 0.05).p, out = Math.min(...[-0.05, -0.03, -0.01, 0.01, 0.03, 0.05].map(d => skin(0, y + d).p[2] - lerp(a[2], b[2], (d + 0.05) / 0.1))), g = new THREE.PlaneGeometry(0.44, 0.105); g.rotateY(Math.PI); g.rotateX(Math.atan2(b[2] - a[2], b[1] - a[1])); g.translate(0, y, (a[2] + b[2]) / 2 + out + depth - 0.008); const s = skinOf(g); s.v.forEach((v, i) => { if (i % 8 === 0) { s.v[i + 6] = (0.22 - v) / 0.44 * 0.215; } }); const Y = s.v.filter((_, i) => i % 8 === 1), lo = Math.min(...Y), hi = Math.max(...Y); for (let i = 0; i < s.v.length; i += 8) s.v[i + 7] = (s.v[i + 1] - lo) / (hi - lo) * 0.0508; paint.push([s, { plate: true }]); }
 
   /* ---- cabin ---- */
-  const m = [[12, 14, 14], [6, 6, 7], [3, 3, 3]][q], cs = []; for (let i = 0; i < m[0]; i++) cs.push(i / m[0]); for (let i = 0; i < m[1]; i++) cs.push(1 + i / m[1]); for (let i = 0; i <= m[2]; i++) cs.push(2 + i / m[2]);
-  const V = [[0, 0.06, 0.14, 0.24, 0.35, 0.46, 0.57, 0.67, 0.76, 0.84, 0.9, 0.95, 0.98, 1], [0, 0.15, 0.35, 0.55, 0.75, 0.9, 1], [0, 0.35, 0.75, 1]][q];
+  const m = [[10, 11, 11], [6, 6, 7], [3, 3, 3]][q], cs = []; for (let i = 0; i < m[0]; i++) cs.push(i / m[0]); for (let i = 0; i < m[1]; i++) cs.push(1 + i / m[1]); for (let i = 0; i <= m[2]; i++) cs.push(2 + i / m[2]);
+  const V = [[0, 0.08, 0.2, 0.34, 0.5, 0.65, 0.78, 0.88, 0.95, 1], [0, 0.15, 0.35, 0.55, 0.75, 0.9, 1], [0, 0.35, 0.75, 1]][q];
   const ring = V.map(v => cs.map(s => [...cabin(s, v), s, v])); let shell = sheet(ring, true, 0);
-  const last = ring.at(-1), rc = [[1, 0.94, 0.85, 0.7, 0.5, 0.25, 0], [1, 0.8, 0.4, 0], [1, 0.5, 0]][q], z0 = last[0][2], z1 = last.at(-1)[2];
+  const last = ring.at(-1), rc = [[1, 0.9, 0.72, 0.4, 0], [1, 0.8, 0.4, 0], [1, 0.5, 0]][q], z0 = last[0][2], z1 = last.at(-1)[2];
   const lid = sheet(rc.map(t => last.map(p => [p[0] * t, p[1] + (cb.dome + cb.fall * 0.5) * (1 - t * t) * (1 - clamp((p[2] - z0) / (z1 - z0) * 2 - 1, -1, 1) ** 2), p[2], 0, 2])), true, 0);
   /* the windows: one behind, one in front, and one along each side */
   const { yTop, ends } = F, zMid = (cb.front + cb.rear) / 2, H = 0.4, [g0, g1, gm] = d.rearGlass, sideF = sdPoly(d.glass.map(([z, v]) => [z, v * H]), 0.03);
@@ -196,7 +196,7 @@ export function buildCar(c, q, atlasUV) {
   if (far) { const w = cut(shell, p => Math.min(winBack(p), winFront(p), winSide(p))); shell = w.out; glass.push([w.in.both(), GLASS]); }
   else for (const [f, name] of [[winBack, 'back'], [winFront, 'front'], [winSide, 'side']]) {
     const w = cut(shell, f); shell = w.out; glass.push([w.in.moved(full ? 0.006 : 0).both(), GLASS]);
-    if (full) into.push([hem(w.edge, [[0, 0, 0.3, 1], [0.003, -0.003, 1, 0.5], [0.004, -0.004, 0, 1], [0.013, -0.0045, 0, 1]]).both(), GLOSS]);
+    if (full) into.push([hem(w.edge, [[0, 0, 0.3, 1], [0.004, -0.004, 0, 1], [0.013, -0.0045, 0, 1]]).both(), GLOSS]);
     if (name === 'side' && (id === 'corso' || id === 'bruto')) trimLine(w.edge, 0.011, id === 'corso' ? CHROME : GLOSS);
   }
   if (full && d.pillar != null) { const p = [0.1, 0.3, 0.5, 0.7, 0.86].map(v => { const s = 1 + clamp((d.pillar - cabin(1, v)[2]) / (cabin(2, v)[2] - cabin(1, v)[2])), a = cabin(s, v), b = cabin(s, v + 0.03), u = [b[0] - a[0], b[1] - a[1], 0], l = Math.hypot(...u); return { p: a, n: [u[1] / l, -u[0] / l, 0] }; }); both(bar(p, 0.075, 0.003), GLOSS); }
@@ -207,7 +207,7 @@ export function buildCar(c, q, atlasUV) {
   { const pts = S.filter((_, i) => i % (far ? 2 : full ? 3 : 2) === 0 || i === S.length - 1).map(s => at(s, 0)); both(sheet([pts.map(p => [p[0] - 0.005, p[1] + 0.004, p[2]]), pts.map(p => [0, p[1] + 0.004, p[2]])]), PIT); }
 
   /* ---- finish ---- */
-  const ao = occlusion(F, wheelCut), hung = PART_ORDER.flatMap(n => loose[n] || []);
+  const ao = atlasUV.ao ||= occlusion(F, wheelCut), hung = PART_ORDER.flatMap(n => loose[n] || []);
   const P = finish(paint, ao, atlasUV.body), G = finish(glass, ao, atlasUV.blank), T = finish([...trim, ...hung], ao, atlasUV.blank);
   let n = trim.reduce((a, [s]) => a + s.v.length / 8, 0); const whole = n, starts = {}; for (const name of PART_ORDER) { starts[name] = n; n += (loose[name] || []).reduce((a, [s]) => a + s.v.length / 8, 0); }
   return { F, P, G, T, whole, starts, end: n, E };
