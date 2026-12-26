@@ -2,9 +2,9 @@
     a desktop. `ratio` is pixels per CSS pixel and `cap` the most in the finished picture. The world itself is drawn at `render`
     of that size and the temporal upscaler in post.js fills in the rest. `budget` is how many milliseconds of the graphics chip a
     frame may take: well under what it could do, so a laptop stays cool. `soft` is the widest shadow edge in texels, `ao` and
-    `fog` are samples per pixel and `mirror` is the size of the reflection against the drawn world. Zero turns each one off. */
+    `fog` are samples per pixel and `mirror` is the size of the reflection against the drawn world. `still` stops the clouds. Zero turns each one off. */
 export const TIERS = {
-  low: { ratio: 1, cap: 1.3e6, render: 0.6, budget: 9, trees: 0.55, weather: 0.5, shadow: 1024, span: 34, floor: 0.7, soft: 0, ao: 0, fog: 0, mirror: 0 },
+  low: { ratio: 1, cap: 1.3e6, render: 0.6, budget: 9, trees: 0.55, weather: 0.5, shadow: 1024, span: 34, floor: 0.7, soft: 0, ao: 0, fog: 0, mirror: 0, still: true },
   phone: { mobile: true, ratio: 2, cap: 1.35e6, render: 0.68, budget: 9, trees: 0.8, weather: 0.7, shadow: 1024, span: 34, floor: 0.7, soft: 0, ao: 0, fog: 0, mirror: 0 },
   high: { ratio: 1.6, cap: 2.9e6, render: 0.64, budget: 9, trees: 1, weather: 1, shadow: 2048, span: 46, floor: 0.75, soft: 5, ao: 5, fog: 8, mirror: 0.55 },
 };
