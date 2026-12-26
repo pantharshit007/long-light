@@ -151,11 +151,11 @@ export const COURSES = [
     ],
     jumps: [[1.9, 2.2, 20], [13, 2, 20]],
     width: 7.4, shoulder: 2.2, barrier: 'snow', water: 16, bridges: [], gallery: [[13.2, 14.9], [22.6, 23.6]],
-    sun: { az: 300, el: 34, color: '#bcd0f6', power: 1.05 }, moon: true, lamps: true, beams: true,
-    sky: { zenith: '#030b20', mid: '#0a2446', horizon: '#1e4a66', glow: '#2f6f8a', k: [3.2, 1.2], cloudLit: '#29506e', cloudShade: '#0c1c33', stars: 1, aurora: 1,
+    sun: { az: 300, el: 34, color: '#d2dcf2', power: 1.75 }, moon: true, lamps: true, beams: true,
+    sky: { zenith: '#030b20', mid: '#0c2342', horizon: '#26485e', glow: '#2f6f8a', k: [3.2, 1.2], cloudLit: '#29506e', cloudShade: '#0c1c33', stars: 1, aurora: 1,
       clouds: { at: [0.8, 0.4], base: 2300, top: 2620, cover: 0.44, size: 2300, cell: 16000, dens: 0.016, tower: 0.3, ragged: 1, high: 0.45, stretch: 3, turn: 15, lit: 2.4, iceLit: 1.4, far: 26000, wind: 10 } },
-    hemi: ['#587390', '#343d4c', 1.1], fog: [0.0013, 28, 0.03, 0.0012], shafts: 0.0, exposure: 1.3,
-    grade: { lift: '#061a30', liftAmt: 0.022, gain: '#f8fcff', sat: 1.04, contrast: 1.07 },
+    hemi: ['#667488', '#434a56', 1.12], fog: [0.0013, 28, 0.03, 0.0012], shafts: 0.0, exposure: 1.3,
+    grade: { lift: '#0a1626', liftAmt: 0.018, gain: '#fffdf9', sat: 0.98, contrast: 1.08 },
     weather: { type: 'snow', count: 1500 },
     height(x, z, d, ry, n) {
       const lakeD = Math.hypot((x + 170) / 1.2, z - 170);
