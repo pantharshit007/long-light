@@ -24,7 +24,7 @@ const LOOK = `vec4 wear; vec3 pore; vec2 lean = vec2(0.); vec3 glow = vec3(0.); 
   vec3 dx = dFdx(vWPos), dy = dFdy(vWPos), fn = cross(dx, dy), a = abs(fn); vec2 sx = dFdx(vS), sy = dFdy(vS); px = length(sx) + length(sy); gk = smoothstep(75., 8., length(vWPos - cameraPosition));
   bool up = a.y > max(a.x, a.z), sideways = a.x > a.z; vec2 u = up ? vWPos.xz : sideways ? vWPos.zy : vWPos.xy; vec4 d = vec4(dFdx(u), dFdy(u)); float ly = vK == ${K.SNOW} ? 6. : vK == ${K.TAR} ? ${ASPHALT}. : vK == ${K.OLD} || vK == ${K.RUBBLE} || vK == ${K.COPE} ? 4. : 3.;
   vec4 big = scan(u.yx, ly, d.yxwz, .09); wear = big; if (gk > 0.) { wear = scan(u, ly, d, .42); wear.r = mix(big.r, wear.r*.7 + big.r*.3, gk); } vec2 l = (wear.gb - .5)*gk; pore = (up ? vec3(l.x, 0., l.y) : sideways ? vec3(0., l.y, l.x) : vec3(l.x, l.y, 0.))*.5;
-  vec3 c = vC; vec4 n1 = nz(vS*.045 + .1), n2 = nz(vS*.31); float foot = 0.;
+  vec3 c = vC; vec4 n1 = nz(vS*.045 + .1), n2 = vK == ${K.CONCRETE} || vK == ${K.LINING} || vK == ${K.TAR} || vK == ${K.SNOW} ? n1.gbar : nz(vS*.31); float foot = 0.;
   if (vK == ${K.PLASTER}) { // limewash: clouds of old repairs, rain stains running down, and stone showing where a patch has dropped off
     float run = nz(vec2(vS.x*.19, vS.y*.012)).g*.6 + nz(vec2(vS.x*.045, vS.y*.02)).r*.4, off = smoothstep(.60, .68, n1.a*.62 + n2.r*.30 + .12*smoothstep(1.4, 0., vS.y)) ; c *= (.80 + .34*n1.r)*(.88 + .26*wear.r)*(1. - .30*smoothstep(.48, .74, run)*smoothstep(-.5, 2.5, vS.y)); c = mix(c, vC*vec3(.60, .52, .44)*(.55 + .8*wear.r), off*.85); foot = 1.; pore *= .5; }
   else if (vK == ${K.TILE}) { // half-round clay tiles in overlapping rows
@@ -45,7 +45,7 @@ const LOOK = `vec4 wear; vec3 pore; vec2 lean = vec2(0.); vec3 glow = vec3(0.); 
     if (vK == ${K.GLASS}) { c = mix(vec3(.018, .022, .026)*(.6 + 1.2*n1.r), frame, bar); c = mix(c, vec3(.32, .29, .24)*.5, (1. - bar)*step(.62, one)*.7); shiny = mix(.09, .8, bar); }
     else { float in1 = paper ? .75 + .25*n1.r : .45 + .75*smoothstep(1.3, .1, length(vec2(fract(one*7.)*1.4 + .3, 1.1) - vS*.7)); glow = vec3(1., .56, .22)*in1*(1. - bar)*(paper ? .9 : 1.5)*uShine.x; c = mix(vec3(.3, .22, .14), frame, bar); shiny = .7; } }
   else if (vK == ${K.CONCRETE} || vK == ${K.LINING}) { // cast in panels, with tie holes, a weathered face and rain marks
-    vec2 q = vS/vec2(2.7, 1.35), f = (fract(q) - .5)*vec2(2.7, 1.35), i = floor(q); float show = smoothstep(.16, .03, px), j = max(soft(abs(f.x) - 1.35, .008, .010 + px), soft(abs(f.y) - .675, .006, .010 + px)), hole = smoothstep(.034 + px, .026, length(abs(f) - vec2(.75, .36))); float run = nz(vec2(vS.x*.42, vS.y*.022)).a, run2 = nz(vec2(vS.x*1.9, vS.y*.05)).g;
+    vec2 q = vS/vec2(2.7, 1.35), f = (fract(q) - .5)*vec2(2.7, 1.35), i = floor(q); float show = smoothstep(.16, .03, px), j = max(soft(abs(f.x) - 1.35, .008, .010 + px), soft(abs(f.y) - .675, .006, .010 + px)), hole = smoothstep(.034 + px, .026, length(abs(f) - vec2(.75, .36))); float run = nz(vec2(vS.x*.42, vS.y*.022)).a, run2 = n1.g;
     c *= (.90 + .16*mix(.5, hs(i), show))*(1. - (j*.42 + hole*.35)*show)*(.66 + .60*wear.r)*(.80 + .4*n1.r)*(1. - (up ? .12 : .42)*smoothstep(.50, .74, run*.7 + run2*.3)); foot = 1.; shiny = .9;
     if (vK == ${K.LINING}) { glow = c*vec3(1., .70, .42)*(.72 + .28*cos(vS.x*.785))*.55; foot = 0.; } } // the lamps of a tunnel or gallery wash its walls
   else if (vK == ${K.SNOW}) { c *= .80 + .26*wear.r + .10*n1.r; pore *= 1.3; shiny = .72; }
