@@ -246,7 +246,7 @@ export class Lan {
     const now = performance.now();
     const input = g.input.playing ? g.input.read({}) : {};
     const encoded = JSON.stringify(input);
-    if (input.boostPresses || this.sent !== encoded || now - this.sentAt > 150) {
+    if (input.brakeTap || input.boostPresses || this.sent !== encoded || now - this.sentAt > 150) {
       this.send('input', input);
       this.sent = encoded;
       this.sentAt = now;

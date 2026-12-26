@@ -78,7 +78,7 @@ export function buildRoad(course, t, terrain) {
       float wear = .55 + .45*smoothstep(.3, .55, n2 + n1*.3);
       float edge = band(ax, uW - .45, .09); float P = uLen/floor(uLen/12.); float dash = smoothstep(.02, .0, abs(fract(s/P) - .5) - .22);
       float center = band(ax, 0., .08)*dash; tar = mix(tar, uEdge, edge*wear*.9); tar = mix(tar, uMidC, center*wear*.85);
-      float kIn = smoothstep(.55, .8, abs(inf.y)); float kb = smoothstep(uW - .1, uW, ax)*smoothstep(uW + 1.05, uW + .95, ax)*kIn;
+      float kIn = smoothstep(.24, .43, abs(inf.y)); float kb = smoothstep(uW - .1, uW, ax)*smoothstep(uW + 1.05, uW + .95, ax)*kIn;
       vec3 kerb = mix(uKA, uKB, smoothstep(-.02, .02, sin(s*2.1)/max(px*3., 1.)))*(.7 + .3*n2);
       float off = smoothstep(uW - .15, uW + .35, ax + (n2 - .5)*.7);
       float drift = clamp(uRd.x*(smoothstep(uW*.35, uW, ax + (n1 - .5)*4.)*smoothstep(.46, .66, n2*.55 + n1*.5) + off*.35), 0., 1.);
@@ -88,6 +88,10 @@ export function buildRoad(course, t, terrain) {
         vec3 snow = uDrift*(.62 + .32*n1 + .12*fine); col = mix(col, snow, pack*.93); col = mix(col, uEdge, edge*.55*(1. - inf.z*.3)); rgh = mix(.38, .82, pack); drift *= 1. - inf.z*.8; }
       col = mix(col, mix(dirt, uDrift*(.6 + .5*n2), .35 + .4*uRd.w), max(drift*(1. - edge*.4), off*(1. - inf.w)));
       col = mix(col, kerb, kb);
+      // Paired tyre lines in corners, with gaps where the rubber wears thin.
+      float tyre = band(abs(x - inf.x + (n3 - .5)*.6), .84, .17);
+      col *= 1. - tyre*kIn*wear*.24*(1. - uRd.w);
+      ${course.tunnel ? 'col *= 1. - inf.z*.46;' : ''}
       float chk = step(abs(mod(s + 2., uLen) - 2.), 1.6)*step(ax, uW - .1);
       if (chk > .5) { vec2 cq = floor(vec2(x*1.25 + 40., s*1.25 + 40.)); col = mix(vec3(.03), vec3(.85), mod(cq.x + cq.y, 2.)); }
       float grd = mod(s - uLen, uLen) - uLen; float gs = -grd; if (gs > 3. && gs < 78.) { float gx = abs(ax - uW*.42); float slot = fract((gs - 4.)/9.); col = mix(col, uEdge, step(gx, 1.35)*step(slot, .025)*.9 + step(abs(gx - 1.3), .06)*step(slot, .22)*.9); }
@@ -107,7 +111,8 @@ export function buildRoad(course, t, terrain) {
     fOut: `if (uMirror.y > 0. && damp + film > 0.) { vec3 vd = normalize(cameraPosition - vWPos), wn = normalize((vec4(normal, 0.)*viewMatrix).xyz); float m = max(film, damp*.62), fr = .03 + .97*pow(1. - clamp(dot(vd, wn), 0., 1.), 5.);
       vec4 mr = mirrored(vWPos, wn.xz*.05, mix(.55, .03, film)); outgoingLight = mix(outgoingLight, mr.rgb, clamp(mr.a*fr*m*uMirror.y, 0., 1.)); }`,
     fNormal: 'normal = normalize((viewMatrix*vec4(bump(gN, vWPos, mix(.35, 1.8, off)*clamp(1. - px*.8, 0., 1.)*(1. - film)) + vec3(gr.r - .5, 0., gr.g - .5)*.34*gk*(1. - film*.97)*(1. - damp*.5), 0.)).xyz);',
-    fEmissive: `if (uRd.z > 0.) { float cell = s/uRd.z, side = mod(floor(cell), 2.)*2. - 1.; vec2 q = vec2(x - side*(uE - 2.), (fract(cell) - .5)*uRd.z);
+    fEmissive: `${course.tunnel ? 'totalEmissiveRadiance += inf.z*vec3(1., .52, .16)*(.05 + .04*cos(s*.785))*smoothstep(1., uW, ax);' : ''}
+      if (uRd.z > 0.) { float cell = s/uRd.z, side = mod(floor(cell), 2.)*2. - 1.; vec2 q = vec2(x - side*(uE - 2.), (fract(cell) - .5)*uRd.z);
         float pool = exp(-dot(q, q)*.0085) + inf.z*.55*(.7 + .3*cos(s*1.047)); totalEmissiveRadiance += diffuseColor.rgb*vec3(1., .62, .28)*pool*.5; }${course.dark ? `
       totalEmissiveRadiance += (uEdge*edge + uMidC*center)*wear*beamAt(vWPos)*.5*exp(-length(vWPos - uBeamP.xyz)*.011); // painted lines have glass beads in them` : ''}`,
   });
@@ -144,17 +149,33 @@ export function buildRoad(course, t, terrain) {
     group.add(...instanced(merge([cyl(0.05, 0.05, 2.1, 6, '#e8552a', 0, 0.95, 0), cyl(0.055, 0.055, 0.22, 6, '#ffffff', 0, 1.55, 0), box(0.07, 0.16, 0.07, new THREE.Color(5, 1.6, 0.4), 0.02, 1.86, 0)]), solid, each(16, 0.5), true, 4));
   }
 
-  /* chevrons on the outside of tight bends */
-  const arrow = dir => canvasTex(256, 128, (c, w, h) => {
-    c.fillStyle = '#17131a'; c.fillRect(0, 0, w, h); c.fillStyle = course.id === 'noon' ? '#ffd23f' : '#fff6ea'; if (dir < 0) { c.translate(w, 0); c.scale(-1, 1); }
-    for (let i = 0; i < 2; i++) { const x = 40 + i * 96; c.beginPath(); c.moveTo(x, 14); c.lineTo(x + 40, 14); c.lineTo(x + 86, 64); c.lineTo(x + 40, 114); c.lineTo(x, 114); c.lineTo(x + 46, 64); c.fill(); }
-  });
+  // Bank-side guide boards. A row starts before the apex and faces the
+  // approach. Leave actual turn-offs open, including on reversed days.
   for (const dir of [-1, 1]) {
-    const list = []; let last = -99;
-    for (let i = 0; i < t.N; i++) if (t.k[i] * dir > 0.0125 && i - last > 7 && !t.gallery[i] && !t.gap(i, -dir)) { last = i; const p = t.pos(i, -dir * (E + 1.1), {}); list.push([p.px, p.py + 1.55, p.pz, p.yaw + Math.PI - dir * 0.35, 1]); }
+    const list = [];
+    for (let i = 0; i < t.N; i++) {
+      const severity = Math.max(t.k[i] * dir, t.k[(i + 8) % t.N] * dir);
+      if (severity < 0.008 || t.gallery[i] || t.gap(i, -dir) || t.gap(i + 2, -dir)) continue;
+      const p = t.pos(i, -dir * (E + 0.88), {});
+      list.push([p.px, p.py + 2.05, p.pz, p.yaw + Math.PI + dir * 0.62, 1]);
+      i += severity > 0.012 ? 4 : 7;
+    }
     if (!list.length) continue;
-    const tex = arrow(dir), sm = atmos(new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: course.beams ? 0.8 : 0.12, roughness: 0.6 }), { key: 'chev' + !!course.dark, fEmissive: course.dark ? RETRO : '' });
-    group.add(...instanced(new THREE.BoxGeometry(1.9, 0.95, 0.07), sm, list)); group.add(...instanced(box(0.09, 1.6, 0.09, '#5a5457', 0, -1.1, -0.06), solid, list));
+    const tex = canvasTex(512, 256, (c, w, h) => {
+      if (dir < 0) { c.translate(w, 0); c.scale(-1, 1); }
+      c.fillStyle = '#071624'; c.fillRect(0, 0, w, h);
+      const light = c.createLinearGradient(0, 16, 0, 240);
+      light.addColorStop(0, '#109ce5'); light.addColorStop(0.48, '#7cffff'); light.addColorStop(1, '#05a7cd');
+      c.strokeStyle = '#cbffff'; c.lineWidth = 6; c.fillStyle = light;
+      for (const x of [30, 252]) {
+        c.beginPath(); c.moveTo(x, 22); c.lineTo(x + 100, 22); c.lineTo(x + 212, 128);
+        c.lineTo(x + 100, 234); c.lineTo(x, 234); c.lineTo(x + 110, 128); c.closePath();
+        c.fill(); c.stroke();
+      }
+    });
+    const sm = atmos(new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#fff', emissiveIntensity: course.beams ? 0.95 : 1.45, roughness: 0.6 }), { key: 'chev' + !!course.dark, fEmissive: course.dark ? RETRO : '' });
+    group.add(...instanced(new THREE.BoxGeometry(3.2, 1.6, 0.1), sm, list));
+    group.add(...instanced(merge([-1, 1].map(side => box(0.12, 2.1, 0.12, '#3b4250', side, -1.66, -0.12))), solid, list));
   }
 
   /* bridge: deck sides, arches and piers down to the sea bed */
@@ -178,6 +199,10 @@ export function buildRoad(course, t, terrain) {
   /* avalanche galleries: open on the valley side, columns and warm strip lamps */
   for (let i = 0; i < t.N; i++) if (t.gallery[i] && !t.gallery[mod(i - 1, t.N)]) {
     let n = 0; while (t.gallery[(i + n) % t.N]) n++;
+    if (course.tunnel) {
+      group.add(tunnel(t, i, n, solid));
+      continue;
+    }
     const mid = (i + n / 2) | 0, L0 = t.pos(mid, -E - 25, {}), R0 = t.pos(mid, E + 25, {}), hill = terrain.at(L0.px, L0.pz) > terrain.at(R0.px, R0.pz) ? -1 : 1, H0 = 6.6;
     const roof = sweep(t, i, n, [[hill * (E + 5), -2], [hill * (E + 1.4), H0], [-hill * (E + 1.3), H0], [-hill * (E + 1.6), H0 + 0.1], [-hill * (E + 1.6), H0 + 0.9], [hill * (E + 9), H0 + 3.6], [hill * (E + 16), H0 + 1]], { flat: true });
     const g = [paint(roof, '#66707c', (x, y, z, k) => { const v = (Math.floor(k / 6) % 6); return v >= 4 ? new THREE.Color('#dce8f5') : v === 0 ? 0.6 : 1; })];
@@ -196,6 +221,70 @@ export function buildRoad(course, t, terrain) {
   }
   group.add(...gantry(course, t, solid));
   return group;
+}
+
+/** Follow the road's bank and grade throughout the bore. The two mouths
+    have the same trim, so the tunnel also reads well in the other direction. */
+function tunnel(t, start, n, solid) {
+  const E = t.edge + 1.5, parts = [];
+  const lining = [[E, -1], [E, 4.6], [E - 1.2, 6.8], [E - 4, 8.2],
+    [4, 8.8], [-4, 8.8], [4 - E, 8.2], [1.2 - E, 6.8], [-E, 4.6], [-E, -1]];
+  const strip = (section, color, offset = 0, length = n) => parts.push(paint(sweep(t, start + offset, length, section, { flat: true }), color));
+  strip(lining, '#3b4251');
+  const outside = lining.map(([x, y]) => [x * 1.14, y * 1.2]);
+  strip([...outside].reverse(), '#706e70');
+  // Join the two shells with solid portal rings.
+  for (const end of [0, n]) {
+    const p = t.pos(start + end, 0, {});
+    const trim = [];
+    for (const side of [-1, 1]) {
+      const x = side * (E + 0.85), y = -x * p.slope;
+      trim.push(box(2.5, 10, 3.4, '#655f61', x, y + 0.8),
+        box(2.9, 0.45, 3.8, '#bcb4a7', x, y + 5.7),
+        box(1.3, 4.7, 3.55, '#191c29', x, y + 2.65));
+      for (let j = 0; j < 5; j++) {
+        const stripe = box(1.15, 0.38, 3.6, '#ffb32e');
+        stripe.rotateZ(side * 0.43).translate(x, y + 1 + j * 0.83, 0);
+        trim.push(stripe);
+      }
+      // An illuminated down arrow over each lane at the portal.
+      const center = side * t.W * 0.5, top = 8.9 - center * p.slope;
+      trim.push(box(3.6, 1.75, 1.3, '#151d27', center, top, 0));
+      for (const arm of [-1, 1]) {
+        const bar = box(0.94, 0.28, 1.42, new THREE.Color(1.7, 7, 4));
+        bar.rotateZ(arm * 0.65).translate(center + arm * 0.35, top, 0);
+        trim.push(bar);
+      }
+    }
+    parts.push(merge(trim).rotateY(p.yaw).translate(p.x, p.y0, p.z));
+    for (let j = 1; j < lining.length; j++) {
+      const [a, b] = lining[j - 1], [x, y] = lining[j];
+      const points = [[a,b], [x,y], outside[j], outside[j - 1]];
+      const face = new THREE.BufferGeometry();
+      face.setAttribute('position', new THREE.Float32BufferAttribute(points.flatMap(([u,v]) =>
+        [p.x + p.rx*u, p.y0 + v + clamp(u, -t.edge - 1, t.edge + 1)*p.slope, p.z + p.rz*u]), 3));
+      face.setIndex(end ? [0,2,1,0,3,2] : [0,1,2,0,2,3]);
+      face.computeVertexNormals();
+      parts.push(paint(face, '#c4bbaa'));
+    }
+  }
+  for (const side of [-1, 1]) {
+    const rail = (shape, color, offset, count) => {
+      const profile = shape.map(([x,y]) => [(E - x) * side, y]);
+      strip(side > 0 ? profile : profile.reverse(), color, offset, count);
+    };
+    rail([[0.5, 5], [0.6, 5.15]], '#a09c92');
+    rail([[0.1, 1.4], [0.1, 1.58]], new THREE.Color(3, 0.6, 0.09));
+    rail([[0.1, 1.62], [0.1, 2.26]], '#c9ccd1');
+    for (let j = 0; j < n; j += 4) {
+      rail([[1.35, 6.78], [2.25, 7.23]], '#141a23', j, Math.min(3, n - j));
+      rail([[1.5, 6.8], [2.08, 7.08]], new THREE.Color(8, 5.1, 2.6), j, Math.min(2, n - j));
+      rail([[0.11, 2.3], [0.11, 4.6], [1.33, 6.71]], '#222734', j, 1);
+    }
+  }
+  const mesh = new THREE.Mesh(merge(parts), solid);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
 }
 
 const CD = { value: 0 };

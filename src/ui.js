@@ -129,12 +129,11 @@ export class UI {
     }
     this.set('#nitro', String(Math.round(at / 10) * 10), '--lit'); this.set('#nitro', (170 + at / 1.8).toFixed(0) + 'deg', '--at');
   }
-  drift(score, label, on) { $('#drift').classList.toggle('on', on); if (on) { this.set('#drift b', score); this.set('#drift span', label); } }
   flash(a) { const f = $('#flash'); f.style.transition = 'none'; f.style.opacity = a; void f.offsetWidth; f.style.transition = 'opacity .5s'; f.style.opacity = 0; }
   list(rows) { const key = rows.map(r => r.join()).join('|'); if (key === this.lk) return; this.lk = key; const o = $('#hList'); o.textContent = ''; for (const [p, n, g, me] of rows) o.append(el('li', { className: me ? 'me' : '' }, el('span', { textContent: p }), el('span', { textContent: n }), el('span', { textContent: g }))); }
   /* ---- minimap ---- */
   /** Draw the whole area once, from above: land, water and every road to scale. */
-  mapPrep(t, course, terrain) {
+  mapPrep(t, course, terrain, pickups) {
     let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < t.N; i++) { a = Math.min(a, t.x[i]); b = Math.max(b, t.x[i]); c = Math.min(c, t.z[i]); d = Math.max(d, t.z[i]); }
     const cv = $('#map canvas'), P = cv.width, size = Math.max(b - a, d - c) + 2 * EDGE, x0 = (a + b - size) / 2, z0 = (c + d - size) / 2, k = P / size, g = cv.getContext('2d'); this.m = { size, x0, z0 };
     const n = 256, land = document.createElement('canvas'), lg = (land.width = land.height = n, land.getContext('2d')), im = lg.createImageData(n, n), [lo, hi] = LAND[course.base || course.id], st = size / n;
@@ -148,6 +147,13 @@ export class UI {
     const main = line(t, 0, t.N - 1, true); ink(main, 27, '#120d18d9'); ink(main, 18, '#f6efe2');
     for (const r of t.routes) if (!r.trail) { const p = line(r, r.start, r.end); ink(p, 20, '#120d18d9'); ink(p, 12, '#ffc639'); }
     g.setLineDash([]); g.lineCap = 'butt'; for (const [o, col] of [[0, '#17121c'], [1, course.accent]]) { g.beginPath(); for (const s of [-1, 1]) { const x = (t.x[0] + t.tx[0] * o * 6 - x0) * k, y = (t.z[0] + t.tz[0] * o * 6 - z0) * k; g.lineTo(x + t.rx[0] * 15 * s * k, y + t.rz[0] * 15 * s * k); } g.lineWidth = 6 * k; g.strokeStyle = col; g.stroke(); }
+    // Use a separate pool so a row of bottles can never displace a car.
+    this.pins ||= Array.from({ length: 14 }, () => {
+      const pin = el('u');
+      $('#map .disc').append(pin);
+      return pin;
+    });
+    this.landmarks = [...t.hazards.items, ...pickups];
     this.dots ||= [...document.querySelectorAll('#map i')]; this.turn = null;
   }
   /** Your heading is always up. The picture is drawn once and only moves as a transform, so the map costs nothing to
@@ -159,6 +165,20 @@ export class UI {
       const dx = (o.x - me.x) * k, dz = (o.z - me.z) * k; let x = 50 + dx * cs - dz * sn, y = CY + dx * sn + dz * cs, out = Math.hypot(x - 50, y - 50); if (out > 46) { if (!pin) return; x = 50 + (x - 50) * 47 / out; y = 50 + (y - 50) * 47 / out; cls += ' far'; }
       const d = D[n++]; if (!d) return; if (d.className !== cls) d.className = cls; if (d.bg !== bg) d.style.background = d.bg = bg; d.style.transform = `translate(${x.toFixed(2)}cqw, ${y.toFixed(2)}cqw)`;
     };
+    let count = 0;
+    for (const p of this.landmarks) {
+      if (p.gone || count === this.pins.length) continue;
+      const dx = (p.x - me.x) * k, dz = (p.z - me.z) * k;
+      const x = 50 + dx * cs - dz * sn, y = CY + dx * sn + dz * cs;
+      if ((x - 50) ** 2 + (y - 50) ** 2 > 46 ** 2) continue;
+      const pin = this.pins[count++], kind = p.kind || (p.big ? 'gold' : 'blue');
+      if (pin.className !== kind) pin.className = kind;
+      pin.style.transform = `translate(${x.toFixed(2)}cqw, ${y.toFixed(2)}cqw) rotate(45deg)`;
+    }
+    while (count < this.pins.length) {
+      const pin = this.pins[count++];
+      if (pin.className) pin.className = '';
+    }
     if (ghost) dot(ghost, 'gh', ''); for (const o of cars) if (o !== me && !o.out && !o.left && !o.tossed) dot(o, near.includes(o) ? 'on near' : o.police ? 'on cop' : 'on', o.police ? '' : o.livery?.c[0] || '#fff', o.police); dot(me, 'me', ''); if (traffic) for (const v of traffic.list) if (!v.tossed) dot(v, 'on way', ''); while (n < D.length) { if (D[n].className) D[n].className = ''; n++; }
     $('#map > b').style.transform = `translate(${(50 + 41 * sn).toFixed(2)}cqw, ${(50 - 41 * cs).toFixed(2)}cqw) translate(-50%, -50%)`;
   }

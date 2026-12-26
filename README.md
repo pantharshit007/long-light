@@ -30,7 +30,7 @@ The computer runs the race clock, collisions, boost pickups and finish order. Th
 | Back on the road, menu | R, Esc | —, Menu |
 
 On phones and tablets the game is always landscape. It goes full screen and locks sideways where the browser allows it. Where it can't, such as on iPhone or with rotation lock on, the picture turns itself, so just hold the phone sideways. Only the LAN join form stays upright, for typing. Turn full screen off in Settings.
-The car accelerates automatically. Turn the steering wheel with your left thumb. It comes to your thumb if you land beside it. **Wheel sensitivity** in Settings sets how far you have to turn it. If you prefer buttons, set **Steer with** to Arrows for a left and a right arrow. The brake pedal and Boost are on the right.
+The car accelerates automatically. With your left thumb, turn the rim of the wheel or slide sideways from the hub. The wheel comes to your thumb if you land beside it. **Wheel sensitivity** in Settings sets how far you have to turn it. If you prefer buttons, set **Steer with** to Arrows for a left and a right arrow. The brake pedal and Boost are on the right.
 **Cornering help** in Settings leans the car into bends and eases it off walls. Turning it off doesn't change the wheel or the arrows.
 
 **Picture** in Settings picks the graphics. High adds soft sun shadows, ambient occlusion, sunlit mist and planar reflections on water and wet roads. Auto uses them on computers with four or more cores, drops them if the frame rate falls, and keeps phones on a lighter set.
@@ -48,6 +48,8 @@ A day sets:
 - **A goal**, such as three clean passes or a race without damage. Your progress shows next to the clock.
 
 On a computer the speed dial and boost bar are at the bottom right. On a phone the speed is at the top, over the boost bar, with the clock and your goal in small windows on either side and the map below the buttons. The arc around the map is your health, with the percentage in the dial at its end.
+
+Blue and gold diamonds on the map show available boost bottles. Turquoise markers show ramps and red diamonds warn of barrels and logs. Look for the bright double chevrons along the outside of a bend. Costa Lume, Redwall and Marea Keys also have lit tunnels.
 
 The brake pedal on a phone works like the down arrow: it stops the car, reverses it once it stands still, and drifts when you steer.
 
@@ -77,7 +79,9 @@ The plate under the clock always shows your task and how much of it is left. Its
 ## Finding speed
 
 - Accelerate in the last half-second before Go for a faster launch and a 20% refill.
-- Tap the brake while turning for a slide, hold for a tighter turn. Release the brake and tap boost to straighten up and accelerate out of a slide.
+- Tap the brake as you turn. Keep steering into the bend to drift. Hold the brake for a tighter line or to swing the tail into the next bend.
+- The counter measures your slide in metres or feet. Straighten the wheel, countersteer or tap Boost to exit. On a phone you can slide your thumb straight from the brake to Boost.
+- A clean exit after at least 18 m (59 ft) and 0.45 seconds gives a short burst of speed. The longer the drift, the bigger the burst, up to 105 m (344 ft).
 - Drift, slipstream, jump and make close, clean passes to charge boost. A clean pass adds 16%.
 - Rivals target the same canisters. Blue adds 12% and returns after 1.5 seconds. Gold fills the bar and returns after 14 seconds.
 - Start with two of four boost blocks. Tap once to boost until the charge runs out. Brake in a straight line to cancel early. A blue striped block shows the target for a perfect boost when you start with more than 25% charge.
