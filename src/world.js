@@ -26,7 +26,7 @@ export async function buildWorld(renderer, course, quality, tell = () => {}) {
   if (track.routes.length) { const v = routeView(track, terrain); g.add(v); w.mirrored.push(v); }
   if (track.trails.length) { const v = trailView(visual, track); g.add(v); w.mirrored.push(v); }
   terrain.clear = []; await say(0.7, 'Opening the villages'); const lm = buildLandmarks(visual, track, terrain); g.add(lm.group); w.mirrored.push(lm.group);
-  await say(0.84, 'Planting trees'); const flora = buildFlora(visual, track, terrain, quality); g.add(flora); w.mirrored.push(...flora.children.filter(o => !o.userData.grass)); // after the buildings, which keep some ground clear
+  await say(0.84, 'Planting trees'); const flora = w.flora = await buildFlora(visual, track, terrain, quality, renderer); g.add(flora); w.mirrored.push(...flora.children.filter(o => !o.userData.grass)); // after the buildings, which keep some ground clear
   if (course.water != null) g.add(makeWater(course.water, terrain.heightTex, U.uBakeP.value));
   w.hazards = new Hazards(track);
   w.hazardView = new HazardView(w.hazards);
@@ -50,6 +50,6 @@ export async function buildWorld(renderer, course, quality, tell = () => {}) {
     if (camera) flora.userData.update?.(camera);
     aurora?.update(); lm.update(time); w.weather.userData.cv.copy(camVel); const a = Math.round(focus.dot(R) / texel) * texel, b = Math.round(focus.dot(Up) / texel) * texel, d = focus.dot(D); c.copy(R).multiplyScalar(a).addScaledVector(Up, b).addScaledVector(D, d); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(D, 200);
   };
-  w.dispose = () => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) for (const x of Array.isArray(m) ? m : [m]) { for (const k of ['map', 'emissiveMap']) x[k]?.dispose?.(); x.dispose(); } if (o.isInstancedMesh) o.dispose(); if (o.isLight) o.dispose?.(); }); w.road.userData.info.dispose(); terrain.bakeTex.dispose(); terrain.heightTex.dispose(); w.env.dispose(); aurora?.dispose(); w.beam?.dispose(); };
+  w.dispose = () => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) for (const x of Array.isArray(m) ? m : [m]) { for (const k of ['map', 'emissiveMap']) x[k]?.dispose?.(); x.dispose(); } if (o.isInstancedMesh) o.dispose(); if (o.isLight) o.dispose?.(); }); flora.userData.dispose(); w.road.userData.info.dispose(); terrain.bakeTex.dispose(); terrain.heightTex.dispose(); w.env.dispose(); aurora?.dispose(); w.beam?.dispose(); };
   return w;
 }

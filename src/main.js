@@ -590,7 +590,7 @@ class Game {
   reflect() {
     const q = this.tier, w = this.world, M = this.mirror, water = w.course.water, c = this.me || this.cars[0]; if (!q.mirror || this.shed) return M.dispose(); if (!w.caster.shadow.map || (!U.uWet.value && water == null) || !c) return M.off();
     if (!U.uWet.value && !this.waterAhead(water)) return M.off();
-    M.size(Math.max(2, Math.round(this.post.w * q.mirror)), Math.max(2, Math.round(this.post.h * q.mirror)));
+    M.swap = w.flora.userData.mirror; M.size(Math.max(2, Math.round(this.post.w * q.mirror)), Math.max(2, Math.round(this.post.h * q.mirror)));
     if (!U.uWet.value) return M.render(this.renderer, this.scene, this.camera, tmp.set(0, water, 0), tmp2.set(0, 1, 0), false);
     const p = c.road.pos(c.f + 10 / c.road.ds, 0, this.rq ||= {}); M.render(this.renderer, this.scene, this.camera, tmp.set(p.px, p.py + 0.05, p.pz), tmp2.set(-p.grade * p.tx - p.slope * p.rx, 1, -p.grade * p.tz - p.slope * p.rz).normalize(), true);
   }
