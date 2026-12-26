@@ -29,8 +29,8 @@ export function routeView(track, terrain) {
     if (r.trail) continue;
     // Built in lengths, so only what is in front of you is drawn. The road's surface, a rounded edge beam, a box girder under it and a parapet with a lit line on top.
     for (let from = r.lip; from < r.end; from += 40) {
-      const k = new Kit(), n = Math.min(40, r.end - from), strip = (line, kind, c, flip) => k.sweep(r, from, n, line, kind, c, { flip });
-      strip([[-6, 0.04], [6, 0.04]].reverse(), TAR, '#35373b', true); strip([[-3.2, -1.75], [3.2, -1.75]], CONCRETE, tone(c, 0.72));
+      const k = new Kit(), n = Math.min(40, r.end - from), strip = (line, kind, c, flip) => k.sweep(r, from, n, line, kind, c, { flip, lift: 40 });
+      strip([[-6, 0.04], [6, 0.04]].reverse(), TAR, '#35373b', true); strip([[-3.2, -1.75], [3.2, -1.75]], CONCRETE, tone(c, 1.05));
       for (const s of [-1, 1]) {
         const f = s < 0, side = (line, kind, c) => strip(line.map(([l, h]) => [l * s, h]), kind, c, f);
         side([[5.22, 0.055], [5.42, 0.055]], PAINT, '#d9b04a'); side([[5.88, 0], [5.94, 0.70], [6.0, 0.76], [6.12, 0.76], [6.18, 0.70], [6.24, -0.02], [6.34, -0.08], [6.34, -0.62], [6.2, -0.72], [3.9, -0.86], [3.2, -1.75]], kind, c); side([[5.92, 0.60], [5.90, 0.60], [5.92, 0.69]], GLOW, gold);
