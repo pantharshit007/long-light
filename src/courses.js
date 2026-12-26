@@ -24,8 +24,8 @@ export const COURSES = [
     sun: { az: 118, el: 9, color: '#ffd0a8', power: 4.8 },
     sky: { zenith: '#4a7fc4', mid: '#a6c2e2', horizon: '#f6d8c8', glow: '#ffae80', k: [5, 1.5], cloudLit: '#ffe6da', cloudShade: '#a5a9c6',
       clouds: { at: [0.1, 0.62], base: 480, top: 760, cover: 0.62, size: 1500, cell: 8000, dens: 0.07, tower: 0.5, ragged: 1.2, high: 0.8, stretch: 2.6, turn: -25, lit: 0.95, far: 9000, wind: 4, under: 0.02 } },
-    hemi: ['#b4caec', '#8a7a74', 1.25], fog: [0.00112, 20, 0.06, 0.0020], shafts: 0.3, exposure: 1.1,
-    grade: { lift: '#1f1e3a', liftAmt: 0.022, gain: '#fffaf7', sat: 1.04, contrast: 1.07 },
+    hemi: ['#c0cee6', '#8f827a', 1.3], fog: [0.00112, 20, 0.06, 0.0020], shafts: 0.3, exposure: 1.1,
+    grade: { lift: '#1e2030', liftAmt: 0.014, gain: '#fffaf7', sat: 1.04, contrast: 1.07 },
     weather: { type: 'petal', count: 420 },
     height(x, z, d, ry, n) {
       const lakeD = Math.hypot((x - 60) / 1.35, z - 110);
@@ -110,8 +110,8 @@ export const COURSES = [
     sun: { az: 28, el: 7.5, color: '#ffb478', power: 6.2 },
     sky: { zenith: '#2f63ad', mid: '#93b2d4', horizon: '#f8cd9a', glow: '#ff8c3c', k: [6, 1.7], cloudLit: '#ffbf8a', cloudShade: '#7c83a4',
       clouds: { at: [0.3, 0.75], base: 1500, top: 3500, cover: 0.42, size: 3300, cell: 17000, dens: 0.06, tower: 1, ragged: 1, high: 0.75, stretch: 2.8, turn: 60, lit: 1.25, air: 0.85, iceLit: 1.1, far: 26000, wind: 7, under: -0.03 } },
-    hemi: ['#a9c1e8', '#a88058', 1.6], fog: [0.00095, 4, 0.03, 0.001], shafts: 0.32, exposure: 1.16,
-    grade: { lift: '#16183a', liftAmt: 0.02, gain: '#fffaf1', sat: 1.05, contrast: 1.08 },
+    hemi: ['#b9c9e2', '#a88a68', 1.6], fog: [0.00095, 4, 0.03, 0.001], shafts: 0.32, exposure: 1.16,
+    grade: { lift: '#1a1c2c', liftAmt: 0.014, gain: '#fffaf1', sat: 1.05, contrast: 1.08 },
     weather: { type: 'mote', count: 220 },
     height(x, z, d, ry, n) {
       const coast = 392 + n(x * 0.006, 3.1) * 26 - 150 * Math.exp(-(((x - 235) / 62) ** 2)) + 26 * Math.exp(-(((x - 520) / 70) ** 2));
@@ -255,8 +255,8 @@ export const ALL_COURSES = [
     },
     ground: `
       float grain = nz(p.xz*.07).g, m = nz(p.xz*.012).r;
-      vec3 moss = mix(vec3(.045,.13,.075), vec3(.22,.36,.12), m*.8+grain*.25);
-      vec3 rock = mix(vec3(.12,.16,.18), vec3(.36,.39,.38), grain);
+      vec3 moss = mix(vec3(.05,.10,.045), vec3(.19,.28,.09), m*.8+grain*.25);
+      vec3 rock = mix(vec3(.085,.10,.095), vec3(.27,.285,.265), grain);
       vec3 c = mix(rock, moss, smoothstep(.64,.85,n.y));
       c = mix(vec3(.47,.42,.33), c, smoothstep(14.,18.,p.y+grain));
       rough = .91;`,
@@ -297,8 +297,8 @@ export const ALL_COURSES = [
     },
     ground: `
       float fleck = nz(p.xz*.087).r, reefMask = nz(p.xz*.014).g;
-      vec3 turf = mix(vec3(.025,.17,.11),vec3(.24,.48,.14),reefMask);
-      vec3 chalk = mix(vec3(.27,.26,.22),vec3(.74,.68,.47),fleck*.6+reefMask*.4);
+      vec3 turf = mix(vec3(.05,.13,.05),vec3(.22,.34,.10),reefMask);
+      vec3 chalk = mix(vec3(.20,.19,.165),vec3(.56,.53,.44),fleck*.6+reefMask*.4);
       vec3 c = mix(chalk, turf, smoothstep(.66,.89,n.y+.1*fleck));
       c = mix(vec3(.9,.72,.43)*(.72+.3*fleck), c, smoothstep(2.,7.,p.y+reefMask*2.));
       rough = .9;`,

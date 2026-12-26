@@ -10,12 +10,12 @@ export class Particles {
     this.max = max; this.n = 0; this.p = []; const g = quad(); this.a = new Float32Array(max * 4); this.c = new Float32Array(max * 4); this.d = new Float32Array(max * 4);
     for (const [k, v] of [['aP', this.a], ['aC', this.c], ['aD', this.d]]) { const b = new THREE.InstancedBufferAttribute(v, 4); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, b); }
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...PREMUL, uniforms: U,
-      vertexShader: `attribute vec4 aP, aC, aD; varying vec2 v; varying vec4 vC; varying vec3 vW; varying vec3 vK; void main(){ v = position.xy; vC = aC; vK = aD.xyz; float s = sin(aD.x), c = cos(aD.x); vec4 e = viewMatrix*vec4(aP.xyz, 1.); vec2 q = position.xy; vec2 st = vec2(1.);
+      vertexShader: `attribute vec4 aP, aC, aD; varying vec2 v; varying vec4 vC; varying vec3 vW; varying vec3 vK, vF; void main(){ v = position.xy; vC = aC; vK = aD.xyz; float s = sin(aD.x), c = cos(aD.x); vec4 e = viewMatrix*vec4(aP.xyz, 1.); vec2 q = position.xy; vec2 st = vec2(1.);
         if (aD.w > 0.) { vec4 e2 = viewMatrix*vec4(aP.xyz + vec3(0., 0., 0.), 1.); st = vec2(aD.w, 1.); }
-        q *= st; e.xy += mat2(c, s, -s, c)*q*aP.w; vW = aP.xyz; gl_Position = projectionMatrix*e; }`,
-      fragmentShader: `varying vec2 v; varying vec4 vC; varying vec3 vW; varying vec3 vK; ${PARS} void main(){ float r = length(v); if (r > 1.) discard; float a;
+        q *= st; e.xy += mat2(c, s, -s, c)*q*aP.w; vW = aP.xyz; vF = transpose(mat3(viewMatrix))*(e.xyz - viewMatrix[3].xyz); gl_Position = projectionMatrix*e; }`,
+      fragmentShader: `varying vec2 v; varying vec4 vC; varying vec3 vW; varying vec3 vK, vF; uniform sampler2D tLand; ${PARS} void main(){ float r = length(v); if (r > 1.) discard; float a;
         if (vK.y > .5) { a = pow(1. - r, 2.)*vC.a; gl_FragColor = vec4(vC.rgb*a, 0.); return; }
-        float n = nz(v*.13 + vK.z).r; a = smoothstep(1., .15, r + (n - .5)*1.1)*smoothstep(1., .6, r)*vC.a; float sh = .72 + .4*smoothstep(-1., 1., v.y + (n - .5)); vec3 c = haze(vC.rgb*sh*(uDark > .5 ? .05 + 1.1*beamAt(vW) : 1.), vW); gl_FragColor = vec4(c*a, a); }` }));
+        float n = nz(v*.13 + vK.z).r; a = smoothstep(1., .15, r + (n - .5)*1.1)*smoothstep(1., .6, r)*vC.a; a *= smoothstep(.42, 1.1, vF.y - texture2D(tLand, (vF.xz - uBakeP.xy)*uBakeP.z).r); /* a puff thins out where it meets the ground instead of being cut by it; the land lies half a metre under the road */ float sh = .72 + .4*smoothstep(-1., 1., v.y + (n - .5)); vec3 c = haze(vC.rgb*sh*(uDark > .5 ? .05 + 1.1*beamAt(vW) : 1.), vW); gl_FragColor = vec4(c*a, a); }` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 20;
   }
   add(o) { if (this.p.length >= this.max) this.p.shift(); this.p.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0.5, grow: 1, life: 1, r: 1, g: 1, b: 1, a: 0.5, drag: 1.5, grav: 0, add: 0, st: 1, rot: Math.random() * 6, seed: Math.random(), t: 0, ...o }); }

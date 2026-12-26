@@ -44,7 +44,7 @@ export const U = {
   uTime: { value: 0 }, tNoise: { value: null }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() },
   uZenith: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() },
   uSkyK: { value: new THREE.Vector2(5, 1.5) }, uFogP: { value: new THREE.Vector4() }, uCloudShadow: { value: 0.5 },
-  tBake: { value: white }, uBakeP: { value: new THREE.Vector3(0, 0, 1) },
+  tBake: { value: white }, tLand: { value: null }, uBakeP: { value: new THREE.Vector3(0, 0, 1) },
   uSunAz: { value: new THREE.Vector4() }, uSkyL: { value: new THREE.Vector3() }, uSkyQ: { value: new THREE.Vector3() }, uGlowK: { value: new THREE.Vector3(1, 1, 0) }, // see skyBase
   tSky: { value: null }, tSky2: { value: null }, uSkyT: { value: new THREE.Vector3() }, // two finished panoramas: how far the fade has come, and the seconds each one is behind (see sky.js)
   uCov: { value: new THREE.Vector4(4e-5, 0.4, 0.6, 1500) }, uWind: { value: new THREE.Vector2(6, 3) }, // where clouds stand: size of the pattern, clear and full, height above the ground
@@ -97,7 +97,7 @@ uniform vec2 uSkyK, uWind; uniform vec3 uSkyL, uSkyQ, uGlowK; uniform vec4 uSunA
 #define nz(p) texture2D(tNoise, p)
 /* How much of your headlights falls on a point, before anything stands in the way. */
 // 1 on the car the beam belongs to: its own hood and roof sit right behind the lamps and must not shine.
-float ownCar(vec3 p){ vec3 d = p - uBeamP.xyz; vec2 f = normalize(uBeamD.xz + vec2(0., 1e-5)); float a = dot(d.xz, f); return step(-1.95, d.y)*step(a, .5)*step(-5.6, a)*step(abs(d.x*f.y - d.z*f.x), 1.75); }
+float ownCar(vec3 p){ vec3 d = p - uBeamP.xyz; vec2 f = normalize(uBeamD.xz + vec2(0., 1e-5)); float a = dot(d.xz, f); return smoothstep(-1.80, -1.50, d.y)*step(a, .5)*step(-5.6, a)*step(abs(d.x*f.y - d.z*f.x), 1.75); }
 float beamAt(vec3 p){ vec3 d = p - uBeamP.xyz; float l = length(d), c = dot(d, uBeamD.xyz)/max(l, .01); return uBeamP.w*smoothstep(.80, .985, c)*smoothstep(uBeamD.w*2.7, uBeamD.w*.6, l)*smoothstep(.2, 2., l); }
 // The clear sky. The panorama starts from this very function, so haze on far hills always meets the same colour behind them.
 vec3 skyBase(vec3 rd){

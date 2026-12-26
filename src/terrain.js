@@ -20,6 +20,7 @@ export class Terrain {
     }
     const h = this.h = new Float32Array(G * G);
     for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) h[j * G + i] = this.#shape(i * CELL - HALF, j * CELL - HALF, dist[j * G + i], near[j * G + i]);
+    this.#crags();
     // Cut a corridor through hills and keep foliage clear of the upper decks.
     // Preserve the original road distance for placing the bridge supports.
     this.mainDist = track.routes.length ? dist.slice() : dist;
@@ -47,6 +48,15 @@ export class Terrain {
       dist[q] = Math.min(dist[q], d); if (mainDist[q] < track.edge + 3.5) continue;
       const lat = (x * CELL - HALF - r.x[i]) * r.rx[i] + (z * CELL - HALF - r.z[i]) * r.rz[i], y = r.y[i] + clamp(lat, -r.edge - 3, r.edge + 3) * r.slope[i] - 0.5;
       h[q] = lerp(y, h[q], smooth(r.edge + 3.4, r.edge + (h[q] > y ? 20 : 27), d));
+    }
+  }
+  /** Steep land breaks into ledges and buttresses. Nothing within reach of a car is touched. */
+  #crags() {
+    const { h, dist, noise: n, track } = this, src = h.slice(), e = track.edge;
+    for (let j = 1; j < G - 1; j++) for (let i = 1; i < G - 1; i++) {
+      const q = j * G + i, clear = smooth(e + 7, e + 24, dist[q]); if (!clear) continue; const k = clear * smooth(0.42, 0.95, Math.hypot(src[q + 1] - src[q - 1], src[q + G] - src[q - G]) / (2 * CELL)); if (k < 0.01) continue;
+      const x = i * CELL - HALF, z = j * CELL - HALF, y = src[q], t = y / 9 + n(x * 0.02, z * 0.02) * 0.9, f = t - Math.floor(t);
+      h[q] = y + k * ((smooth(0.3, 0.72, f) - f) * 6.5 + (n.ridge(x * 0.024, z * 0.024, 3) - 0.45) * 9 + n(x * 0.11 + 4, z * 0.11) * 1.5);
     }
   }
   #shape(x, z, d, s) {
@@ -83,7 +93,7 @@ export class Terrain {
     const t = this.bakeTex = new THREE.DataTexture(out, G, G, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
     const half = new Uint16Array(G * G * 2); for (let i = 0; i < G * G; i++) { half[i * 2] = THREE.DataUtils.toHalfFloat(h[i]); half[i * 2 + 1] = THREE.DataUtils.toHalfFloat(this.dist[i]); } // height, and how far the road is
     const ht = this.heightTex = new THREE.DataTexture(half, G, G, THREE.RGFormat, THREE.HalfFloatType); ht.magFilter = ht.minFilter = THREE.LinearFilter; ht.needsUpdate = true;
-    this.origin = -HALF - CELL / 2; this.extent = SIZE + CELL; U.tBake.value = t; U.uBakeP.value.set(this.origin, this.origin, 1 / this.extent);
+    this.origin = -HALF - CELL / 2; this.extent = SIZE + CELL; U.tBake.value = t; U.tLand.value = ht; U.uBakeP.value.set(this.origin, this.origin, 1 / this.extent);
   }
   meshes(mobile = false) {
     const group = new THREE.Group(), h = this.h, mat = this.material = groundMaterial(this.course), farMat = groundMaterial(this.course, this.farMap = { extent: 1, origin: 0, tex: null }), C = 7, n = (G - 1) / C;
@@ -130,7 +140,7 @@ function groundMaterial(c, far) {
           vec3 w = abs(gN); float x = smoothstep(.35, .65, w.x/(w.x + w.z)); vec4 dz = vec4(dFdx(P.zy), dFdy(P.zy)), dx = vec4(dFdx(P.xy), dFdy(P.xy)); vec4 r = vec4(0.); vec3 rl = vec3(0.);
           if (x > .01) { vec4 b = scan(P.zy, uLand.w, dz, .0137), q = scan(P.zy, uLand.w, dz, .052); q = mix(b, q, .55); if (near > 0.) q = mix(q, scan(P.zy, uLand.w, dz, .21), .42*near); r += q*x; rl += vec3(0., q.b - .5, q.g - .5)*x; }
           if (x < .99) { vec4 b = scan(P.xy, uLand.w, dx, .0137), q = scan(P.xy, uLand.w, dx, .052); q = mix(b, q, .55); if (near > 0.) q = mix(q, scan(P.xy, uLand.w, dx, .21), .42*near); r += q*(1. - x); rl += vec3(q.g - .5, q.b - .5, 0.)*(1. - x); }
-          float cut = smoothstep(.16, .5, r.a), grows = uMoss.a*smoothstep(.50, .64, nz(P.xz*.021 + P.y*.013).r*.55 + nz(P.xz*.13 + P.y*.05).g*.25 + (rl.y + .5)*.22 + (gN.y - .35)*.42);
+          float cut = smoothstep(.16, .5, r.a), grows = uMoss.a*smoothstep(.45, .60, nz(P.xz*.021 + P.y*.013).r*.55 + nz(P.xz*.13 + P.y*.05).g*.25 + (rl.y + .5)*.22 + (gN.y - .35)*.42);
           mac.rgb = mix(mac.rgb*mix(vec3(.42, .40, .40), vec3(1.), cut), mix(mac.rgb, uMoss.rgb*(.55 + .9*fl.z), grows), steep); r.r = mix(clamp((r.r - .5)*1.35 + .5, 0., 1.), .5, grows*.7);
           tone = mix(tone, r.r, steep); lean = mix(lean, rl*mix(3., 1., grows), steep); tall = mix(tall, r.a, steep); }
       float show = mix(.55, 1., smoothstep(260., 40., gd)); diffuseColor.rgb = mac.rgb*mix(1., .30 + 1.40*tone, show)*mix(1., .72 + .28*smoothstep(.0, .35, tall), near);

@@ -74,12 +74,12 @@ export class Post {
         if (uFx.x > 0. && z < 190.) { float ao = near4(tAO, pxA, z, true).r, y = dot(col, vec3(.2126, .7152, .0722)); ao = mix(ao, 1., max(smoothstep(.5, 2.6, y)*.75, smoothstep(50., 190., z))); col *= mix(vec3(1.), mix(vec3(ao), vec3(1.), (1. - ao)*col/(col + .6)*.35), uFx.x); }
         if (uFx.y > 0.) col += near4(tFog, pxF, z, false).rgb*uFx.y;
         if (uFx.z > 0.) col += texture(tShaft, vUv).rgb;
-        vec3 p = mat3(uCamW)*at(vUv, z); vec4 b = uPrev*vec4(p, 1.);
-        // A car's shadow goes where the car goes, not where the road goes: look from the ground towards the sun and see whether the car is in the way.
+        vec3 p = mat3(uCamW)*at(vUv, z); vec4 b = uPrev*vec4(p, 1.); float fresh = 0.;
+        // A car's shadow travels over the road, so what was seen there a moment ago is worth little. Look from the ground towards the sun and see whether a car is in the way.
         if (z < 170.) for (int i = 0; i < uMovers; i++) { vec3 o = (uBoxI[i]*vec4(p, 1.)).xyz, q = abs(o); if (max(q.x, max(q.y, q.z)) < 1.) { b = uBoxP[i]*vec4(p, 1.); break; }
-          if (z < 45. && q.x < 9. && q.z < 4.5) { vec3 d = mat3(uBoxI[i])*uSunDir, g = (vec3(1.08) - o*sign(d))/max(abs(d), 1e-4), e = (vec3(-1.08) - o*sign(d))/max(abs(d), 1e-4); if (min(g.x, min(g.y, g.z)) > max(max(e.x, max(e.y, e.z)), 0.)) b = uBoxP[i]*vec4(p, 1.); } }
+          if (z < 45. && q.x < 9. && q.z < 4.5) { vec3 d = mat3(uBoxI[i])*uSunDir, g = (vec3(1.08) - o*sign(d))/max(abs(d), 1e-4), e = (vec3(-1.08) - o*sign(d))/max(abs(d), 1e-4); if (min(g.x, min(g.y, g.z)) > max(max(e.x, max(e.y, e.z)), 0.)) fresh = .5; } }
         vec2 v = b.w > .01 ? vUv - uJit - (b.xy/b.w*.5 + .5) : vec2(0.);
-        oC = vec4(col, z); oV = vec4(v, z, sky ? 1. : 0.);
+        oC = vec4(col, z); oV = vec4(v, z, sky ? 1. : fresh);
       }`, uniforms: { ...depth, uSunDir: U.uSunDir, t: tx(), tAO: tx(), tFog: tx(), tShaft: tx(), uFx: { value: new THREE.Vector3() }, pxA: v2(), pxF: v2(), uJit: v2(), uPrev: m4(), uCamW: m4(), uBoxI: { value: Array.from({ length: MOVERS }, () => new THREE.Matrix4()) }, uBoxP: { value: Array.from({ length: MOVERS }, () => new THREE.Matrix4()) }, uMovers: { value: 0 } } });
     /* The upscaler. History is kept in alpha as a weight, so a point just uncovered starts afresh and settles in a few frames. */
     this.mTaa = mat(`${SQUEEZE} uniform sampler2D tC, tV, tH; uniform vec2 uIn, uOut, uJit; uniform float uKeep;
@@ -91,9 +91,9 @@ export class Post {
       void main(){
         vec2 p = vUv*uIn + uJit, up = uOut/uIn; ivec2 c = ivec2(floor(p)), hi = ivec2(uIn) - 1, nq = c; vec3 s = vec3(0.), m = vec3(0.), mm = vec3(0.), lo = vec3(9.), top = vec3(-9.); float w = 0., best = 0., z = 1e9;
         for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { ivec2 q = clamp(c + ivec2(x, y), ivec2(0), hi); vec4 t = texelFetch(tC, q, 0); vec3 k = ycc(squeeze(t.rgb)); vec2 d = (vec2(q) + .5 - p)*up; float g = exp(-1.7*dot(d, d)); s += k*g; w += g; best = max(best, g); m += k; mm += k*k; lo = min(lo, k); top = max(top, k); if (t.a < z) { z = t.a; nq = q; } }
-        s /= max(w, 1e-4); m /= 9.; vec3 sd = sqrt(max(mm/9. - m*m, 0.)); vec2 v = texelFetch(tV, nq, 0).xy, u = vUv - v; float fast = length(v*uOut), old = 0.; vec3 h = s;
+        s /= max(w, 1e-4); m /= 9.; vec3 sd = sqrt(max(mm/9. - m*m, 0.)); vec4 V = texelFetch(tV, nq, 0); vec2 v = V.xy, u = vUv - v; float fast = length(v*uOut), old = 0.; vec3 h = s;
         if (uKeep > 0. && all(greaterThan(u, vec2(0.))) && all(lessThan(u, vec2(1.)))) {
-          vec4 e = past(u); h = ycc(e.rgb); old = min(e.a, mix(9., 5., smoothstep(2., 24., fast)));
+          vec4 e = past(u); h = ycc(e.rgb); old = min(e.a, V.w > .2 && V.w < .8 ? 1.6 : mix(9., 5., smoothstep(2., 24., fast)));
           vec3 r = sd*mix(1.35, 1., smoothstep(0., 6., fast)) + .0015, a = max(m - r, lo), b = min(m + r, top), mid = (a + b)*.5, half_ = max((b - a)*.5, 1e-4), o = (h - mid)/half_; float far = max(abs(o.x), max(abs(o.y), abs(o.z))); if (far > 1.) { h = mid + (h - mid)/far; old *= mix(1., .55, clamp((far - 1.)*.35, 0., 1.)); }
         }
         float now = max(best, .04), k = now/(old + now); gl_FragColor = vec4(clamp(rgb(mix(h, s, k)), 0., .9999), old + now); }`, { tC: tx(), tV: tx(), tH: tx(), uIn: v2(), uOut: v2(), uJit: v2(), uKeep: { value: 0 } });
