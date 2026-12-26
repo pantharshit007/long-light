@@ -1,8 +1,5 @@
 import * as THREE from 'three';
-import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { TAU, clamp, lerp, rng, smooth } from './util.js';
-import { U, PARS } from './atmos.js';
-import { GROUND_FN } from './terrain.js';
 import { leafLight } from './forest.js';
 import { CELL } from './trees.js';
 
@@ -52,17 +49,7 @@ function fieldMask(course, terrain, verge, F) {
   }
   const t = new THREE.DataTexture(d, G, G, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return { tex: t, full, T };
 }
-/** The colour of the bare ground seen from above, so that roots can match it with one lookup. */
-function groundPicture(renderer, course, terrain, size) {
-  const rt = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), old = renderer.getRenderTarget();
-  const q = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { ...U, tHeight: { value: terrain.heightTex } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-    fragmentShader: `varying vec2 vUv; uniform sampler2D tHeight; ${PARS} ${GROUND_FN(course)}
-      void main(){ vec2 e = vec2(1./421., 0.); float s = 3.714*2.; vec3 p = vec3(vUv.x/uBakeP.z + uBakeP.x, texture2D(tHeight, vUv).r, vUv.y/uBakeP.z + uBakeP.y);
-        vec3 n = normalize(vec3(texture2D(tHeight, vUv - e.xy).r - texture2D(tHeight, vUv + e.xy).r, s, texture2D(tHeight, vUv - e.yx).r - texture2D(tHeight, vUv + e.yx).r)); float r; gl_FragColor = vec4(sqrt(clamp(groundCol(p, n, r)*.92, 0., 1.)), 1.); }` }));
-  renderer.setRenderTarget(rt); q.render(renderer); renderer.setRenderTarget(old); q.material.dispose(); q.dispose(); return rt;
-}
-
-const LAND = `uniform highp sampler2D tHeight; uniform sampler2D tField, tGround;
+const LAND = `uniform highp sampler2D tHeight; uniform sampler2D tField, tMacro; uniform vec3 uMacroP;
   // the same two triangles per grid square that the land is made of, so roots neither float nor sink
   float landAt(vec2 xz){ vec2 g = clamp((xz + 780.)/3.7142857, vec2(0.), vec2(419.999)); ivec2 c = ivec2(g); vec2 f = g - vec2(c);
     float a = texelFetch(tHeight, c, 0).r, b = texelFetch(tHeight, c + ivec2(1, 0), 0).r, d = texelFetch(tHeight, c + ivec2(0, 1), 0).r, e = texelFetch(tHeight, c + ivec2(1, 1), 0).r;
@@ -72,10 +59,10 @@ const LAND = `uniform highp sampler2D tHeight; uniform sampler2D tField, tGround
   float h1(vec2 p){ p = fract(p*vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.x); }
   vec2 gust(vec2 xz){ float g = textureLod(tNoise, xz*.011 - uTime*vec2(.055, .021), 1.).r; float q = textureLod(tNoise, xz*.05 - uTime*vec2(.16, .07), 1.).g; return vec2(.9, .36)*(.10 + 1.15*smoothstep(.42, .72, g) + .5*(q - .5)); }`;
 
-export function plantGrass(renderer, map, course, terrain, verge, quality) {
-  const F = FIELD[lookOf(course)], group = new THREE.Group(), r = rng(77), { tex, full, T } = fieldMask(course, terrain, verge, F), ground = groundPicture(renderer, course, terrain, quality.mobile ? 1024 : 2048), scale = (quality.mobile ? 0.45 : quality.trees < 0.8 ? 0.55 : 1) * F.dense, // sparse roads carry smaller squares, not hidden blades
+export function plantGrass(map, course, terrain, verge, quality) {
+  const F = FIELD[lookOf(course)], group = new THREE.Group(), r = rng(77), { tex, full, T } = fieldMask(course, terrain, verge, F), scale = (quality.mobile ? 0.45 : quality.trees < 0.8 ? 0.55 : 1) * F.dense, // sparse roads carry smaller squares, not hidden blades
     reach = quality.mobile ? 0.75 : 1, S = verge.S, C = c => new THREE.Color(c);
-  const uniforms = { tHeight: { value: terrain.heightTex }, tField: { value: tex }, tGround: { value: ground.texture }, uTip: { value: F.tip.map(C) }, uPatch: { value: new THREE.Vector4(F.clump || 0, F.wide || 1, REACH * reach, scale) } };
+  const uniforms = { tHeight: { value: terrain.heightTex }, tField: { value: tex }, uTip: { value: F.tip.map(C) }, uPatch: { value: new THREE.Vector4(F.clump || 0, F.wide || 1, REACH * reach, scale) } };
   // One square: blades stand in tufts, and any first part of the list is spread evenly over the square.
   const tufts = Array.from({ length: 90 }, () => [r() * TILE, r() * TILE, r()]), blades = Array.from({ length: COUNT }, (_, i) => { const t = tufts[(i * 37) % 90], a = r() * TAU, d = Math.sqrt(r()) * 0.26; return [t[0] + Math.cos(a) * d, t[1] + Math.sin(a) * d, i / COUNT / scale, r()]; });
   const field = (count, joints) => { // `joints` rows of two vertices below the tip
@@ -94,7 +81,7 @@ export function plantGrass(renderer, map, course, terrain, verge, quality) {
       float tall = fd.b*2.5*(.55 + .75*bh)*(.62 + .76*np.a)*mix(.55, 1., smoothstep(.6, 2.2, off))*stay;
       objectNormal = normalize(vec3(side.z*.55, 1., -side.x*.55) + vec3(0., 0., .001));`,
     vMain: `float wide = (.0065 + .0045*blade.w)*uPatch.y*max(1., pow(away/9., .92))*(1. + .5*step(1.2, tall)); vec2 wind = gust(at); float bend = .22 + .5*blade.w; vec2 over = (vec2(side.z, -side.x)*bend + wind*.62)*tall;
-      vec3 tipCol = mix(uTip[0], uTip[1], clamp(np.g*1.3 - .25 + (bq - .5)*.7, 0., 1.)); vec3 root = texture2D(tGround, onMap(at)).rgb; root *= root;
+      vec3 tipCol = mix(uTip[0], uTip[1], clamp(np.g*1.3 - .25 + (bq - .5)*.7, 0., 1.)); vec3 root = textureLod(tMacro, (at - uMacroP.xy)*uMacroP.z, 1.).rgb; root *= root*.92; // the same picture the hill is painted with
       vBlade = mix(root*mix(1., .62, smoothstep(.1, .5, tall)*smoothstep(50., 12., away)), tipCol*(.75 + .4*bq), smoothstep(0., .85, bt)*smoothstep(uPatch.z, uPatch.z*.3, away)*.8 + .2*bt); vUp = bt;
       transformed = vec3(at.x, land - .04, at.y) + side*position.x*wide*(1. - bt*.6)*step(.001, tall) + vec3(over.x*bt*bt, tall*(bt - .22*bt*bt*dot(over, over)/max(tall*tall, .01)), over.y*bt*bt);
       if (tall < .02) transformed = vec3(at.x, -9999., at.y);`,
@@ -131,6 +118,6 @@ export function plantGrass(renderer, map, course, terrain, verge, quality) {
     for (const s of spots) { put(s[0] < NEAR ? 0 : s[0] < MID ? 1 : 2, s); if (s[0] < 38) put(3, s); }
     lodsAll.forEach((g, k) => { const a = g.attributes.square; a.clearUpdateRanges(); a.addUpdateRange(0, count[k] * 2); a.needsUpdate = count[k] > 0; g.instanceCount = count[k]; meshes[k].visible = count[k] > 0; });
   };
-  const lodsAll = [...lods, heads]; group.userData.dispose = () => { tex.dispose(); ground.dispose(); }; group.userData.stats = () => lodsAll.reduce((a, g) => a + g.instanceCount * g.index.count / 3, 0) | 0;
+  const lodsAll = [...lods, heads]; group.userData.dispose = () => { tex.dispose(); }; group.userData.stats = () => lodsAll.reduce((a, g) => a + g.instanceCount * g.index.count / 3, 0) | 0;
   return group;
 }

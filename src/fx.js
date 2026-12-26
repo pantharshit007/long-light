@@ -3,7 +3,7 @@ import { U, PARS } from './atmos.js';
 import { rng } from './util.js';
 
 const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
-const PREMUL = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
+const PREMUL = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
 
 export class Particles {
   constructor(max = 1100) {
@@ -61,7 +61,7 @@ export class Trails {
     this.n = n; this.len = 0; this.k = 0; this.P = new Float32Array(n * 4 * 3); this.A = new Float32Array(n * 4 * 2); const I = [], g = new THREE.BufferGeometry();
     for (let r = 0; r < 2; r++) for (let i = 0; i < n - 1; i++) { const a = r * n * 2 + i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } for (let r = 0; r < 2; r++) for (let i = 0; i < n; i++) this.A.set([1 - i / (n - 1), -1, 1 - i / (n - 1), 1], (r * n + i) * 4);
     g.setAttribute('position', new THREE.BufferAttribute(this.P, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aU', new THREE.BufferAttribute(this.A, 2)); g.setIndex(I); this.col = new THREE.Color();
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, premultipliedAlpha: true, uniforms: { uC: { value: this.col }, uK: { value: 0 } }, vertexShader: 'attribute vec2 aU; varying vec2 u; void main(){ u = aU; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }', fragmentShader: 'varying vec2 u; uniform vec3 uC; uniform float uK; void main(){ float a = pow(1. - u.y*u.y, 2.)*pow(u.x, 2.6)*uK; gl_FragColor = vec4(uC*a, 0.); }' })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 18; this.mesh.visible = false; this.h = [[], []];
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, premultipliedAlpha: true, uniforms: { uC: { value: this.col }, uK: { value: 0 } }, vertexShader: 'attribute vec2 aU; varying vec2 u; void main(){ u = aU; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }', fragmentShader: 'varying vec2 u; uniform vec3 uC; uniform float uK; void main(){ float a = pow(max(1. - u.y*u.y, 0.), 2.)*pow(max(u.x, 0.), 2.6)*uK; gl_FragColor = vec4(uC*a, 0.); }' })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 18; this.mesh.visible = false; this.h = [[], []];
   }
   reset() { this.h = [[], []]; this.k = 0; this.mesh.visible = false; }
   /** pts: the two lamp positions; right: the car's right vector. */

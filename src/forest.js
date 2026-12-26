@@ -113,9 +113,9 @@ function photograph(renderer, map, models, tile) {
 }
 function impostorMaterial(shots, rows, frames) {
   return leafLight(new THREE.MeshLambertMaterial({ map: shots[0].texture, side: THREE.DoubleSide, alphaTest: 0.36 }), {
-    key: 'impostor' + rows, flatNormal: true, uniforms: { tFace: { value: shots[1].texture }, uFrame: { value: frames.map(f => f.size) }, uSpan: { value: frames.map(f => f.edge) } },
-    vPars: `attribute vec4 iAt, iForm; varying vec3 vTint, vSpin; varying float vFade; varying vec2 vShot; uniform vec4 uFrame[${rows}], uSpan[${rows}];`,
-    vMain: `int row = int(iForm.x + .5); vec4 fr = uFrame[row]; vec2 fd = cameraPosition.xz - iAt.xz; float fl = max(length(fd), .01); fd /= fl;
+    key: 'impostor' + rows, flatNormal: true, uniforms: { tFace: { value: shots[1].texture }, uPose: { value: frames.map(f => f.size) }, uSpan: { value: frames.map(f => f.edge) } },
+    vPars: `attribute vec4 iAt, iForm; varying vec3 vTint, vSpin; varying float vFade; varying vec2 vShot; uniform vec4 uPose[${rows}], uSpan[${rows}];`,
+    vMain: `int row = int(iForm.x + .5); vec4 fr = uPose[row]; vec2 fd = cameraPosition.xz - iAt.xz; float fl = max(length(fd), .01); fd /= fl;
       transformed = vec3(iAt.x + fd.y*position.x*fr.x*iForm.y, iAt.y + (fr.y + position.y*fr.z)*iForm.z, iAt.z - fd.x*position.x*fr.x*iForm.y); float lean = position.y*fr.z*.012; transformed.x += sin(uTime*1.1 + iAt.x*.11 + iAt.z*.15)*lean*position.y*.5;
       float turn = atan(fd.x, fd.y) - iAt.w; vShot = vec2(turn*${(VIEWS / Math.PI / 2).toFixed(6)}, iForm.x); vSpin = vec3(sin(iAt.w), cos(iAt.w), 0.);
       float pd = distance(uEye.xz, iAt.xz); vec4 sp = uSpan[row]; vFade = max(uAll, smoothstep(sp.z, sp.w, pd)); vFade *= 1. - smoothstep(fr.w*.8, fr.w, pd); if (vFade <= 0.) transformed = vec3(0., -9999., 0.);
@@ -126,7 +126,7 @@ function impostorMaterial(shots, rows, frames) {
       vec2 gx = dFdx(vMapUv)*vec2(${(1 / VIEWS).toFixed(5)}, ${(1 / rows).toFixed(5)}), gy = dFdy(vMapUv)*vec2(${(1 / VIEWS).toFixed(5)}, ${(1 / rows).toFixed(5)});
       vec4 lt = textureGrad(map, su, gx, gy), fc = textureGrad(tFace, su, gx, gy); leafThin = smoothstep(.45, .6, fc.b); vec3 fn = vec3(fc.rg*2. - 1., (fc.b > .5 ? fc.b*2. - 1. : fc.b*2.04)*2. - 1.); diffuseColor = vec4(lt.rgb*lt.rgb*vTint, lt.a);`,
     fNormal: 'fn = vec3(fn.x*vSpin.y + fn.z*vSpin.x, fn.y, -fn.x*vSpin.x + fn.z*vSpin.y); fn = fn/max(length(fn), .05); normal = normalize((viewMatrix*vec4(fn, 0.)).xyz + vec3(0., 0., 1e-3));',
-  }, 'uFrame[int(iForm.x + .5)].x*iForm.y*1.1');
+  }, 'uPose[int(iForm.x + .5)].x*iForm.y*1.1');
 }
 
 /* ---------- the forest ---------- */
