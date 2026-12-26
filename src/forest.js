@@ -82,6 +82,14 @@ function depthMaterial(map) {
   return m;
 }
 
+/** Boulders: `tint` is the stone, `crust` what settles on top (moss, dust or snow) and how much of it. */
+export const stoneMaterial = (tint, crust, much) => atmos(new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, envMapIntensity: 0.35 }), {
+  key: 'stone', uniforms: { uStone: { value: new THREE.Color(tint) }, uCrust: { value: new THREE.Color(crust) }, uMuch: { value: much } }, vPars: 'varying vec3 vStone;', vMain: 'vStone = normal;\n#ifdef USE_INSTANCING\nvStone = normalize(mat3(instanceMatrix)*normal);\n#endif', fPars: 'varying vec3 vStone; uniform vec3 uStone, uCrust; uniform float uMuch;',
+  fColor: `{ vec3 n = vStone/max(length(vStone), .01), a = abs(n); vec2 q = a.y > max(a.x, a.z) ? vWPos.xz : vec2(vWPos.x + vWPos.z, vWPos.y*1.7); vec4 l = nz(q*.11), s = nz(q*.42 + .3), g = grain(vWPos, n, .55), h = grain(vWPos, n, .17);
+    float crack = smoothstep(.30, .46, s.r)*smoothstep(.2, .42, l.a); diffuseColor.rgb *= uStone*(.62 + .55*l.r + .25*(s.g - .5))*mix(.5, 1., crack)*(.7 + .22*g.a + .2*h.a);
+    float top = smoothstep(.62 - uMuch*.7, .95 - uMuch*.55, n.y + (l.g - .5)*.5 + (s.r - .5)*.4); diffuseColor.rgb = mix(diffuseColor.rgb, uCrust*(.72 + .4*g.a)*(.8 + .4*s.g), top); }`,
+});
+
 /* ---------- impostors ---------- */
 const BAKE_V = 'attribute vec2 leaf; varying vec2 vUv, vL; varying vec3 vC, vN; void main(){ vUv = uv; vL = leaf; vC = color; vN = normal; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }';
 const BAKE_F = what => `varying vec2 vUv, vL; varying vec3 vC, vN; uniform sampler2D map; void main(){ vec4 t = texture2D(map, vUv); if (vL.y > .01 && t.a < .4) discard; ${what} }`;
