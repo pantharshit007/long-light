@@ -84,14 +84,15 @@ export class Terrain {
     const ht = this.heightTex = new THREE.DataTexture(half, G, G, THREE.RedFormat, THREE.HalfFloatType); ht.magFilter = ht.minFilter = THREE.LinearFilter; ht.needsUpdate = true;
     U.tBake.value = t; U.uBakeP.value.set(-HALF - CELL / 2, -HALF - CELL / 2, 1 / (SIZE + CELL));
   }
-  meshes() {
+  meshes(mobile = false) {
     const group = new THREE.Group(), h = this.h, mat = this.material = groundMaterial(this.course), C = 7, n = (G - 1) / C;
     const nrm = (i, j) => { const a = h[j * G + Math.max(0, i - 1)], b = h[j * G + Math.min(G - 1, i + 1)], c = h[Math.max(0, j - 1) * G + i], d = h[Math.min(G - 1, j + 1) * G + i]; const x = (a - b) / (2 * CELL), z = (c - d) / (2 * CELL), l = Math.hypot(x, 1, z); return [x / l, 1 / l, z / l]; };
     const idx = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; if ((i + j) & 1) idx.push(a, c, b, b, c, d); else idx.push(a, c, d, a, d, b); }
     for (let cj = 0; cj < C; cj++) for (let ci = 0; ci < C; ci++) {
       const P = [], N = [];
       for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const gi = ci * n + i, gj = cj * n + j; P.push(gi * CELL - HALF, h[gj * G + gi], gj * CELL - HALF); N.push(...nrm(gi, gj)); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(idx); g.computeBoundingSphere();
+      const indices = mobile ? hillIndices(idx, n, ci, cj, this.dist) : idx;
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(indices); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, mat); m.receiveShadow = true; group.add(m);
     }
     // the far country: same land function, coarse grid, with a hole where the detailed part sits
@@ -128,4 +129,26 @@ function groundMaterial(c) {
       roughnessFactor = clamp(gRough + (gr.b*.6 + gs.b*.4 - .56)*.7, .3, 1.); if (uWet > 0.) roughnessFactor *= mix(1., .5, uWet*gN.y*.6);`,
     fNormal: 'normal = normalize((viewMatrix*vec4(bump(gN, vWPos, 2.2*(1. - smoothstep(80., 420., length(vWPos - cameraPosition)))) + (abs(gN.y) > .7 ? vec3(gr.r - .5, 0., gr.g - .5) : vec3(0., gr.g - .5, 0.))*.9*gk, 0.)).xyz);',
   });
+}
+
+// Keep the exact road cut and all shared boundary vertices. Farther from
+// the route each 4x4 patch needs just a centre and its original perimeter.
+function hillIndices(full, n, ci, cj, distance) {
+  const out = [], stride = n + 1;
+  for (let j = 0; j < n; j += 4) for (let i = 0; i < n; i += 4) {
+    const centre = (cj * n + j + 2) * G + ci * n + i + 2;
+    if (distance[centre] < 95) {
+      for (let k = 0; k < 4; k++) {
+        const first = ((j + k) * n + i) * 6;
+        for (let a = first; a < first + 24; a++) out.push(full[a]);
+      }
+      continue;
+    }
+    const middle = (j + 2) * stride + i + 2;
+    let v = j * stride + i;
+    for (const step of [stride, 1, -stride, -1]) {
+      for (let k = 0; k < 4; k++) { out.push(middle, v, v + step); v += step; }
+    }
+  }
+  return out;
 }

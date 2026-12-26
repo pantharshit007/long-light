@@ -3,7 +3,7 @@ import { habit } from './rivals.js';
 
 /* Arcade handling. The car has a direction of travel and a direction it is facing; grip keeps them
    together, a drift pulls them apart on purpose and turns harder than grip ever could. */
-const G = 24, ahead = {}, later = {}, near = {}, fork = {};
+const G = 24, ahead = {}, near = {}, fork = {};
 /* The player's car grips harder than a rival's: a person on arrow keys has far less finesse than the driver code. */
 const PLAYER_GRIP = 1.3;
 // Faster rivals carry more speed through turns. Expert keeps racing even with a big lead.
@@ -14,6 +14,7 @@ export const PACE = [
   { name: 'Expert', skill: 1.04, grip: 1.36, power: 1.1, rubber: 0 },
 ];
 export const BLOCK = 0.25;
+export const FULL_DRIFT = 105; // metres for the longest exit surge
 const REPAIR_TIME = 3, CONTACT_GRACE = 1, MAX_IMPACT_DAMAGE = 8;
 export const LEVELS = [{ vm: 1, acc: 1, use: 0 }, { vm: 1.15, acc: 1.45, use: 0.17 }, { vm: 1.23, acc: 1.8, use: 0.2 }, { vm: 1.24, acc: 1.9, use: 0.38 }, { vm: 1.3, acc: 2.3, use: 0.36 }];
 export class Racer {
@@ -24,7 +25,8 @@ export class Racer {
   get road() { return this.route ? this.track.routes[this.route - 1] : this.track; }
   reset(f, lat) {
     this.route = 0;
-    const p = this.track.pos(f, lat, {}); Object.assign(this, { x: p.px, z: p.pz, y: p.py, vy: 0, dir: p.yaw, yaw: p.yaw, v: 0, kx: 0, kz: 0, steer: 0, slip: 0, drifting: 0, driftTime: 0, driftScore: 0, boost: 2 * BLOCK, boosting: false, air: 0, grounded: true, offroad: false, draft: 0, hit: 0, pitch: 0, roll: 0, squat: 0, spin: 0, stuck: 0, scrape: 0, wrong: 0, wheelspin: 0, groundV: 0, launch: 0, noDrift: 0, surge: 0, loose: 0, bend: 0, level: 0, lit: 0, litT: 0, held: false, health: 100, repair: 0, shield: 0, impactTime: 0, impactCost: 0, stuntRoll: 0, tossed: false, whirl: 0, tumble: 0, flip: 0, dented: 0, out: 0, slick: 0 });
+    this.input.brakeTap = false;
+    const p = this.track.pos(f, lat, {}); Object.assign(this, { x: p.px, z: p.pz, y: p.py, vy: 0, dir: p.yaw, yaw: p.yaw, v: 0, kx: 0, kz: 0, steer: 0, slip: 0, drifting: 0, driftTime: 0, driftDistance: 0, driftBuffer: 0, boost: 2 * BLOCK, boosting: false, air: 0, grounded: true, offroad: false, draft: 0, hit: 0, pitch: 0, roll: 0, squat: 0, spin: 0, stuck: 0, scrape: 0, wrong: 0, wheelspin: 0, groundV: 0, launch: 0, noDrift: 0, surge: 0, loose: 0, level: 0, lit: 0, litT: 0, held: false, health: 100, repair: 0, shield: 0, impactTime: 0, impactCost: 0, stuntRoll: 0, tossed: false, whirl: 0, tumble: 0, flip: 0, dented: 0, out: 0, slick: 0 });
     this.f = p.f; this.r = this.track.locate(this.x, this.z, this.f, {}); this.progress = f; this.lap = 0; this.passLock = 0; this.lastDist = this.dist;
     this.contactTime = 0;
     this.pendingImpact = null;
@@ -78,6 +80,7 @@ export class Racer {
   }
   /** A glancing blow with a set price. */
   scraped(cost) {
+    this.endDrift(false);
     const loss = Math.min(this.health, Math.round(cost)); this.health -= loss; this.events.push(['damage', 'Oncoming car', loss]); if (!this.health) this.wreck();
   }
   /** Side roads. Beyond the main road's edge, in an opening, the car belongs to the side road; back inside the edge it
@@ -95,13 +98,81 @@ export class Racer {
   recover() {
     if (this.repair || this.out) return;
     if (this.route && !this.road.trail && this.f < this.road.lip) this.route = 0;
-    const p = this.road.pos(this.f, clamp(this.r.lat, -3, 3), {}); Object.assign(this, { x: p.px, z: p.pz, y: p.py + 0.6, vy: 0, dir: p.yaw, yaw: p.yaw, v: 12, kx: 0, kz: 0, slip: 0, drifting: 0, driftTime: 0, driftScore: 0, noDrift: 0, surge: 0, stuck: 0, grounded: false,
+    const p = this.road.pos(this.f, clamp(this.r.lat, -3, 3), {}); Object.assign(this, { x: p.px, z: p.pz, y: p.py + 0.6, vy: 0, dir: p.yaw, yaw: p.yaw, v: 12, kx: 0, kz: 0, slip: 0, drifting: 0, driftTime: 0, driftDistance: 0, driftBuffer: 0, noDrift: 0, surge: 0, stuck: 0, grounded: false,
       air: 0, groundV: 0, steer: 0, roll: 0, pitch: 0, stuntRoll: 0, wrong: 0, tossed: false, tumble: 0, flip: 0, whirl: 0 });
+    this.input.brakeTap = false;
     this.road.locate(this.x, this.z, this.f, this.r);
     this.rememberPosition();
   }
   /** A clean exit after a real slide earns a short shove; ending on a wall earns nothing. */
-  endDrift(clean) { this.drifting = 0; if (clean && this.driftTime > 0.6 && this.driftScore > 35) { this.surge = clamp(this.driftTime / 2) * 0.7; this.events.push(['driftEnd', this.driftScore, this.driftTime]); } }
+  endDrift(clean) {
+    if (!this.drifting) return;
+    this.drifting = this.driftBuffer = 0;
+    if (!clean || !this.grounded || this.scrape > 0.2 || this.driftDistance < 18 || this.driftTime < 0.45 || this.hit > 0.2) return;
+    this.surge = lerp(0.32, 0.82, smooth(18, FULL_DRIFT, this.driftDistance));
+    this.events.push(['driftEnd', this.driftDistance, this.driftTime]);
+  }
+  /** A pedal tap can lead the steering input by a few frames. Only the
+      combination starts a slide. Straight braking still stops and reverses. */
+  driftControl(dt, live) {
+    const I = this.input, tap = I.brakeTap;
+    I.brakeTap = false;
+    this.noDrift = Math.max(0, this.noDrift - dt);
+    this.surge = Math.max(0, this.surge - dt);
+    this.driftBuffer = tap && live && this.v > 13 && !this.drifting ? 0.16 : Math.max(0, this.driftBuffer - dt);
+    if (this.drifting) {
+      const steer = I.steer * this.drifting;
+      const bend = this.r.k * this.drifting > 0.0025;
+      const holding = I.drift ? Math.abs(steer) > 0.12 || bend : steer > 0.12 && (bend || this.driftTime < 0.5);
+      this.loose = holding ? 0 : this.loose + dt;
+      // Allow a correction or a thumb reposition. Deliberate countersteer
+      // ends it sooner. Hold the pedal to link opposite bends instead.
+      if (!live || this.v < 10 || !this.grounded) this.endDrift(false);
+      else if (this.loose > (steer < -0.22 ? 0.13 : 0.46)) this.endDrift(!I.brake);
+    } else if (live && this.grounded && !this.noDrift && this.v > 13 &&
+               (I.drift || this.driftBuffer) && Math.abs(I.steer) > 0.15) {
+      this.drifting = Math.sign(I.steer);
+      this.loose = this.driftTime = this.driftDistance = this.driftBuffer = 0;
+      this.squat = -0.05;
+      this.events.push(['drift']);
+    }
+    return tap;
+  }
+  /** Steer the line of travel independently of the tail. The initial kick
+      opens the angle even on a short tap. Letting go winds it back down. */
+  slide(dt, grip, dirt, surface) {
+    const I = this.input, t = this.road, d = this.drifting, u = this.steer * d;
+    const limit = this.spec.slide * (this.offroad ? 0.7 : 1) * lerp(1, grip, 0.3) * (I.drift ? 1.15 : 1) / Math.max(this.v, 16);
+    let turn = this.steer * limit;
+    const error = wrapPi(this.dir - this.r.yaw);
+    if (this.help && Math.abs(error) < 1) {
+      const a = t.sample(this.f + this.v * 0.16 / t.ds, ahead);
+      const edge = t.edgeAt(this.f) - this.spec.hw, side = Math.sign(this.r.lat);
+      const open = !this.route && t.gap(this.f, side);
+      const outer = open ? 0 : smooth(edge * 0.48, edge, Math.abs(this.r.lat));
+      // Aim along the curve, letting the driver move across its width.
+      // Ease off near a rail, without pushing away from a side road.
+      const cross = this.steer * (I.drift ? 0.22 : 0.13) - side * outer * 0.17;
+      turn = a.k * this.v + (error + cross) * 2.8;
+    }
+    this.dir -= clamp(turn, -limit, limit) * dt;
+    // Scrub speed under load. A held pedal trades more speed for enough
+    // steering authority to make a hairpin, even without cornering help.
+    const load = Math.abs(this.r.k) * this.v / limit;
+    this.v -= smooth(0.85, 1.5, load) * (I.drift ? 22 : 10) * dt;
+    const kick = 1 - smooth(0.12, 0.48, this.driftTime);
+    const coast = (I.drift ? 0.36 : 0.3) * (1 - smooth(0.16, 0.52, this.loose));
+    const angle = u < 0 ? lerp(coast, -0.38, -u) : lerp(Math.max(coast, 0.52 * kick), I.drift ? 0.78 : 0.67, u);
+    this.slip = damp(this.slip, d * angle * lerp(0.68, 1, smooth(13, 40, this.v)), u < 0 ? 8 : 10, dt);
+    this.v -= this.v * (0.035 + (I.drift ? 0.21 : 0.1) * Math.abs(this.slip)) * dt;
+    if (this.slip * d < -0.04 && I.drift) this.drifting = -d;
+    this.driftTime += dt;
+    if (Math.abs(this.slip) < 0.12) return;
+    const metres = this.v * dt;
+    this.driftDistance += metres;
+    const gain = Math.abs(this.slip) * metres * 0.009 * (this.boosting ? 0.35 : 1);
+    this.boost = Math.min(1, this.boost + gain * (dirt ? 1.3 : this.slick ? lerp(1, surface.kind.reward, this.slick) : 1));
+  }
   /** Aim for the next complete block below the starting charge. */
   get mark() {
     if (this.level !== 1 || this.lit <= BLOCK) return null;
@@ -147,7 +218,7 @@ export class Racer {
     this.shield = Math.max(0, this.shield - dt); this.knockT = Math.max(0, (this.knockT || 0) - dt);
     if (this.repair > 0) {
       this.held = I.boost;
-      I.boostPresses = 0;
+      I.boostPresses = 0; I.brakeTap = false;
       this.repair -= dt;
       if (this.tossed) thrown(this, this.road, dt);
       if (this.repair < 1e-8) {
@@ -162,8 +233,12 @@ export class Racer {
     /* a touch wheel is already smooth, so it skips most of the easing that on-off keys need */
     const spd = Math.abs(this.v), rate = I.direct ? 18 : this.drifting ? 13 : Math.abs(I.steer) > Math.abs(this.steer) || I.steer * this.steer < 0 ? 7.5 : 10; this.steer = damp(this.steer, I.steer, rate, dt);
     this.launch = Math.max(0, this.launch - dt);
-    /* the brake is also the drift control: with the wheel turned it slides the car instead of stopping it */
-    if (I.drift && live && (this.drifting || (this.v > 13 && Math.abs(I.steer) > 0.15))) { brk = 0; thr = 1; } else if (this.drifting) thr = 1; else if (brk > 0.3) thr = 0;
+    const brakeTap = this.driftControl(dt, live);
+    if (this.drifting) { brk = 0; thr = 1; }
+    else {
+      if (live && brakeTap) brk = 1;
+      if (brk > 0.3) thr = 0;
+    }
     /* power, drag, brakes */
     const tap = I.boostPresses || (I.boost && !this.held);
     this.light(I.boost, live, brk, dt, I.boostPresses);
@@ -188,27 +263,11 @@ export class Racer {
       if (!thr && !brk) this.v = damp(this.v, 0, live ? 0.22 : 0.9, dt); if (!thr && !brk && Math.abs(this.v) < 0.4) this.v = 0;
       this.v -= clamp(r.grade, -0.15, 0.15) * G * 0.32 * dt * (spd > 1 ? 1 : 0) * Math.sign(Math.cos(this.dir - r.yaw));
     }
-    /* drift state: a tap of the brake while steering starts it, steering keeps it going, and letting both go ends it.
-       With the brake held it digs in and can swing to the other side. */
-    this.noDrift = Math.max(0, this.noDrift - dt); this.surge = Math.max(0, this.surge - dt);
-    if (!this.drifting && I.drift && live && this.v > 13 && this.grounded && this.noDrift <= 0 && Math.abs(I.steer) > 0.15) { this.drifting = Math.sign(I.steer); this.loose = 0; this.driftTime = 0; this.driftScore = 0; this.squat = -0.05; this.events.push(['drift']); }
-    /* with the brake released, only steering into a real bend keeps a slide going; corrections let it settle */
-    this.loose = I.drift ? 0 : I.steer * this.drifting < 0.15 ? this.loose + dt : this.bend > 0.5 ? this.loose + dt * 0.15 : this.loose + dt * 0.3;
-    if (this.drifting && (this.loose > 0.1 || this.v < 10 || !live)) this.endDrift(live && this.v >= 10);
     /* turning. steer > 0 is right, which lowers yaw */
     const fwd = this.v >= 0 ? 1 : -1, ctl = this.grounded ? 1 : 0.18;
-    if (this.drifting) {
-      /* The road ahead carries most of the turn, so a neutral wheel roughly follows the bend. Steering in
-         tightens the line and opens the angle; steering out widens it and, if held, swings the tail across. */
-      const d = this.drifting, u = clamp(this.steer * d, -1, 1), lim = s.slide * (this.offroad ? 0.7 : 1) * lerp(1, hold, 0.3) * (I.drift ? 1.08 : 1) / Math.max(this.v, 16), a = t.sample(r.f + this.v * 0.22 / t.ds, ahead);
-      const road = clamp(a.k * this.v + clamp(wrapPi(this.dir - a.yaw) * 1.1, -0.5, 0.5) * (1 - Math.abs(u)), -lim * 0.8, lim * 0.8), bend = this.bend = smooth(0.002, 0.007, Math.max(Math.abs(a.k), a.k * d > -0.002 ? t.sample(r.f + this.v * 0.75 / t.ds, later).k * d : 0));
-      this.dir -= d * clamp(road * d * 0.75 + lim * ((I.drift ? 0.16 : 0.08) * Math.max(bend, u) + (u > 0 ? (I.drift ? 0.62 : 0.4) : 0.74) * u), -lim, lim * 1.2) * dt * ctl;
-      const keep = 0.36 * (Math.abs(I.steer) < 0.15 ? bend : 1), ang = (u > 0 ? lerp(keep, 0.64, u) : lerp(keep, -0.24, -u)) * lerp(0.75, 1, smooth(15, 42, this.v));
-      this.slip = damp(this.slip, d * ang, u < -0.2 ? 6 : 7, dt); this.driftTime += dt; this.v -= this.v * (0.03 + (I.drift ? 0.13 : 0.08) * Math.abs(this.slip)) * dt;
-      if (this.slip * d < -0.02 && u < -0.3) { if (I.drift) this.drifting = -d; else this.endDrift(true); } else if (this.driftTime > 0.8 && Math.abs(this.slip) < 0.06 && Math.abs(I.steer) < 0.15) this.endDrift(true);
-      const gain = Math.abs(this.slip) * this.v * dt; this.driftScore += gain * 6; this.boost = Math.min(1, this.boost + gain * 0.0118 * (this.boosting ? 0.35 : 1) * (dirt ? 1.3 : slick ? lerp(1, sf.kind.reward, slick) : 1));
-    } else {
-      const lat = s.lat * hold * (this.offroad ? 0.62 : 1) * (this.ai ? this.grip : PLAYER_GRIP), low = smooth(0, 7, spd), w = Math.min(2.1, lat / Math.max(spd, 6)) * low; this.dir -= this.steer * w * fwd * dt * ctl; if (!this.ai && this.help && fwd > 0) this.guide(w, dt * ctl); this.slip = damp(this.slip, this.steer * 0.085 * smooth(10, 40, spd), this.grounded ? 6.5 : 1, dt);
+    if (this.drifting) this.slide(dt, hold, dirt, sf);
+    else {
+      const lat = s.lat * hold * (this.offroad ? 0.62 : 1) * (this.ai ? this.grip : PLAYER_GRIP), low = smooth(0, 7, spd), w = Math.min(2.1, lat / Math.max(spd, 6)) * low; this.dir -= this.steer * w * fwd * dt * ctl; if (!this.ai && this.help && fwd > 0) this.guide(w, dt * ctl); this.slip = damp(this.slip, this.steer * 0.085 * smooth(10, 40, spd), this.grounded ? (this.surge ? 11 : 7.5) : 1, dt);
       if (Math.abs(this.steer) > 0.6 && spd > 48) this.v -= Math.abs(this.steer) * 2.6 * dt;
     }
     this.yaw = this.dir - this.slip; this.wheelspin = this.v < 14 && thr > 0.5 && live ? 1 - this.v / 14 : 0;
@@ -221,7 +280,7 @@ export class Racer {
     const lim = t.edgeAt(r.f) - s.hw - 0.05; this.scrape = damp(this.scrape, 0, 9, dt);
     if (Math.abs(r.lat) > lim) {
       const sd = Math.sign(r.lat), out = (vx * r.rx + vz * r.rz) * sd; this.x -= r.rx * (r.lat - sd * lim); this.z -= r.rz * (r.lat - sd * lim); r.lat = sd * lim;
-      if (out > 0) { const along = vx * r.tx + vz * r.tz, hit = clamp(out / 26); const soft = this.ai ? 1 : 0.55; this.kx = -r.rx * sd * out * 0.22; this.kz = -r.rz * sd * out * 0.22; this.v = Math.abs(along) * (1 - 0.42 * hit * soft) * fwd * (1 - 0.35 * dt); if (Math.abs(along) > 2) { const a = along >= 0 ? r.yaw : r.yaw + Math.PI; const aim = (fwd > 0 ? a : a + Math.PI) + sd * 0.035 * 1; this.dir += wrapPi(aim - this.dir) * clamp(0.25 + dt * 6); } else this.v *= 0.5; if (out > 5) { this.hit = Math.max(this.hit, hit); this.events.push(['wall', hit, sd]); if (live) this.recordImpact(hit, 'Wall'); if (hit > 0.3 && this.drifting) { this.endDrift(false); this.noDrift = 0.3; } } this.scrape = Math.max(this.scrape, clamp(Math.abs(this.v) / 40)); }
+      if (out > 0) { const along = vx * r.tx + vz * r.tz, hit = clamp(out / 26); const soft = this.ai ? 1 : 0.55; this.kx = -r.rx * sd * out * 0.22; this.kz = -r.rz * sd * out * 0.22; this.v = Math.abs(along) * (1 - 0.42 * hit * soft) * fwd * (1 - 0.35 * dt); if (Math.abs(along) > 2) { const a = along >= 0 ? r.yaw : r.yaw + Math.PI; const aim = (fwd > 0 ? a : a + Math.PI) + sd * 0.035 * 1; this.dir += wrapPi(aim - this.dir) * clamp(0.25 + dt * 6); } else this.v *= 0.5; if (out > 5) { this.hit = Math.max(this.hit, hit); this.events.push(['wall', hit, sd]); if (live) this.recordImpact(hit, 'Wall'); } if (this.drifting && out > 1) { this.endDrift(false); this.noDrift = 0.3; } this.scrape = Math.max(this.scrape, clamp(Math.abs(this.v) / 40)); }
     }
     /* height: follow the road, leave it over crests */
     const overGap = this.route && this.f < t.lip;

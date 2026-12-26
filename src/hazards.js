@@ -163,7 +163,7 @@ export class Hazards {
         c.grounded = false;
         c.air = c.stuntRoll = 0;
         c.vy = c.r.grade * c.v;
-        this.flights.set(c, { yaw: c.r.yaw, bank: 0 });
+        this.flights.set(c, { yaw: c.r.yaw, bank: 0, landing: true });
       }
     }
     for (const [c, flight] of this.flights) {
@@ -180,7 +180,15 @@ export class Hazards {
         c.dir += wrapPi(c.r.yaw - flight.yaw);
         flight.yaw = c.r.yaw;
         const aim = c.r.yaw + Math.atan2(c.r.lat, Math.max(30, c.v * 0.85));
-        c.dir += wrapPi(aim - c.dir) * (1 - Math.exp(-4 * dt)) * (1 - Math.abs(c.steer));
+        let guide = 1 - Math.abs(c.steer);
+        if (flight.landing && c.help && !c.ai) {
+          // Full steering used to disable all assistance, carrying a drift
+          // into the barrier before the tyres could grip the main road.
+          const edge = c.track.edgeAt(c.f) - c.spec.hw;
+          const projected = c.r.lat + Math.sin(c.r.yaw - c.dir) * c.v * 0.7;
+          if (projected * c.steer > 0) guide = Math.max(guide, smooth(edge - 3, edge, Math.abs(projected)));
+        }
+        c.dir += wrapPi(aim - c.dir) * (1 - Math.exp(-4 * dt)) * guide;
         if (!flight.bank) continue;
         // Estimate time to the road so the wheels come back down even on rising ground.
         const gap = c.route && c.f < c.road.lip;
@@ -208,6 +216,7 @@ export class Hazards {
       if (hit) {
         p.gone = 12;
         const severity = clamp((Math.abs(hit.v) - 30) / 65);
+        hit.endDrift(false);
         hit.v *= 0.84;
         hit.events.push(['smash', i]);
         hit.recordImpact(severity, 'Barrel');

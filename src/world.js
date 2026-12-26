@@ -21,7 +21,7 @@ export async function buildWorld(renderer, course, quality, tell = () => {}) {
   const visual = course.base ? { ...course, id: course.base } : course;
   await say(0.05, 'Setting the sun'); setCourseLight(visual);
   await say(0.12, 'Surveying the road'); const track = w.track = new Track(course);
-  await say(0.22, 'Raising the hills'); const terrain = w.terrain = new Terrain(visual, track); w.mirrored = []; await say(0.45, 'Shading the valleys'); const land = terrain.meshes(); g.add(land); w.mirrored.push(land);
+  await say(0.22, 'Raising the hills'); const terrain = w.terrain = new Terrain(visual, track); w.mirrored = []; await say(0.45, 'Shading the valleys'); const land = terrain.meshes(quality.mobile); g.add(land); w.mirrored.push(land);
   await say(0.58, 'Laying the road'); g.add(w.road = buildRoad(visual, track, terrain)); w.mirrored.push(...w.road.children.filter(o => o.material !== w.road.userData.roadMat));
   if (track.routes.length) { const v = routeView(track, terrain); g.add(v); w.mirrored.push(v); }
   if (track.trails.length) { const v = trailView(visual, track); g.add(v); w.mirrored.push(v); }
@@ -46,7 +46,8 @@ export async function buildWorld(renderer, course, quality, tell = () => {}) {
   U.uWet.value = course.day?.sky === 'rain' ? 1 : 0; U.uThaw.value = 1; U.uMist.value = (course.mist ?? { dawn: 0.011, noon: 0.0035, dusk: 0.0075, night: 0.005 }[visual.id]) * ({ rain: 1.4, frost: 1.4, sand: 2.2 }[course.day?.sky] || 1);
   // What the water and wet roads can mirror. The road, grass and sky are left out.
   g.children.forEach(o => { if (o.isLight) o.layers.enable(REFLECTS); }); for (const o of w.mirrored) reflective(o);
-  w.update = (time, focus, camVel) => { // snap the shadow frustum to whole texels so edges do not crawl
+  w.update = (time, focus, camVel, camera) => { // snap the shadow frustum to whole texels so edges do not crawl
+    if (camera) flora.userData.update?.(camera);
     aurora?.update(); lm.update(time); w.weather.userData.cv.copy(camVel); const a = Math.round(focus.dot(R) / texel) * texel, b = Math.round(focus.dot(Up) / texel) * texel, d = focus.dot(D); c.copy(R).multiplyScalar(a).addScaledVector(Up, b).addScaledVector(D, d); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(D, 200);
   };
   w.dispose = () => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) for (const x of Array.isArray(m) ? m : [m]) { for (const k of ['map', 'emissiveMap']) x[k]?.dispose?.(); x.dispose(); } if (o.isInstancedMesh) o.dispose(); if (o.isLight) o.dispose?.(); }); w.road.userData.info.dispose(); terrain.bakeTex.dispose(); terrain.heightTex.dispose(); w.env.dispose(); aurora?.dispose(); w.beam?.dispose(); };
