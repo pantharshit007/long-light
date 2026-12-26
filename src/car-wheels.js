@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { lerp, TAU } from './util.js';
 import { Skin, sheet, skinOf, finish, weld, DARK, PIT } from './skin.js';
 
-const RUBBER = { c: '#242427', r: 0.78 };
+const RUBBER = { c: '#39393c', r: 0.92 };
 
 /* Wheels in units of the tyre's radius, lying on the x axis with the outside at +x. One design per car, and one simple set for far off. */
 const HALF = 0.345, RIM = 0.77;
@@ -22,7 +22,7 @@ export function wheelShape(style, far) {
   const list = [], put = (s, o) => list.push([s, o]);
   if (far) { put(lathe([[RIM, HALF * 0.95], [0.93, HALF], [1, HALF * 0.7], [1, -HALF * 0.7], [0.9, -HALF]], 18, true), RUBBER); put(lathe([[0, 0.12], [0.3, 0.13], [RIM, 0.10]], 10, true), PIT); for (let i = 0; i < 5; i++) put(spoke([[0.05, 0.2, 0.10, 0.05], [RIM, 0.27, 0.085, 0.05]], i * TAU / 5), { c: '#74777f', r: 0.32, m: 0.8 }); return weld(finish(list, open)); }
   const S = STYLES[style], n = 26;
-  put(lathe([[0.755, HALF * 0.80], [0.80, HALF * 0.95], [0.87, HALF], [0.94, HALF * 0.97], [0.985, HALF * 0.82], [1, HALF * 0.62], [1, HALF * 0.33], [0.98, HALF * 0.27], [1.001, HALF * 0.21], [1.001, -HALF * 0.21], [0.98, -HALF * 0.27], [1, -HALF * 0.33], [0.985, -HALF * 0.82], [0.92, -HALF]], n, true), RUBBER);
+  put(lathe([[0.755, HALF * 0.80], [0.80, HALF * 0.95], [0.87, HALF], [0.94, HALF * 0.97], [0.985, HALF * 0.82], [1, HALF * 0.62], [1, HALF * 0.33], [0.98, HALF * 0.27], [1.001, HALF * 0.21], [1.001, -HALF * 0.21], [0.98, -HALF * 0.27], [1, -HALF * 0.33], [0.985, -HALF * 0.82], [0.92, -HALF], [RIM - 0.08, -HALF * 0.9], [0.2, -HALF * 0.7]], n, true), RUBBER);
   put(lathe([[0.905, HALF * 1.0], [0.900, HALF * 1.018], [0.888, HALF * 1.018], [0.883, HALF * 1.0]], n), { c: '#17171a', r: 0.7 });
   { const s = new Skin(); for (const [from, w] of [[0.15, [1, 0.8, 1, 0.5, 1, 1]], [0.15 + Math.PI, [1, 1, 0.6, 1, 0.9]]]) { let a = from; for (const k of w) { const b = a + 0.062 * k, P = (r, t) => [HALF * 1.022, Math.cos(t) * r, Math.sin(t) * r, 1, 0, 0, 0, 0]; s.tri(P(0.812, a), P(0.866, a), P(0.866, b)); s.tri(P(0.812, a), P(0.866, b), P(0.812, b)); a = b + 0.026; } } put(s, { c: '#8a8c90', r: 0.8 }); } // the maker's name
   put(lathe([[RIM - 0.012, HALF * 0.80], [RIM + 0.004, HALF * 0.90], [RIM - 0.012, HALF * 0.93], [RIM - 0.03, HALF * 0.86], [RIM - 0.045, HALF * 0.6]], n), S.edge); put(lathe([[RIM - 0.045, HALF * 0.6], [RIM - 0.075, HALF * 0.2], [RIM - 0.08, -HALF * 0.9]], 20), { c: '#1c1d21', r: 0.45, m: 0.6 });

@@ -86,7 +86,7 @@ const FLAKE = `if (far < 9.) { vec3 fa = abs(on); vec2 fq = (fa.y > max(fa.x, fa
 /* Strong colours are candy over metal, which keeps them deep. White and grey stay solid. */
 const SOLID = 'float hi = max(max(pc.r, pc.g), max(pc.b, 1e-3)), sat = (hi - min(min(pc.r, pc.g), pc.b))/hi; metalnessFactor = mix(.12, .68, smoothstep(.25, .8, sat))*(1. - .5*rough);';
 /* The clear coat, with our own sharp picture in place of the soft one. */
-const LACQUER = `if (material.clearcoat > .01) { float f; vec3 r = mirrorOf(nonPerturbedNormal, f); outgoingLight = max(outgoingLight - clearcoatSpecularIndirect*material.clearcoat*vM.z, 0.); outgoingLight = mix(outgoingLight, shine(r, vWPos, uWear*.3)*mix(.3, 1., bk.y), (.075 + .92*f)*material.clearcoat*mix(.25, 1., vM.z)); }`;
+const LACQUER = `if (material.clearcoat > .01) { float f; vec3 r = mirrorOf(nonPerturbedNormal, f); outgoingLight = max(outgoingLight - clearcoatSpecularIndirect*material.clearcoat*vM.z, 0.); outgoingLight = mix(outgoingLight, shine(r, vWPos, uWear*.3)*mix(.3, 1., bk.y), (.075 + .92*f)*material.clearcoat*smoothstep(.12, .6, vM.z)); }`;
 /* Behind the glass: seats, a driver, the steering wheel and a roll cage, worked out as flat cut-outs along the line of sight, and
    the world showing dimly through the windows on the other side. There is no cabin to draw and nothing see-through to sort. */
 const CABIN = `float sdR(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
