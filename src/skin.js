@@ -72,6 +72,8 @@ export function hem(edge, section, dir) {
   for (const [a, b] of edge) { const A = ring(a), B = ring(b); for (let i = 0; i < A.length - 1; i++) { s.tri(A[i], B[i], B[i + 1]); s.tri(A[i], B[i + 1], A[i + 1]); } }
   return s;
 }
+/** Draw the line `f` = 0 on a skin as a thin ribbon: the gap between two panels. */
+export const ribbon = (skin, f, w = 0.0045) => hem(cut(skin, f).edge, [[-w, 0.001, 0, 1], [w, 0.001, 0, 1]]);
 /** The section of a pressed opening: a rolled lip of radius `r`, then a wall `depth` deep. */
 export const fold = (depth, r = 0.005) => [[0, 0, 0.12, 1], [r * 0.35, -r * 0.35, 0.8, 0.8], [r, -r, 1, 0.1], [r, -depth, 1, 0]];
 
@@ -113,6 +115,8 @@ export function finish(list, ao, uv) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); if (uv) g.setAttribute('uv', new THREE.BufferAttribute(T, 2)); g.setAttribute('aC', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('aM', new THREE.BufferAttribute(M, 4, true)); return g;
 }
+/** Several finished pieces as one. */
+export const join = list => { const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv', 'aC', 'aM']) { const a = list.map(x => x.attributes[k]), out = new a[0].array.constructor(a.reduce((n, x) => n + x.array.length, 0)); let i = 0; for (const x of a) { out.set(x.array, i); i += x.array.length; } g.setAttribute(k, new THREE.BufferAttribute(out, a[0].itemSize, a[0].normalized)); } return g; };
 /** Share corners that are the same, keeping the order of the triangles. */
 export const weld = g => { const w = mergeVertices(g, 2e-4); w.computeBoundingSphere(); return w; };
 
