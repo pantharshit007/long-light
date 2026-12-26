@@ -79,7 +79,7 @@ export function setCourseLight(c) {
   U.uSunCol.value.set(c.sun.color); U.uZenith.value.set(s.zenith); U.uMid.value.set(s.mid); U.uHorizon.value.set(s.horizon); U.uGlow.value.set(s.glow);
   U.uSkyK.value.set(...s.k); U.uFogP.value.set(...c.fog);
   U.uCloudLit.value.set(s.cloudLit); U.uCloudShade.value.set(s.cloudShade); U.uStars.value = s.stars || 0; U.uAurora.value = s.aurora || 0;
-  U.uMoon.value = c.moon ? 1 : 0; U.uDark.value = c.dark ? 1 : 0; U.uCloudShadow.value = c.moon ? 0.15 : 0.55;
+  U.uMoon.value = c.moon ? 1 : 0; U.uDark.value = c.dark ? 1 : 0; U.uCloudShadow.value = c.moon ? 0.15 : c.day?.sky === 'rain' ? 0.25 : 0.55; // a full deck has no edges to cast
   // The course picks the colours; the physics says how they change around the horizon. Under a deck of rain cloud no side is special.
   const veil = c.day?.sky === 'rain' ? 0.25 : 1, k = (c.dark ? 0 : c.moon ? 0.35 : 0.62) * veil, sun = [0, Math.sin(el), Math.cos(el)], y = 0.05, h = Math.sqrt(1 - y * y), [to, by, off] = [[0, y, h], [h, y, 0], [0, y, -h]].map(d => scatter(d, sun)), L = [], Q = [];
   for (let i = 0; i < 3; i++) { const f = v => Math.min(1.75, Math.max(0.5, (v[i] / by[i]) ** k)), a = f(to), b = f(off); L.push((a - b) / 2); Q.push((a + b) / 2 - 1); }

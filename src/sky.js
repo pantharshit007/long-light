@@ -70,7 +70,7 @@ void main(){
 
 /* Cloudscapes. `cover` is how much of the sky they fill and `size` the width of a billow in metres; the rest is explained at MARCH. */
 const FAIR = { at: [0, 0], fill: 0, high: 0, stretch: 3, turn: 0, air: 1, iceLit: 0.8 };
-const RAIN = { base: 650, top: 1900, cover: 1.2, fill: 0.3, size: 3600, cell: 11000, dens: 0.013, tower: 0.35, ragged: 1.1, high: 0, lit: 0.6, air: 0.72, far: 9000, wind: 13, under: null };
+const RAIN = { base: 650, top: 1900, cover: 1.2, fill: 0.24, size: 3000, cell: 9000, dens: 0.015, tower: 0.35, ragged: 1.1, high: 0, lit: 0.6, air: 0.72, far: 9000, wind: 13, under: null };
 export const cloudsOf = c => ({ ...FAIR, ...c.sky.clouds, ...(c.day?.sky === 'rain' ? RAIN : null), ...(c.day?.sky === 'sand' && { high: 0.2, dens: 0.012, far: 9000 }) });
 
 export class Sky {
