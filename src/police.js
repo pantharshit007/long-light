@@ -4,7 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { trimMaterial } from './car.js';
 
 /** Black and white, with the word on the doors. */
-export const POLICE_LIVERY = { name: 'Police', c: ['#15171f', '#f1efe8', '#2456c8'], pat: 4, num: 'POLICE' };
+export const POLICE_LIVERY = { name: 'Police', c: ['#15171f', '#f1efe8', '#2456c8'], pat: 4, num: 'POLICE', plate: 'LL 999' };
 /** Which cars they drive: a tourer, a heavy, another tourer and a fast one. Heavies block the road. */
 export const PATROL_CARS = [1, 3, 1, 2], BLOCK_CAR = 3;
 
