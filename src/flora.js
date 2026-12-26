@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { TAU, lerp, clamp, rng, smooth, merge, paint, canvasTex, box, cyl, gable } from './util.js';
 import { atmos } from './atmos.js';
-import { instanced, propMat } from './road.js';
+import { instanced, place, propMat } from './road.js';
 import { templeRuins, fenRuins } from './ruins.js';
 
 /* ---------- foliage: clouds of alpha-tested leaf cards with spherical normals ---------- */
@@ -145,8 +145,72 @@ export function foliageMaterial(tex) {
   });
 }
 
+// Roadside trees have a detailed model and a much cheaper distant one.
+// On phones, batch by distance to the camera instead of distance to any
+// section of road. The inner batch also supplies nearby offscreen shadows.
+function mobilePlants(group) {
+  const batches = [], frustum = new THREE.Frustum(), matrix = new THREE.Matrix4();
+  const last = new THREE.Vector3(), rotation = new THREE.Quaternion(), sphere = new THREE.Sphere();
+  let fov, aspect;
+  group.userData.update = camera => {
+    if (Math.abs(fov - camera.fov) < 2 && aspect === camera.aspect &&
+        last.distanceToSquared(camera.position) < 64 && rotation.angleTo(camera.quaternion) < 0.08) return;
+    last.copy(camera.position); rotation.copy(camera.quaternion);
+    fov = camera.fov; aspect = camera.aspect;
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const update of batches) update();
+  };
+  return (items, material, near, far, tint, range, radius) => {
+    if (!items.length) return;
+    const mesh = (geometry, shadow) => {
+      const m = new THREE.InstancedMesh(geometry, material, items.length);
+      m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false;
+      group.add(m);
+      return m;
+    };
+    const close = mesh(near, !!far), distant = far && mesh(far, false);
+    const all = distant ? [close, distant] : [close];
+    place(close, items);
+    const transforms = close.instanceMatrix.array.slice();
+    const colors = items.map(tint), detailed = new Uint8Array(items.length);
+    for (const m of all) {
+      m.setColorAt(0, colors[0]);
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    }
+    batches.push(() => {
+      for (const m of all) m.count = 0;
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        sphere.center.set(item[0], item[1], item[2]);
+        const d2 = sphere.center.distanceToSquared(last);
+        if (d2 > range * range) continue;
+        // Separate entry and exit distances to prevent flicker at the boundary.
+        const limit = detailed[i] ? 125 : 115;
+        detailed[i] = d2 < limit * limit;
+        const m = distant && !detailed[i] ? distant : close;
+        if (!m.castShadow) {
+          // Include the crown and the movement allowed between updates.
+          sphere.radius = radius * item[5] + 8 + Math.sqrt(d2) * 0.1;
+          if (!frustum.intersectsSphere(sphere)) continue;
+        }
+        matrix.fromArray(transforms, i * 16);
+        m.setMatrixAt(m.count, matrix); m.setColorAt(m.count++, colors[i]);
+      }
+      for (const m of all) {
+        m.visible = m.count > 0;
+        if (!m.visible) continue;
+        for (const a of [m.instanceMatrix, m.instanceColor]) {
+          a.clearUpdateRanges(); a.addUpdateRange(0, m.count * a.itemSize); a.needsUpdate = true;
+        }
+      }
+    });
+  };
+}
+
 export function buildFlora(course, t, terrain, quality) {
   const r = rng(course.seed * 7 + 1), group = new THREE.Group(), mat = foliageMaterial(leafAtlas()), n = terrain.noise, E = t.edge, dens = quality.trees;
+  const mobile = quality.mobile && mobilePlants(group);
   const water = course.water ?? -999;
   const scatter = (count, o) => {
     const near = [], far = [], split = o.split ?? 46; let tries = count * 14;
@@ -165,6 +229,11 @@ export function buildFlora(course, t, terrain, quality) {
     const s = scatter(count, o), V = o.variants ?? 2;
     for (let v = 0; v < V; v++) {
       const f = (_, i) => i % V === v, seed = course.seed + v * 31;
+      if (mobile) {
+        const models = hi => TREES[kind](rng(seed), hi, ...args);
+        mobile(s.near.filter(f).concat(s.far.filter(f)), mat, models(true), models(false), tint, o.low ? 320 : Infinity, kind === 'kapok' ? 28 : 16);
+        continue;
+      }
       const add = l => { for (const m of l) m.userData.grass = !!o.low; group.add(...l); }; // `low`: too small to be missed in a reflection
       if (s.near.length) add(instanced(TREES[kind](rng(seed), true, ...args), mat, s.near.filter(f), true, 4, tint));
       if (s.far.length) add(instanced(TREES[kind](rng(seed), false, ...args), mat, s.far.filter(f), false, 3, tint));
@@ -180,7 +249,9 @@ export function buildFlora(course, t, terrain, quality) {
     for (let i = 0; i < 9; i++) { const q = gr() * TAU, d = gr() * 0.3, x = Math.cos(q) * d, z = Math.sin(q) * d, w = 0.035, h = 0.4 + gr() * 0.45, lx = (gr() - 0.5) * 0.4, lz = (gr() - 0.5) * 0.4, c = Math.cos(q * 3), s = Math.sin(q * 3); P.push(x - c * w, 0, z - s * w, x + c * w, 0, z + s * w, x + lx, h, z + lz); for (let k = 0; k < 3; k++) N.push(0, 1, 0); C.push(a.r, a.g, a.b, a.r, a.g, a.b, b.r, b.g, b.b); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
     const m = atmos(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { key: 'grass', flatNormal: true, vMain: 'float gd = distance(cameraPosition, instanceMatrix[3].xyz); transformed *= smoothstep(130., 70., gd); float gp = instanceMatrix[3].x*.4 + instanceMatrix[3].z*.3; transformed.x += sin(uTime*2.4 + gp)*.10*position.y; transformed.z += cos(uTime*1.9 + gp)*.08*position.y;', fEmissive: '{ vec3 rd = normalize(vWPos - cameraPosition); totalEmissiveRadiance += diffuseColor.rgb*uSunCol*pow(max(dot(rd, uSunDir), 0.), 4.)*1.1*bk.x*(1. - uMoon); }' });
-    const s = scatter(count, { road: 1, min: 1, spread: 16, slope: 0.8, split: 9999, size: [0.7, 1.5], ...o }); const tufts = instanced(g, m, s.near, false, 8, tint); for (const o of tufts) o.userData.grass = true; group.add(...tufts);
+    const s = scatter(count, { road: 1, min: 1, spread: 16, slope: 0.8, split: 9999, size: [0.7, 1.5], ...o });
+    if (mobile) return mobile(s.near, m, g, null, tint, 140, 1);
+    const tufts = instanced(g, m, s.near, false, 8, tint); for (const o of tufts) o.userData.grass = true; group.add(...tufts);
   };
   switch (course.id) {
     case 'dawn': put('cherry', 1300, { patch: 2, cut: -0.3, spread: 60, size: [0.9, 1.7] }); put('maple', 2100, { min: 9, spread: 110, road: 0.3, size: [1, 1.9], slope: 0.75 }); put('bush', 420, { variants: 1, spread: 26, min: 1.5 }, '#5d7434', '#e79ab0'); rocks(240, { slope: 1.6, shore: -1, size: [0.4, 2] }); grass(9000, '#33421c', '#9aa24a'); break;

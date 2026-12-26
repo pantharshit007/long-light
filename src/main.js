@@ -18,7 +18,7 @@ import { Audio, SWING } from './audio.js';
 import { logAt } from './logs.js';
 import { CAMERAS, UI, $ } from './ui.js';
 import { stage } from './stage.js';
-import { tierFor, Scaler } from './quality.js';
+import { tierFor, Scaler, samplesFor } from './quality.js';
 import { NAMES, fullName, lineup } from './rivals.js';
 import { makeDay, courseFor, dayKey, recordKey, today, shuffle, otherSky, describe, goalText, targets, sunCount, GOALS, SKIES } from './day.js';
 import { Mirror, reflective } from './mirror.js';
@@ -44,7 +44,7 @@ const BOOST = [
 class Game {
   constructor() {
     this.canvas = $('#view'); this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false }); const r = this.renderer; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; r.setPixelRatio(1);
-    Promise.resolve(window.claude?.use?.('downloads')).then(d => { this.files = d || null; }, () => {}); this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; initAtmos(); this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(62, 1, 0.25, 6500); this.post = new Post(r); this.mirror = new Mirror(); this.seed = null; /* null follows the calendar */ this.audio = new Audio(); this.audio.vol.music = S.musicOn ? S.music : 0; this.audio.vol.sfx = S.sfx; this.audio.voices = S.voices; this.input = new Input(); this.ui = new UI(this.audio); this.parts = new Particles(); this.scene.add(this.parts.mesh); this.trails = Array.from({ length: 8 }, () => new Trails()); for (const t of this.trails) this.scene.add(t.mesh); this.wheels = new Wheels(9); this.scene.add(reflective(this.wheels.mesh)); this.debris = new Debris(); this.scene.add(this.debris.group);
+    Promise.resolve(window.claude?.use?.('downloads')).then(d => { this.files = d || null; }, () => {}); this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; initAtmos(); this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(62, 1, 0.25, 6500); this.post = new Post(r, stage.touch); this.mirror = new Mirror(); this.seed = null; /* null follows the calendar */ this.audio = new Audio(); this.audio.vol.music = S.musicOn ? S.music : 0; this.audio.vol.sfx = S.sfx; this.audio.voices = S.voices; this.input = new Input(); this.ui = new UI(this.audio); this.parts = new Particles(); this.scene.add(this.parts.mesh); this.trails = Array.from({ length: 8 }, () => new Trails()); for (const t of this.trails) this.scene.add(t.mesh); this.wheels = new Wheels(9); this.scene.add(reflective(this.wheels.mesh)); this.debris = new Debris(); this.scene.add(this.debris.group);
     this.glass = new Glass(); this.ghost = this.makeGhost(); this.time = 0; this.scale = 1; this.slow = 1; this.mode = 'menu'; this.cars = []; this.views = []; this.camVel = V(); this.shake = 0; this.fov = 62; this.cp = V(0, 50, 0); this.ct = V(); this.scaler = new Scaler();
     this.input.bindTouch($('#touch')); this.input.tune(S.steer, S.sense); document.body.classList.toggle('touch', this.input.isTouch); this.lan = new Lan(this, S); this.callouts = new Callouts($('#drivers'), this.camera); this.bind(); addEventListener('resize', () => this.resize()); this.resize();
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.mode === 'race') this.pause(); this.audio.ctx?.suspend(); } else this.audio.ctx?.resume(); });
@@ -52,7 +52,7 @@ class Game {
   /** Do cars drive with their lights on here? On a road without any other light, 'dark'. */
   get lit() { const c = this.world.course; return c.dark ? 'dark' : !!c.beams; }
   get tier() { return tierFor(S.quality, this.input.isTouch, navigator.hardwareConcurrency || 8); }
-  resize() { stage.measure(); const { w, h } = stage, q = this.tier, dpr = Math.min(devicePixelRatio || 1, q.ratio), cap = Math.min(1, Math.sqrt(q.cap / (w * h * dpr * dpr))); this.renderer.setSize(Math.round(w * dpr * cap), Math.round(h * dpr * cap), false); this.camera.aspect = w / h; this.pw = Math.round(w * dpr * cap); this.ph = Math.round(h * dpr * cap); this.post.effects(this.shed ? {} : q); this.post.size(this.pw, this.ph, this.scale, q.samples); }
+  resize() { stage.measure(); const { w, h } = stage, q = this.tier, dpr = Math.min(devicePixelRatio || 1, q.ratio), cap = Math.min(1, Math.sqrt(q.cap / (w * h * dpr * dpr))); this.renderer.setSize(Math.round(w * dpr * cap), Math.round(h * dpr * cap), false); this.camera.aspect = w / h; this.pw = Math.round(w * dpr * cap); this.ph = Math.round(h * dpr * cap); this.post.effects(this.shed ? {} : q); this.post.size(this.pw, this.ph, this.scale, samplesFor(q, this.scale)); }
   /* ---------- navigation ---------- */
   bind() {
     const ui = this.ui, I = this.input; ui.go = a => this.act(a); ui.onCourse = id => this.pickCourse(id); ui.onDay = k => this.deal(k); ui.onCar = i => { S.car = i; this.showroom(); }; ui.onPaint = i => { if (this.locked(i)) return void ($('#kBlurb').textContent = `${LIVERIES[i].name} paint opens at ${LIVERIES[i].suns} suns. You have ${sunCount(store.get('suns', {}))}.`); S.paint = i; this.showroom(); }; ui.onSkill = i => { S.skill = i; this.showroom(); };
@@ -157,7 +157,7 @@ class Game {
   async load(id, day = this.dayOf(id)) {
     this.day = day; if (this.world?.key === dayKey(id, day)) return; this.loading = true; const c = courseFor(courseById(id), day); this.ui.theme(c); this.ui.cover(c, 0, 'Setting the sun'); this.ui.hud(false); await new Promise(r => setTimeout(r, this.world ? 420 : 30)); this.clearCars(); this.parts.clear(); this.glass.clear(this.post.u); if (this.world) { this.scene.remove(this.world.group); this.world.dispose(); }
     const w = this.world = await buildWorld(this.renderer, c, this.shed ? { ...this.tier, soft: 0 } : this.tier, (p, m) => this.ui.cover(c, p, m)); w.key = c.key; this.scene.add(w.group); this.scene.environment = w.env.texture; const g = c.grade, u = this.post.u; u.exposure.value = c.exposure; u.lift.value.set(g.lift).convertLinearToSRGB(); u.liftAmt.value = g.liftAmt; u.gain.value.set(g.gain).convertLinearToSRGB(); u.sat.value = g.sat; u.con.value = g.contrast; this.ui.mapPrep(w.track, c, w.terrain, w.pickups.list); this.audio.play(id, 0);
-    this.camera.position.set(w.track.x[0], w.track.y[0] + 12, w.track.z[0]); w.update(0, this.camera.position, this.camVel); this.ui.cover(c, 0.97, 'Warming up'); await new Promise(r => setTimeout(r, 20)); this.renderer.compile(this.scene, this.camera); this.ui.cover(c, 1, 'Ready'); this.warm = 1.5; this.loading = false; setTimeout(() => this.ui.cover(null), 120);
+    this.camera.position.set(w.track.x[0], w.track.y[0] + 12, w.track.z[0]); w.update(0, this.camera.position, this.camVel); this.ui.cover(c, 0.97, 'Warming up'); await new Promise(r => setTimeout(r, 20)); this.renderer.compile(this.scene, this.camera); this.ui.cover(c, 1, 'Ready'); this.warm = this.tier.mobile ? 0.5 : 1.5; this.loading = false; setTimeout(() => this.ui.cover(null), 120);
   }
   /* ---------- fields of cars ---------- */
   /** Put the oncoming traffic on the road. The LAN room has its own setting. */
@@ -479,13 +479,14 @@ class Game {
     }
     C.position.copy(this.cp); C.up.set(0, 1, 0); this.shake = damp(this.shake, 0, 5.5, dt); if (S.shake && this.shake > 0.004 && !this.ph3) { const k = this.shake * (seat ? 0.045 : 0.24), n = this.time * 31; C.position.x += Math.sin(n * 1.1) * k; C.position.y += Math.sin(n * 1.7 + 1) * k; C.position.z += Math.cos(n * 1.3) * k; } C.lookAt(this.ct); if (this.roll) C.rotateZ(this.roll); if (this.phase === 'done' && this.panel && !this.arrest) C.rotateY(Math.atan(0.42 * this.panel * Math.tan(this.fov * Math.PI / 360) * C.aspect)); /* the car moves clear of the results */ C.fov = C.aspect < 1 ? Math.min(100, this.fov * lerp(1.5, 1, clamp(C.aspect))) : this.fov; C.updateProjectionMatrix(); C.updateMatrixWorld();
     if (c) { const hz = U.uHorizon.value, l = (hz.r + hz.g + hz.b) * 0.3 + 0.05; this.post.u.mud.value.setRGB(l * 0.24, l * 0.165, l * 0.1); this.glass.update(dt || 0, c.v, seat, C.aspect, this.post.u); }
-    if (this.jump || dt <= 0) this.camVel.set(0, 0, 0); else this.camVel.lerp(tmp.copy(C.position).sub(old).divideScalar(dt), 0.35); if (this.camVel.length() > 130) this.camVel.setLength(130); this.jump = false; this.post.u.blur.value = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : blur * (stage.touch ? 0.45 : 1); /* on a small screen a long smear just looks soft */ this.post.u.ca.value = ca; this.post.u.grey.value = damp(this.post.u.grey.value, this.mode === 'paused' && !this.ph3 ? 1 : 0, 8, dt || 0.016);
+    if (this.jump || dt <= 0) this.camVel.set(0, 0, 0); else this.camVel.lerp(tmp.copy(C.position).sub(old).divideScalar(dt), 0.35); if (this.camVel.length() > 130) this.camVel.setLength(130); this.jump = false; this.post.u.blur.value = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : blur * (stage.touch ? 0.28 : 1); /* on a small screen a long smear just looks soft */ this.post.u.ca.value = ca; this.post.u.grey.value = damp(this.post.u.grey.value, this.mode === 'paused' && !this.ph3 ? 1 : 0, 8, dt || 0.016);
   }
   /* ---------- frame ---------- */
   /** The logs swing by the race clock. Before the start it counts down to zero, so nothing jumps when the lights go out. */
   sway(dt) { const H = this.world.hazards; if (!H.logs.length || this.live || this.lan.racing) return; H.time = this.mode === 'race' && ['intro', 'count'].includes(this.phase) ? this.phaseT - (this.phase === 'count' ? 3.8 : this.chase ? 3.4 : 7.2) : H.time + dt; }
   views3d(dt) {
     const dashboard = S.cam === 2 && !this.ph3 && !this.introCam && this.phase === 'race' && (this.mode === 'race' || this.mode === 'paused');
+    this.wheels.mesh.count = this.cars.length * 4;
     const night = this.lit; this.cars.forEach((c, i) => { const v = this.views[i]; v.visible = !c.left && (!c.out || c === this.me) && !(this.lan.racing && c.done != null && c !== this.me); if (!v.visible) { this.wheels.hide(i); return; } v.position.set(c.x, c.y, c.z); if (c.tumble) v.position.y += Math.max(0, ...[-1, 1].flatMap(sd => [0, c.spec.roofY].map(h => -(sd * c.spec.hw * Math.sin(c.tumble) + h * Math.cos(c.tumble))))); /* rests on whichever side is down */ v.rotation.set(c.pitch * 0.9, c.yaw, bodyRoll(c, dashboard && c === this.me), 'YXZ'); const dp = 0; v.shell.position.y = -c.squat + dp; v.shell.rotation.z = -c.steer * clamp(c.v / 60) * 0.03 - c.slip * 0.05; v.shell.rotation.x = (c.input.brake && c.v > 4 ? 0.014 : 0) - (c.boosting ? 0.014 : 0); v.blob.material.visible = true; v.blob.visible = !c.stuntRoll && !c.tumble && (c.grounded || c.air < 0.25); v.brake(c.input.brake > 0.1 && !c.drifting && this.live, night); const lv = c.boosting ? c.level : 0; if (lv) v.lv = lv; v.fk = damp(v.fk || 0, c.boosting ? 1 : c.surge > 0 ? 0.95 : 0, c.boosting || c.surge > 0 ? 18 : 7, dt); v.flame(v.fk, BOOST[c.boosting ? lv : c.surge > 0 ? 0 : v.lv || 0]); v.damage(c.health, clamp(c.v / 60), this.time, p => this.losePart(v, p, c)); v.updateMatrixWorld(true); this.wheels.set(i, v, c.spec, clamp(c.steer * lerp(0.42, 0.14, smooth(0.09, 0.3, Math.abs(c.slip))) - c.slip * 0.95, -0.6, 0.6), c.spin, null, smooth(45, 8, c.health)); });
     this.flow?.update(this.camera.position, this.arrest && this.me); if (this.chase) flashBeacons(this.time, this.calm);
     const w = this.world, f = this.me || this.cars[0]; if (w.lamp && f) { let b = null, bd = 1e9; for (const l of w.road.userData.lamps) { const d = Math.hypot(l[0] - f.x, l[2] - f.z); if (d < bd) { bd = d; b = l; } } w.lamp.position.set(b[0], b[1] - 0.6, b[2]); w.lamp.intensity = 90 * smooth(30, 8, bd); const v = this.views[this.cars.indexOf(f)]; v.localToWorld(w.head.position.set(0, 0.95, f.spec.L / 2 - 0.1)); v.localToWorld(w.head.target.position.set(0, -0.6, f.spec.L / 2 + 24)); }
@@ -568,7 +569,7 @@ class Game {
   }
   tick(real) {
     const paused = this.mode === 'paused', dt = Math.min(real, 0.05) * (paused ? 0 : this.slow); if (!this.world || this.loading) return; this.time += dt; U.uTime.value = this.time; U.uThaw.value = this.world.track.surface.scale; this.input.pollPad(); if (this.ph3) this.fly(Math.min(real, 0.05)); if (!paused) { this.sway(dt); this.sim(dt); } this.world.pickups.update(this.time, dt); this.world.pickups.group.visible = !(this.mode === 'race' && (this.phase === 'finish' || this.phase === 'done')); this.world.hazardView.update(); this.views3d(dt); this.glow(dt); this.updateGhost(); this.cam(paused ? 0 : dt); if (!paused) { this.parts.update(dt); this.debris.update(dt); }
-    const focus = tmp.copy(this.ct).sub(this.camera.position); focus.y = 0; focus.normalize().multiplyScalar(this.world.span * 0.55).add(this.camera.position); if (this.mode === 'show' || this.ph3) focus.copy(this.ct); this.world.update(this.time, focus, this.camVel); this.names(); if (this.chase && this.phase === 'race') this.marks(); this.hud(dt); this.sound(dt);
+    const focus = tmp.copy(this.ct).sub(this.camera.position); focus.y = 0; focus.normalize().multiplyScalar(this.world.span * 0.55).add(this.camera.position); if (this.mode === 'show' || this.ph3) focus.copy(this.ct); this.world.update(this.time, focus, this.camVel, this.camera); this.names(); if (this.chase && this.phase === 'race') this.marks(); this.hud(dt); this.sound(dt);
   }
   /** You hear a log come across the road just ahead, so you can time it by ear. */
   hearLogs(c, R) {
@@ -595,11 +596,12 @@ class Game {
   }
   /** Trade resolution for frame rate, slowly and with a memory for what did not work. */
   adapt(real) {
-    if (S.quality === 'high' || this.loading || document.hidden || real > 0.25) return;
+    const tier = this.tier;
+    if ((!tier.mobile && S.quality === 'high') || this.loading || document.hidden || real > 0.25 || !this.world) return;
     if (this.warm) { this.warm -= Math.min(this.warm, real); return; }
-    const s = this.scaler.frame(real, this.tier.floor);
+    const s = this.scaler.frame(real, tier);
     if (s < 0.85 && !this.shed && this.tier.ao) { this.shed = true; this.post.effects({}); this.world.shade({ ...this.tier, soft: 0 }); } // drop the depth effects for good before giving up more sharpness
-    if (s !== this.scale) { this.scale = s; this.post.size(this.pw, this.ph, s, this.tier.samples); }
+    if (s !== this.scale) { this.scale = s; this.post.size(this.pw, this.ph, s, samplesFor(tier, s)); }
   }
   async run() {
     try { await document.fonts.load('800 40px Archivo'); } catch { /* fall back to system type */ } const first = store.get('last', 'dusk'); await this.load(first); this.attract(); this.toTitle(); if (__LAN_HOST__) this.lan.open(); let last = performance.now();

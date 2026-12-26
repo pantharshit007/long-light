@@ -33,7 +33,7 @@ On phones and tablets the game is always landscape. It goes full screen and lock
 The car accelerates automatically. With your left thumb, turn the rim of the wheel or slide sideways from the hub. The wheel comes to your thumb if you land beside it. **Wheel sensitivity** in Settings sets how far you have to turn it. If you prefer buttons, set **Steer with** to Arrows for a left and a right arrow. The brake pedal and Boost are on the right.
 **Cornering help** in Settings leans the car into bends and eases it off walls. Turning it off doesn't change the wheel or the arrows.
 
-**Picture** in Settings picks the graphics. High adds soft sun shadows, ambient occlusion, sunlit mist and planar reflections on water and wet roads. Auto uses them on computers with four or more cores, drops them if the frame rate falls, and keeps phones on a lighter set.
+**Picture** in Settings picks the graphics. On phones, Auto favours smooth steering and High favours sharper detail. Both adjust resolution and anti-aliasing as frame times change. Low starts at a lower resolution for slower devices. On desktop, High adds soft sun shadows, ambient occlusion, sunlit mist and planar reflections on water and wet roads. Desktop Auto uses those effects on computers with four or more cores and drops them if the frame rate falls.
 
 ## A different day
 

@@ -4,7 +4,6 @@ import { U, PARS } from './atmos.js';
 
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 const mat = (fs, uniforms, o = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: 'varying vec2 vUv;\n' + fs, uniforms, depthTest: false, depthWrite: false, ...o });
-const LEVELS = 6;
 
 /* Depth back to metres from the eye, and to a point in view space. */
 const DEPTH = `uniform highp sampler2D tDepth; uniform vec4 uProj; uniform vec2 uNF;
@@ -14,7 +13,9 @@ const IGN = 'float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(.06711
 
 /** HDR scene -> ambient occlusion + lit mist -> bloom pyramid + light shafts -> motion blur, grade, tone curve. */
 export class Post {
-  constructor(renderer) {
+  constructor(renderer, mobile = false) {
+    this.mobile = mobile;
+    const taps = mobile ? 4 : 9;
     this.r = renderer; this.fsq = new FullScreenQuad(); this.down = []; this.up = []; this.samples = 4;
     this.mPre = mat(`uniform sampler2D t; uniform vec2 px; void main(){ vec3 s = vec3(0.); float w = 0.; for (int i = 0; i < 4; i++){ vec2 o = vec2(float(i & 1)*2. - 1., float(i >> 1)*2. - 1.); vec3 c = min(texture2D(t, vUv + o*px).rgb, vec3(24.)); float l = max(c.r, max(c.g, c.b)), k = 1./(1. + l); s += c*max(l - 1.05, 0.)/max(l, 1e-3)*k; w += k; } gl_FragColor = vec4(s/w, 1.); }`, { t: { value: null }, px: { value: new THREE.Vector2() } });
     this.mDown = mat(`uniform sampler2D t; uniform vec2 px; void main(){ vec3 c = texture2D(t, vUv).rgb*4.; c += texture2D(t, vUv + px).rgb + texture2D(t, vUv - px).rgb + texture2D(t, vUv + px*vec2(1., -1.)).rgb + texture2D(t, vUv - px*vec2(1., -1.)).rgb; gl_FragColor = vec4(c/8., 1.); }`, { t: { value: null }, px: { value: new THREE.Vector2() } });
@@ -58,7 +59,7 @@ export class Post {
         // Drops on the windscreen: each one is a lens that shows the view behind it upside down.
         if (wet > 0.) { vec3 w = texture2D(tWet, vUv).rgb; n = (w.rg - .50196)*2.; n *= smoothstep(.02, .06, length(n)); dirt = w.b; uv = clamp(vUv - n*vec2(.12, .2), .002, .998); }
         float j = texture2D(tNoise, gl_FragCoord.xy/256. + fract(uTime*7.13)*vec2(1., .7)).g;
-        if (blur > .002) { col = vec3(0.); vec2 d = c*m*blur/9.; float k = min(ca*.5, .4); /* lean red to one end of the smear and blue to the other */ for (int i = 0; i < 9; i++) { float q = (float(i) - 4.)*.25*k; col += texture2D(t, uv - d*(float(i) + j)).rgb*vec3(1. - q, 1., 1. + q); } col /= 9.; } else col = texture2D(t, uv).rgb;
+        if (blur > .002) { col = vec3(0.); vec2 d = c*m*blur/${taps}.; float k = min(ca*.5, .4); /* lean red to one end of the smear and blue to the other */ for (int i = 0; i < ${taps}; i++) { float q = (float(i)*2./${taps - 1}. - 1.)*k; col += texture2D(t, uv - d*(float(i) + j)).rgb*vec3(1. - q, 1., 1. + q); } col /= ${taps}.; } else col = texture2D(t, uv).rgb;
         if (ca > .001 && blur <= .002) { vec2 o = c*m*ca*.012; col.r = mix(col.r, texture2D(t, uv - o).r, .7); col.b = mix(col.b, texture2D(t, uv + o).b, .7); }
         if (uFx.x + uFx.y > 0.) { float z = eye(vUv);
           // Shade only the light that comes from all around: bright, sunlit and glowing pixels keep theirs.
@@ -82,8 +83,10 @@ export class Post {
   size(w, h, scale, samples) {
     w = Math.max(2, Math.round(w * scale)); h = Math.max(2, Math.round(h * scale)); if (this.w === w && this.h === h && this.samples === samples && this.main) return; this.w = w; this.h = h; this.samples = samples; this.main?.depthTexture?.dispose(); this.depth.tDepth.value = null; for (const t of [this.main, this.ao, this.ao2, this.fog, this.fog2, this.shaft, ...this.down, ...this.up]) t?.dispose();
     const rt = (a, b, o = {}) => new THREE.WebGLRenderTarget(a, b, { type: THREE.HalfFloatType, depthBuffer: false, ...o }); const fx = this.fx || {}, deep = fx.ao || fx.fog; this.main = rt(w, h, { depthBuffer: true, samples, ...(deep && { depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) }) });
-    const pair = (on, a, b) => on ? [rt(a, b), rt(a, b)] : [null, null]; [this.ao, this.ao2] = pair(fx.ao, w >> 1, h >> 1); [this.fog, this.fog2] = pair(fx.fog, w >> 2, h >> 2); this.down = []; this.up = []; let a = w, b = h;
-    for (let i = 0; i < LEVELS; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.down.push(rt(a, b)); if (i < LEVELS - 1) this.up.push(rt(a, b)); } this.shaft = rt(w >> 2, h >> 2);
+    const pair = (on, a, b) => on ? [rt(a, b), rt(a, b)] : [null, null]; [this.ao, this.ao2] = pair(fx.ao, w >> 1, h >> 1); [this.fog, this.fog2] = pair(fx.fog, w >> 2, h >> 2); this.down = []; this.up = []; // Phones start bloom at quarter resolution to avoid two large HDR passes.
+    const levels = this.mobile ? 4 : 6;
+    let a = this.mobile ? w >> 1 : w, b = this.mobile ? h >> 1 : h;
+    for (let i = 0; i < levels; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.down.push(rt(a, b)); if (i < levels - 1) this.up.push(rt(a, b)); } const shift = this.mobile ? 3 : 2; this.shaft = rt(Math.max(2, w >> shift), Math.max(2, h >> shift));
   }
   pass(m, target) { this.fsq.material = m; this.r.setRenderTarget(target); this.fsq.render(this.r); }
   smoothOut(a, b, isAO) { const u = this.mSoft.uniforms; u.uZ.value = isAO ? 1 : 0; u.t.value = a.texture; u.px.value.set(1 / a.width, 0); this.pass(this.mSoft, b); u.t.value = b.texture; u.px.value.set(0, 1 / a.height); this.pass(this.mSoft, a); }
@@ -94,8 +97,9 @@ export class Post {
     if (this.ao) { const u = this.mAO.uniforms; u.px.value.set(1 / this.ao.width, 1 / this.ao.height); u.uPix.value = P[5] / 2; u.uTaps.value = this.fx.ao; this.pass(this.mAO, this.ao); this.smoothOut(this.ao, this.ao2, true); this.u.tAO.value = this.ao.texture; this.u.pxA.value.copy(u.px.value); }
     if (this.u.uFx.value.y) { const u = this.mFog.uniforms; u.tShadow.value = u.tBeam.value = shadow; if (dark) { u.uShadowM.value.makeScale(0, 0, 0).setPosition(9, 9, 9); u.uBeamM.value.copy(key.shadow.matrix); } else u.uShadowM.value.copy(world.sun.shadow.matrix); u.uCamW.value.copy(camera.matrixWorld); u.tGround.value = world.terrain.heightTex; u.uSunK.value = world.sun.intensity; u.uAir.value.copy(U.uHorizon.value).lerp(U.uMid.value, 0.4).multiplyScalar(0.22); u.uSteps.value = this.fx.fog; this.pass(this.mFog, this.fog); this.smoothOut(this.fog, this.fog2, false); this.u.tFog.value = this.fog.texture; this.u.pxF.value.set(1 / this.fog.width, 1 / this.fog.height); }
     this.mPre.uniforms.t.value = this.main.texture; this.mPre.uniforms.px.value.set(1 / this.w, 1 / this.h); this.pass(this.mPre, this.down[0]);
-    for (let i = 1; i < LEVELS; i++) { const s = this.down[i - 1]; this.mDown.uniforms.t.value = s.texture; this.mDown.uniforms.px.value.set(1 / s.width, 1 / s.height); this.pass(this.mDown, this.down[i]); }
-    let low = this.down[LEVELS - 1]; for (let i = LEVELS - 2; i >= 0; i--) { const u = this.mUp.uniforms; u.t.value = this.down[i].texture; u.tLow.value = low.texture; u.px.value.set(1 / low.width, 1 / low.height); this.pass(this.mUp, this.up[i]); low = this.up[i]; }
+    const levels = this.down.length;
+    for (let i = 1; i < levels; i++) { const s = this.down[i - 1]; this.mDown.uniforms.t.value = s.texture; this.mDown.uniforms.px.value.set(1 / s.width, 1 / s.height); this.pass(this.mDown, this.down[i]); }
+    let low = this.down[levels - 1]; for (let i = levels - 2; i >= 0; i--) { const u = this.mUp.uniforms; u.t.value = this.down[i].texture; u.tLow.value = low.texture; u.px.value.set(1 / low.width, 1 / low.height); this.pass(this.mUp, this.up[i]); low = this.up[i]; }
     const v = this._v || (this._v = new THREE.Vector3()); v.copy(U.uSunDir.value).multiplyScalar(1000).add(camera.position).project(camera); const front = v.z < 1, e = Math.max(Math.abs(v.x), Math.abs(v.y)); this.mShaft.uniforms.amt.value = front ? sun * Math.max(0, 1 - Math.max(0, e - 0.9) / 0.7) : 0; this.mShaft.uniforms.sun.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5); this.mShaft.uniforms.t.value = this.main.texture; this.pass(this.mShaft, this.shaft);
     this.u.t.value = this.main.texture; this.u.tBloom.value = low.texture; this.u.tShaft.value = this.shaft.texture; this.pass(this.mOut, null);
   }

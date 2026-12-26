@@ -103,7 +103,8 @@ export class UI {
     seg('Cornering help', 'help', onOff, 'Leans the car into bends and away from walls');
     seg('Oncoming traffic', 'traffic', [[0, 'Off'], [1, 'Light'], [2, 'Busy']], note(S.traffic), (v, say) => { say.textContent = note(v); });
     rng('Music', 'music'); rng('Car and effects', 'sfx'); seg('Driver voices', 'voices', onOff); if (stage.canFill) seg('Full screen', 'full', onOff);
-    seg('Picture', 'quality', [['auto', 'Auto'], ['high', 'High'], ['low', 'Low']]); seg('Speed in', 'units', [['kmh', 'km/h'], ['mph', 'mph']]); seg('Camera shake', 'shake', onOff);
+    seg('Picture', 'quality', [['auto', 'Auto'], ['high', 'High'], ['low', 'Low']], stage.touch ? 'Auto favours smooth racing. High favours sharper detail.' : '');
+    seg('Speed in', 'units', [['kmh', 'km/h'], ['mph', 'mph']]); seg('Camera shake', 'shake', onOff);
   }
   results(title, sub, rows, next, again, deal, suns, note, scene) { $('#results').className = 'screen veil' + (scene ? ' scene ' + scene : ''); $('#rSuns').hidden = !suns && !note; this.suns($('#rSuns div'), suns || {}); $('#rSuns p').textContent = note || ''; $('#rDeal').style.display = again && deal ? '' : 'none'; $('#rNext').classList.toggle('lead', !again); $('#rTitle').textContent = title; $('#rSub').textContent = sub; const t = $('#rTable'); t.textContent = ''; for (const r of rows) t.append(el('tr', { className: r.me ? 'me' : '' }, ...r.cells.map(x => el('td', { textContent: x })))); $('#rNext').textContent = next || ''; $('#rNext').style.display = next ? '' : 'none'; $('#rAgain').style.display = again ? '' : 'none'; }
   /** Which page of the guide shows in Settings. */
