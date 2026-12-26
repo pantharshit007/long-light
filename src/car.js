@@ -64,7 +64,7 @@ function loft(stations, section, pick, bumper) {
   }
   /* a flat stretch at a cap gives triangles with no area: no normal, so they would draw as white dots */
   const solid = a => { const r = []; for (let i = 0; i < a.length; i += 9) { const ux = a[i + 3] - a[i], uy = a[i + 4] - a[i + 1], uz = a[i + 5] - a[i + 2], vx = a[i + 6] - a[i], vy = a[i + 7] - a[i + 1], vz = a[i + 8] - a[i + 2]; if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) > 1e-6) for (let j = 0; j < 9; j++) r.push(a[i + j]); } return r; };
-  const geo = {}; for (const k in out) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(solid(out[k]), 3)); geo[k] = toCreasedNormals(g, k === 'glass' ? 0.9 : 0.81); }
+  const geo = {}; for (const k in out) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(solid(out[k]), 3)); geo[k] = toCreasedNormals(g, k === 'glass' ? 0.9 : 0.65); }
   return geo;
 }
 
@@ -122,19 +122,38 @@ function buildBody(c) {
     if (j === 2) return 'paint'; return z > c.rf - 0.004 || z < c.rr + 0.004 ? (hh > 0.035 ? 'glass' : 'paint') : 'paint';
   });
   // everything bolted on: floor, splitter, skirts, diffuser, mirrors, pipes, wings
-  const T = [], dk = '#101014', met = '#9a9ca4', f = h, wF = plan(h - 0.15), wR = plan(-h + 0.12), yF = top(h - 0.05), yR = top(-h + 0.05), both = fn => { for (const s of [-1, 1]) fn(s); };
+  const T = [], dk = '#101014', met = '#9a9ca4', wF = plan(h - 0.15), wR = plan(-h + 0.12), yF = top(h - 0.05), yR = top(-h + 0.05), both = fn => { for (const s of [-1, 1]) fn(s); };
   /** Mark what `fn` adds as a part that can come off. */
   const part = (name, fn) => { const n = T.length; fn(); for (let i = n; i < T.length; i++) T[i].userData.part = name; };
   T.push(box(c.hw * 1.56, 0.1, c.L * 0.88, dk, 0, c.sill + 0.05, 0));
   for (const w of zw) both(s => { const k = new THREE.CylinderGeometry(Ra, Ra, 0.42, 24, 1, false); k.rotateZ(Math.PI / 2); k.translate(s * (plan(w) - 0.25), c.R, w); T.push(paint(k, '#060608')); });
-  /** A flat blade that follows the plan of the car, standing `out` proud of it. */
-  const blade = (z0, z1, out, y, th, col = dk) => { const P = [], n = 14, pt = i => { const z = lerp(z0, z1, i / n), zz = clamp(z, -h + 0.001, h - 0.001), over = Math.max(0, Math.abs(z) - h); return [plan(zz) * (1 - 0.09 * curl(zz)) + out - over * 1.4, z]; }, q = (...v) => { for (const k of [0, 1, 2, 0, 2, 3]) P.push(...v[k]); };
-    for (let i = 0; i < n; i++) { const [xa, za] = pt(i), [xb, zb] = pt(i + 1); q([-xa, y + th, za], [-xb, y + th, zb], [xb, y + th, zb], [xa, y + th, za]); q([-xa, y, za], [xa, y, za], [xb, y, zb], [-xb, y, zb]); q([xa, y, za], [xa, y + th, za], [xb, y + th, zb], [xb, y, zb]); q([-xa, y, za], [-xb, y, zb], [-xb, y + th, zb], [-xa, y + th, za]); }
-    for (const [i, s] of [[0, -1], [n, 1]]) { const [x, z] = pt(i); s > 0 ? q([-x, y, z], [x, y, z], [x, y + th, z], [-x, y + th, z]) : q([x, y, z], [-x, y, z], [-x, y + th, z], [x, y + th, z]); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); T.push(paint(g, col)); };
+  // Sample the splitter and diffuser across their width to follow the bumper crown.
+  // Both faces share a footprint so the thin outer edges remain vertical.
+  const blade = (z0, z1, out, y, th, col = dk) => {
+    const P = [], curved = z0 < -h || z1 > h, n = curved ? 8 : 14, spans = curved ? 10 : 1;
+    const quad = (...v) => { for (const k of [0, 1, 2, 0, 2, 3]) P.push(...v[k]); };
+    const rows = Array.from({ length: n + 1 }, (_, i) => {
+      const z = lerp(z0, z1, i / n), zz = clamp(z, -h + 0.001, h - 0.001);
+      const width = plan(zz) * (1 - 0.09 * curl(zz)) + out - Math.max(0, Math.abs(z) - h) * 1.4;
+      return Array.from({ length: spans + 1 }, (_, j) => {
+        const x = width * (2 * j / spans - 1), depth = curved ? bumper(x, y + th, z) : z;
+        return [[x, y, depth], [x, y + th, depth]];
+      });
+    });
+    for (let i = 0; i < n; i++) for (let j = 0; j < spans; j++) {
+      const [a, A] = rows[i][j], [b, B] = rows[i + 1][j];
+      const [d, D] = rows[i][j + 1], [e, E] = rows[i + 1][j + 1];
+      quad(A, B, E, D); quad(a, d, e, b);
+      if (!j) quad(a, b, B, A);
+      if (j === spans - 1) quad(d, D, E, e);
+      if (!i) quad(d, a, A, D);
+      if (i === n - 1) quad(b, e, E, B);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); T.push(paint(g, col));
+  };
   part('lip', () => blade(h - 0.42, h + 0.035, 0.012, c.sill - 0.03, 0.022)); blade(-c.wb / 2 + Ra + 0.02, c.wb / 2 - Ra - 0.02, 0.035, c.sill - 0.03, 0.05); blade(-h - 0.02, -h + 0.34, -0.04, c.sill + 0.045, 0.026);
-  part('lip', () => both(s => { const cn = new THREE.BoxGeometry(0.018, 0.13, 0.2); cn.translate(s * (wF - 0.02), c.sill + 0.03, h - 0.2); T.push(paint(cn, dk)); }));
-  for (let k = -2; k <= 2; k++) { const fin = new THREE.BoxGeometry(0.018, 0.1, 0.32); fin.rotateX(-0.2); fin.translate(k * wR * 0.27, c.sill + 0.035, -h + 0.16); T.push(paint(fin, '#1b1b20')); }
+  part('lip', () => both(s => { const cn = new THREE.BoxGeometry(0.018, 0.13, 0.2); cn.translate(s * (wF - 0.02), c.sill + 0.03, bumper(wF - 0.02, c.sill, h - 0.2)); T.push(paint(cn, dk)); }));
+  for (let k = -2; k <= 2; k++) { const fin = new THREE.BoxGeometry(0.018, 0.1, 0.32); fin.rotateX(-0.2); fin.translate(k * wR * 0.27, c.sill + 0.035, bumper(k * wR * 0.27, c.sill + 0.07, -h) + 0.16); T.push(paint(fin, '#1b1b20')); }
   const mz = c.cowl - 0.36; both(s => part(s < 0 ? 'mirrorR' : 'mirrorL', () => { const m = new THREE.SphereGeometry(0.1, 14, 10); m.scale(1.1, 0.55, 0.55); m.rotateY(-s * 0.2); m.translate(s * (plan(mz) + 0.05), top(mz) + 0.125, mz); const arm = new THREE.BoxGeometry(0.17, 0.02, 0.06); arm.rotateZ(s * 0.36); arm.translate(s * (plan(mz) - 0.05), top(mz) + 0.075, mz + 0.01); T.push(paint(m, dk), paint(arm, dk)); }));
   /* pipes: where they sit is part of each car's face from behind */
   const pipe = [[0.34, 0.12, 0.052, 0], [0.62, 0.11, 0.062, 1], [0.13, 0.4, 0.06, 0], [0.66, 0.1, 0.066, 1]][c.look], ey = c.sill + pipe[1], ez = -h + 0.02;
@@ -151,7 +170,8 @@ function buildBody(c) {
   });
   const fin = new THREE.ConeGeometry(0.05, 0.1, 4); fin.scale(0.3, 0.6, 1.6); fin.translate(0, c.roofY + 0.045, c.rr + 0.16); if (c.look !== 2) T.push(paint(fin, dk));
   const mergeP = list => { const l = list.filter(Boolean).map(q => { q = q.index ? q.toNonIndexed() : q; for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); return q; }); return merge(l); };
-  return (cache[c.id] = { paint: mergeP([g.paint, cab.paint]), glass: mergeP([cab.glass]), ...split(T), tailAt: [wR * 0.78, c.sill + (yR - c.sill) * 0.66, -f], exhaust: [wR * pipe[0] - pipe[3] * 0.075, ey, ez - 0.09], pipeR: pipe[2] * (1 + pipe[3] * 0.7),
+  const tailX = wR * 0.78, tailY = c.sill + (yR - c.sill) * 0.66;
+  return (cache[c.id] = { paint: mergeP([g.paint, cab.paint]), glass: mergeP([cab.glass]), ...split(T), tailAt: [tailX, tailY, bumper(tailX, tailY, -h)], exhaust: [wR * pipe[0] - pipe[3] * 0.075, ey, ez - 0.09], pipeR: pipe[2] * (1 + pipe[3] * 0.7),
     dims: { dim: [h, wF * 0.93, wR * 0.93, c.sill], face: [lerp(c.sill + 0.07, mid(h), 0.36), lerp(yF, mid(h), 0.36), lerp(c.sill + 0.07, mid(-h), 0.36), lerp(yR, mid(-h), 0.36)], plan: [c.cowl, c.rr, c.wb / 2, c.R], belt } });
 }
 
@@ -231,7 +251,7 @@ const PAINT_COLOR = `vec3 pc = uC1; vec3 on = normalize(vON); float ax = abs(vO.
   float surround = rear*bx(pf, lens, vec2(ro.x*.96, ro.y*.155), .065, -.018);
   blk = max(blk, surround*.94);
   chrome = max(chrome, rear*bx(pf, lens + vec2(0., ro.y*.16), vec2(ro.x*.84, .005), .004, -.018)*.42);
-  float emblem = rear*bx(pf, lens, vec2(.062, .031), .018, 0.);
+  float emblem = abs(uLook - 2.) < .5 ? 0. : rear*bx(pf, lens, vec2(.062, .031), .018, 0.);
   tl *= 1. - emblem;
   chrome = max(chrome, emblem*st(pf.y - lens.y - ax*.38, -.022, -.009));
   /* panel gaps: doors, bonnet, boot, and a fuel flap on one side */
