@@ -4,7 +4,7 @@ import { atmos } from './atmos.js';
 import { ASPHALT, GROUND } from './ground.js';
 import { tarTexture } from './tar.js';
 
-const LOOK = {
+export const LOOK = {
   dawn: { a: '#46474a', b: '#616265', edge: '#f4e9e2', mid: '#f1c14e', drift: '#e8a3b0', driftAmt: 0.55, kerbA: '#c8352b', kerbB: '#f3e8e0' },
   noon: { a: '#514f4e', b: '#6d6a67', edge: '#fff6e2', mid: '#ffb21a', drift: '#c47a45', driftAmt: 0.6, kerbA: '#d8432a', kerbB: '#fff3dc' },
   dusk: { a: '#4d4c4e', b: '#686668', edge: '#fff0da', mid: '#fff0da', drift: '#b58f62', driftAmt: 0.35, kerbA: '#1f5fa8', kerbB: '#fdf0dd' },

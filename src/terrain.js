@@ -140,7 +140,8 @@ function groundMaterial(c, far) {
           vec3 w = abs(gN); float x = smoothstep(.35, .65, w.x/(w.x + w.z)); vec4 dz = vec4(dFdx(P.zy), dFdy(P.zy)), dx = vec4(dFdx(P.xy), dFdy(P.xy)); vec4 r = vec4(0.); vec3 rl = vec3(0.);
           if (x > .01) { vec4 b = scan(P.zy, uLand.w, dz, .0137), q = scan(P.zy, uLand.w, dz, .052); q = mix(b, q, .55); if (near > 0.) q = mix(q, scan(P.zy, uLand.w, dz, .21), .42*near); r += q*x; rl += vec3(0., q.b - .5, q.g - .5)*x; }
           if (x < .99) { vec4 b = scan(P.xy, uLand.w, dx, .0137), q = scan(P.xy, uLand.w, dx, .052); q = mix(b, q, .55); if (near > 0.) q = mix(q, scan(P.xy, uLand.w, dx, .21), .42*near); r += q*(1. - x); rl += vec3(q.g - .5, q.b - .5, 0.)*(1. - x); }
-          float cut = smoothstep(.16, .5, r.a), grows = uMoss.a*smoothstep(.45, .60, nz(P.xz*.021 + P.y*.013).r*.55 + nz(P.xz*.13 + P.y*.05).g*.25 + (rl.y + .5)*.22 + (gN.y - .35)*.42);
+          float cut = smoothstep(.16, .5, r.a), ledge = nz(vec2((P.x + P.z)*.010 + P.y*.004, P.y*.036 + (P.x - P.z)*.003)).r;
+          float grows = uMoss.a*smoothstep(.40, .74, ledge*.42 + nz(vec2(P.x + P.z, P.y*2.2)*.09).g*.22 + (rl.y + .5)*.42 + (gN.y - .35)*.55 - (r.a - .5)*.18); // along the ledges and in the cracks
           mac.rgb = mix(mac.rgb*mix(vec3(.42, .40, .40), vec3(1.), cut), mix(mac.rgb, uMoss.rgb*(.55 + .9*fl.z), grows), steep); r.r = mix(clamp((r.r - .5)*1.35 + .5, 0., 1.), .5, grows*.7);
           tone = mix(tone, r.r, steep); lean = mix(lean, rl*mix(3., 1., grows), steep); tall = mix(tall, r.a, steep); }
       float show = mix(.55, 1., smoothstep(260., 40., gd)); diffuseColor.rgb = mac.rgb*mix(1., .30 + 1.40*tone, show)*mix(1., .72 + .28*smoothstep(.0, .35, tall), near);

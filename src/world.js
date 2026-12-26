@@ -6,7 +6,7 @@ import { Terrain } from './terrain.js';
 import { Aurora } from './aurora.js';
 import { Sky } from './sky.js';
 import { U, makeSky, makeWater, setCourseLight, envScene } from './atmos.js';
-import { buildRoad } from './road.js';
+import { LOOK, buildRoad } from './road.js';
 import { buildFlora, buildLandmarks } from './flora.js';
 import { makeWeather, Skids } from './fx.js';
 import { Hazards } from './hazards.js';
@@ -26,7 +26,7 @@ export async function buildWorld(renderer, course, quality, tell = () => {}) {
   await say(0.12, 'Surveying the road'); const track = w.track = new Track(course);
   await say(0.22, 'Raising the hills'); const terrain = w.terrain = new Terrain(visual, track); w.mirrored = []; await say(0.45, 'Shading the valleys'); const land = terrain.meshes(quality.mobile); g.add(land); w.mirrored.push(land); const paint = new GroundPaint(renderer, visual, terrain, terrain.farMap, quality.mobile);
   await say(0.58, 'Laying the road'); g.add(w.road = buildRoad(visual, track, terrain)); w.mirrored.push(...w.road.children.filter(o => o.material !== w.road.userData.roadMat));
-  if (track.routes.length) { const v = routeView(track, terrain); solid.push(v); g.add(v); w.mirrored.push(v); }
+  if (track.routes.length) { const v = routeView(track, terrain, LOOK[visual.id]); solid.push(v); g.add(v); w.mirrored.push(v); }
   if (track.trails.length) { const v = trailView(visual, track); solid.push(v); g.add(v); w.mirrored.push(v); }
   terrain.clear = []; await say(0.7, 'Opening the villages'); const lm = buildLandmarks(visual, track, terrain); solid.push(lm.group); g.add(lm.group); w.mirrored.push(lm.group);
   await say(0.84, 'Planting trees'); const flora = w.flora = await buildFlora(visual, track, terrain, quality, renderer); g.add(flora); w.mirrored.push(...flora.children.filter(o => !o.userData.grass)); // after the buildings, which keep some ground clear

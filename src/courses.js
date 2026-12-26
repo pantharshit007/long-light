@@ -345,7 +345,9 @@ export const ALL_COURSES = [
       vec3 floor_ = mix(moss, earth, smoothstep(.60,.72,k)*.8);
       floor_ = mix(floor_, vec3(.075,.062,.030)*(.7+.7*s), smoothstep(.52,.70,nz(p.xz*.21).r)*.45);
       vec3 lime = mix(vec3(.17,.18,.155), vec3(.50,.50,.43), nz(vec2(p.x+p.z,p.y*.30)*.045).r*.75 + s*.25); // rain-streaked cliffs
-      lime = mix(lime, vec3(.030,.085,.022), smoothstep(.44,.60,nz(vec2(p.x-p.z,p.y*.7)*.03).a)*.85);
+      float run = nz(vec2((p.x-p.z)*.055 + p.y*.006, p.y*.0045)).g, hang = nz(vec2((p.x+p.z)*.012, p.y*.030 + (p.x-p.z)*.004)).a;
+      lime *= mix(1., .52, smoothstep(.46,.72,run)); lime = mix(lime, vec3(.215,.150,.085), smoothstep(.56,.80,nz(vec2((p.x+p.z)*.021, p.y*.006)).r)*.35); // black where water runs, rust where it has stopped
+      lime = mix(lime, vec3(.040,.095,.026), smoothstep(.40,.80,hang + (n.y-.25)*.5)*.8); // what grows on the ledges
       vec3 c = mix(lime, floor_, smoothstep(.56,.78,n.y+(s-.5)*.18));
       c = mix(mix(vec3(.10,.050,.026), vec3(.21,.115,.055), s), c, smoothstep(12.1,15.2,p.y+s*1.2));
       rough = mix(.62, .96, smoothstep(12.4,17.,p.y));`,
