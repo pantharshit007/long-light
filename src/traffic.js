@@ -72,6 +72,16 @@ export class Traffic {
   }
   laneAt(f) { const N = this.track.N, g = mod(f, N), i = Math.floor(g) % N; return lerp(this.lane[i], this.lane[(i + 1) % N], g - Math.floor(g)); }
   reset() { this.time = 0; for (const v of this.list) { v.home = v.start; this.place(v, v.start); } this.stop = null; }
+  /** Put everyone where they would be by now if they had been driving since the start, for a road that gets its traffic
+      during a race. Anyone who would turn up in front of the player, or on top of another racer, starts further on. */
+  join(time, me, cars) {
+    this.time = time; const { N, ds } = this.track, step = 20 / ds, clear = (v, p) => cars.every(c => { const d = this.gap(p, c.f); return c.out || (c === me ? d < -60 || d > 260 : Math.abs(d) > 70); }) && this.list.every(o => o === v || o.mate === v || !o.set || Math.abs(this.gap(p, o.p)) > 40);
+    for (const v of this.list) { // a pair's first car comes before its second in the list
+      v.set = false; const first = v.lead ? v.lead.p + this.apart(v) / ds : v.start - CRUISE * time / ds; let p = mod(first, N);
+      for (let k = 1; k * step < N && !clear(v, p); k++) p = mod(first + k * step, N);
+      v.home = p; this.place(v, p); v.set = true;
+    }
+  }
   place(v, p) { Object.assign(v, { p, v: CRUISE, tossed: false, t: 0, tumble: 0, flip: 0, roll: 0, pitch: 0, over: 0, heard: 0 }); v.bumped.clear(); this.pose(v); }
   pose(v) {
     const t = this.track, q = v.r, lane = this.laneAt(v.p), on = this.laneAt(v.p + 1), lat = v.lat = lane + this.aside(v, lane); t.sample(v.p, q); q.lat = lat; q.y = q.y0 + lat * q.slope; v.f = q.f;

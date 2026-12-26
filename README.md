@@ -31,7 +31,7 @@ The computer runs the race clock, collisions, boost pickups and finish order. Th
 
 On phones and tablets the game is always landscape. It goes full screen and locks sideways where the browser allows it. Where it can't, such as on iPhone or with rotation lock on, the picture turns itself, so just hold the phone sideways. Only the LAN join form stays upright, for typing. Turn full screen off in Settings.
 The car accelerates automatically. Turn the steering wheel with your left thumb. It comes to your thumb if you land beside it. **Wheel sensitivity** in Settings sets how far you have to turn it. If you prefer buttons, set **Steer with** to Arrows for a left and a right arrow. The brake pedal and Boost are on the right.
-Steering help in Settings leans the car into bends and eases it off walls.
+**Cornering help** in Settings leans the car into bends and eases it off walls. Turning it off doesn't change the wheel or the arrows.
 
 **Picture** in Settings picks the graphics. High adds soft sun shadows, ambient occlusion, sunlit mist and planar reflections on water and wet roads. Auto uses them on computers with four or more cores, drops them if the frame rate falls, and keeps phones on a lighter set.
 
@@ -100,7 +100,7 @@ Cars, vans and trucks come the other way in the left-hand lane, in every mode an
 - Rivals and police steer around it, and sometimes get it wrong. In a chase, drivers hear the sirens when you are about 125 m away: they indicate, slow down and move to the side of their lane, just inside the white line.
 - **Busy** roads have more cars, and some come in pairs: one close behind another, or two side by side as one creeps past the other. They keep to their own half of the road, so there is always a way through on yours. Hit the first of two close cars and the second runs into it.
 - **Angry drivers.** Hit someone and they shout at you: a "Hey!" when it costs you under 10% health, swearing when it costs more. Pass very close at speed and you may get an "Oi, watch it!" or a "Too close!". **Driver voices** in Settings turns all of this off.
-- **Oncoming traffic** in Settings switches between Off, Light and Busy from the next start. LAN hosts choose it for the room.
+- **Oncoming traffic** in Settings switches between Off, Light and Busy, also in the middle of a race. The lap you change it in doesn't count as a best lap. LAN hosts choose it for the room.
 - The cars are in the same places every time you start a given road and day. Best laps and ghosts are kept separately for each traffic setting.
 
 ## Swinging logs

@@ -153,7 +153,7 @@
   </section>
 
   <section id="settings" class="screen veil">
-    <h2>Settings</h2>
+    <header><h2>Settings</h2><button id="closeBtn" data-go="closeSettings" aria-label="Close settings" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></header>
     <div class="fields" id="fields"></div>
     <div class="keys" id="guide"><div class="row tabs" aria-label="Guide"><button type="button" data-tab="drive">Controls</button><button type="button" data-tab="boost">Boost</button><button type="button" data-tab="road">Road</button><button type="button" data-tab="police">Police</button></div>
       <dl data-page="drive">
@@ -200,8 +200,7 @@
         </dl>
       </div>
     </div>
-    <nav class="menu inline"><button data-go="closeSettings">Done</button></nav>
-    <p class="note">Version /*VERSION*/</p>
+    <p class="note">Changes apply right away. Version /*VERSION*/</p>
   </section>
 
   <section id="photo" class="screen">

@@ -131,7 +131,7 @@ export class Racer {
     }
     this.boosting = this.level > 0;
   }
-  /** Steering help: the car leans into the bend by itself, settles straight, and eases off a wall it is about to
+  /** Cornering help: the car leans into the bend by itself, settles straight, and eases off a wall it is about to
       touch. It never does the whole job, and steering against it always wins. */
   guide(w, dt) {
     const t = this.road, a = t.sample(this.r.f + this.v * 0.2 / t.ds, near), u = this.steer, go = smooth(12, 30, this.v), off = wrapPi(this.dir - a.yaw); if (Math.abs(off) > 1) return;
