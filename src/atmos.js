@@ -248,26 +248,33 @@ export function envScene(ground) {
 }
 
 /* ---------- water ---------- */
-export function makeWater(level, heightTex, bakeP) {
+export function makeWater(level, heightTex, bakeP, sea = level ? [0.6, 7] : [1, 16]) { // how rough, and the longest wave in metres: lakes are calmer than the sea
   const m = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000, 1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-    uniforms: { ...U, tHeight: { value: heightTex }, uLevel: { value: level }, uHP: { value: bakeP } },
+    uniforms: { ...U, tHeight: { value: heightTex }, uLevel: { value: level }, uHP: { value: bakeP }, uPx: { value: 0.0018 }, uSea: { value: new THREE.Vector2(...sea) } },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
-    fragmentShader: `varying vec3 vW; uniform sampler2D tHeight; uniform float uLevel; uniform vec3 uHP; ${PARS} ${SKY}
+    fragmentShader: `varying vec3 vW; uniform sampler2D tHeight; uniform float uLevel, uPx; uniform vec2 uSea; uniform vec3 uHP; ${PARS} ${SKY}
       void main(){
         vec3 v = vW - cameraPosition; float dist = length(v); vec3 rd = v/dist; float t = uTime;
-        vec2 p = vW.xz; float far = clamp(1. - dist/900., .12, 1.);
-        vec2 n = (nz(p*.013 + t*vec2(.006, .003)).ra - .5)*.9 + (nz(p*.047 + t*vec2(-.011, .014)).gr - .5)*.7 + (nz(p*.17 + t*vec2(.03, -.02)).gr - .5)*.42;
-        vec3 N = normalize(vec3(n.x*.20*far, 1., n.y*.20*far));
+        /* A dozen waves running roughly with the wind, each a little shorter than the last and pushed along by the ones before, which
+           sharpens the crests. A wave too small for this pixel is left out and counted as roughness, so far water never shimmers. */
+        vec2 p = vW.xz, wp = p, g = vec2(0.); float px = dist*uPx/max(-rd.y, .02), fq = 6.2832/uSea.y, am = 1., lost = 0., hi = 0., an = 0.;
+        float gust = uSea.x*mix(.35, 1.25, smoothstep(.30, .70, nz(p*.0023 + t*vec2(.0011, .0007)).r)); // wind lands in patches
+        for (int i = 0; i < 12; i++) {
+          vec2 d = normalize(normalize(uWind + 1e-4)*1.3 + vec2(sin(an), cos(an))); float x = dot(d, wp)*fq + t*sqrt(9.8*fq)*.8 + an, w = exp(sin(x) - 1.), dx = w*cos(x), k = smoothstep(1.7, .45, fq*min(px, dist*uPx*6.)), sl = .088*am;
+          g += d*dx*sl*k; lost += sl*sl*.12*(1. - k*k); hi += w*am; wp += d*dx*am*.22/fq; an += 4.31; fq *= 1.34; am *= .93; }
+        g *= gust; lost = lost*gust*gust + .00035; hi *= .16;
+        vec3 N = normalize(vec3(-g.x, 1., -g.y));
         vec2 q = (p - uHP.xy)*uHP.z; float in01 = step(0., q.x)*step(q.x, 1.)*step(0., q.y)*step(q.y, 1.);
         float depth = mix(26., uLevel - texture2D(tHeight, q).r, in01);
-        float fr = .025 + .975*pow(1. - max(dot(-rd, N), 0.), 5.);
+        float sg = sqrt(lost), fr = .02 + .98*pow(1. - max(dot(-rd, N), 0.), 5.*exp(-2.69*sg))/(1. + 22.7*pow(sg, 1.5));
         vec3 r = reflect(rd, N); r.y = abs(r.y) + .01; vec3 refl = skyMap(normalize(r));
-        if (uMirror.x > 0.) { vec4 mr = mirrored(vW, N.xz*vec2(.22, .45)*min(1., 30./dist + .12), .10); refl = mix(refl, mr.rgb, mr.a*uMirror.x); }
+        if (uMirror.x > 0.) { vec4 mr = mirrored(vW, N.xz*vec2(.35, .8)*min(1., 26./dist + .06), .05 + sg*.9); refl = mix(refl, mr.rgb, mr.a*uMirror.x); }
         vec3 deep = mix(uZenith*.16 + vec3(0., .018, .03), uHorizon*.10, .3), shal = mix(vec3(.05, .34, .33), uMid, .25)*(.25 + .75*(1. - uMoon*.85));
         vec3 body = mix(shal, deep, 1. - exp(-max(depth, 0.)*.16));
         vec2 b = baked(vec3(vW.x, uLevel, vW.z)); body *= mix(.6, 1., b.x); if (uDark > .5) body *= .03 + .5*beamAt(vW)*exp(-length(vW - uBeamP.xyz)*.02);
         vec3 c = mix(body, refl, fr);
-        float sp = pow(max(dot(normalize(r), uSunDir), 0.), 420.); c += uSunCol*sp*22.*b.x*(1. - uMoon*.7);
+        c += shal*(uMid*.5 + uSunCol*b.x*.12)*smoothstep(.55, 1.05, hi*uSea.x)*.35*(1. - fr); // light through the crests
+        vec3 hv = normalize(uSunDir - rd); vec2 sd = hv.xz/hv.y + g; float s2 = lost + .0009, sp = exp(-dot(sd, sd)/(2.*s2))/(25.*s2)*(.02 + .98*pow(1. - max(dot(hv, -rd), 0.), 5.)); c += min(uSunCol*sp/max(-rd.y, .08)*b.x*(uDark > .5 ? 0. : 1.), vec3(60.));
         float wave = sin(depth*2.3 - t*1.1 + nz(p*.03).r*9.)*.5 + .5;
         float foam = smoothstep(2.6, .0, depth)*smoothstep(.42, .75, nz(p*.11 + t*.01).g*.7 + wave*.5) + smoothstep(.45, .0, depth)*.8;
         c = mix(c, (uHorizon*.6 + uSunCol*.35*b.x)*(1. - uMoon*.7), clamp(foam, 0., 1.)*(uDark > .5 ? .12 : .75)*in01);
