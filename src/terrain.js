@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth, makeNoise } from './util.js';
 import { atmos, U } from './atmos.js';
-import { GROUND, GROUND_FN } from './ground.js';
+import { GROUND, GROUND_FN, landOf } from './ground.js';
 
 const SIZE = 1560, G = 421, CELL = SIZE / (G - 1), HALF = SIZE / 2, REACH = 150;
 
@@ -117,19 +117,22 @@ export class Terrain {
 /** The land close by, or with `far` the country beyond it. */
 function groundMaterial(c, far) {
   return atmos(new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, envMapIntensity: 0.35 }), {
-    uniforms: far ? far.maps = { tMacro: { value: null }, tKind: { value: null }, uMacroP: { value: new THREE.Vector3() } } : {},
+    uniforms: far ? far.maps = { tMacro: { value: null }, tKind: { value: null }, uMacroP: { value: new THREE.Vector3() } } : { uMoss: { value: new THREE.Vector4(...new THREE.Color(landOf(c).moss[0]).toArray(), landOf(c).moss[1]) } },
     vPars: 'varying vec3 vN0;', vMain: 'vN0 = normal;\n#ifdef USE_INSTANCING\nvN0 = normalize(mat3(instanceMatrix)*normal);\n#endif',
-    fPars: 'varying vec3 vN0;' + GROUND + (far ? '' : GROUND_FN(c)),
+    fPars: 'varying vec3 vN0;' + GROUND + (far ? '' : 'uniform vec4 uMoss;' + GROUND_FN(c)),
     fColor: far ? `vec3 gN = normalize(vN0); vec4 mac = macro(vWPos), kind = texture(tKind, macroUv(vWPos)); vec3 lean = vec3(0.); float gRough = kind.r;
       { vec4 d = vec4(dFdx(vWPos.xz), dFdy(vWPos.xz)); vec4 t = scan(vWPos.xz, mix(uLand.x, uLand.w, step(.5, 1. - smoothstep(.66, .8, gN.y))), d, .017); mac.rgb *= .62 + .76*t.r; lean = vec3(t.g - .5, 0., t.b - .5)*.8; }
       diffuseColor.rgb = mac.rgb;` : `vec3 gN = normalize(vN0), P = vWPos; vec4 mac = macro(P), kind = texture(tKind, macroUv(P)); float gd = length(P - cameraPosition), gRough = kind.r; vec3 lean = vec3(0.);
       float steep = smoothstep(.80, .62, gN.y + (nz(P.xz*.07).g - .5)*.22);
       if (steep > .01) { float rr; mac.rgb = mix(mac.rgb, groundCol(P, gN, rr), steep); }
       float near = smoothstep(70., 18., gd); vec4 fl = land(P, mac.a, kind.g, near); float tone = fl.z, tall = fl.w; lean = vec3(fl.x, 0., fl.y);
-      if (steep > .01) { vec3 w = abs(gN); float x = smoothstep(.35, .65, w.x/(w.x + w.z)); vec4 dz = vec4(dFdx(P.zy), dFdy(P.zy)), dx = vec4(dFdx(P.xy), dFdy(P.xy)); vec4 r = vec4(0.); vec3 rl = vec3(0.);
-          if (x > .01) { vec4 q = scan(P.zy, uLand.w, dz, .052), f = scan(P.zy, uLand.w, dz, .19); q = mix(q, f, .45*near + .1); r += q*x; rl += vec3(0., q.b - .5, q.g - .5)*x; }
-          if (x < .99) { vec4 q = scan(P.xy, uLand.w, dx, .052), f = scan(P.xy, uLand.w, dx, .19); q = mix(q, f, .45*near + .1); r += q*(1. - x); rl += vec3(q.g - .5, q.b - .5, 0.)*(1. - x); }
-          tone = mix(tone, r.r, steep); lean = mix(lean, rl*2.2, steep); tall = mix(tall, r.a, steep); }
+      if (steep > .01) { // Rock, seen from the side it faces: huge blocks, then boulders, then grain. Whatever grows here sits on the ledges and in the wet.
+          vec3 w = abs(gN); float x = smoothstep(.35, .65, w.x/(w.x + w.z)); vec4 dz = vec4(dFdx(P.zy), dFdy(P.zy)), dx = vec4(dFdx(P.xy), dFdy(P.xy)); vec4 r = vec4(0.); vec3 rl = vec3(0.);
+          if (x > .01) { vec4 b = scan(P.zy, uLand.w, dz, .0137), q = scan(P.zy, uLand.w, dz, .052); q = mix(b, q, .55); if (near > 0.) q = mix(q, scan(P.zy, uLand.w, dz, .21), .42*near); r += q*x; rl += vec3(0., q.b - .5, q.g - .5)*x; }
+          if (x < .99) { vec4 b = scan(P.xy, uLand.w, dx, .0137), q = scan(P.xy, uLand.w, dx, .052); q = mix(b, q, .55); if (near > 0.) q = mix(q, scan(P.xy, uLand.w, dx, .21), .42*near); r += q*(1. - x); rl += vec3(q.g - .5, q.b - .5, 0.)*(1. - x); }
+          float cut = smoothstep(.16, .5, r.a), grows = uMoss.a*smoothstep(.50, .64, nz(P.xz*.021 + P.y*.013).r*.55 + nz(P.xz*.13 + P.y*.05).g*.25 + (rl.y + .5)*.22 + (gN.y - .35)*.42);
+          mac.rgb = mix(mac.rgb*mix(vec3(.42, .40, .40), vec3(1.), cut), mix(mac.rgb, uMoss.rgb*(.55 + .9*fl.z), grows), steep); r.r = mix(clamp((r.r - .5)*1.35 + .5, 0., 1.), .5, grows*.7);
+          tone = mix(tone, r.r, steep); lean = mix(lean, rl*mix(3., 1., grows), steep); tall = mix(tall, r.a, steep); }
       float show = mix(.55, 1., smoothstep(260., 40., gd)); diffuseColor.rgb = mac.rgb*mix(1., .30 + 1.40*tone, show)*mix(1., .72 + .28*smoothstep(.0, .35, tall), near);
       gRough = clamp(gRough + (tone - .5)*-.25, .3, 1.);`,
     fRough: 'roughnessFactor = gRough; if (uWet > 0.) roughnessFactor *= mix(1., .5, uWet*gN.y*.6);',

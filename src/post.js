@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { U, PARS } from './atmos.js';
+import { FAR_SHADOW } from './shadows.js';
 
 /* The world is drawn small, about 45% of the pixels you see, and shifted by a fraction of a pixel every frame. Adding up the
    last few frames, each moved to where its surface is now, gives a picture that is sharper and calmer than drawing it full
@@ -44,7 +45,7 @@ export class Post {
       for (int i = 0; i < uTaps; i++) { float a = (float(i) + .5)/float(uTaps), t = phi + float(i)*2.39996; vec2 q = vUv + vec2(cos(t)*px.x/px.y, sin(t))*a*rp; vec3 v = at(q, eye(q)) - P; float vv = dot(v, v), f = max(1. - vv/(R*R), 0.); s += f*max(dot(v, N) - .02 - z*.0016, 0.)/sqrt(vv + .02); }
       gl_FragColor = vec4(clamp(1. - s*3.4/float(uTaps), 0., 1.), z, 0., 1.); }`, { ...depth, px: v2(), uPix: { value: 1 }, uTaps: { value: 5 }, uFrame: U.uFrame });
     /* Mist: walk along each ray through a layer that hugs the ground, asking the shadow maps where sun gets in. */
-    this.mFog = mat(`${PARS} ${DEPTH} ${IGN} uniform highp sampler2DShadow tShadow; uniform mat4 uShadowM, uCamW; uniform sampler2D tGround0; uniform float uMist, uSunK; uniform int uSteps; uniform vec3 uAir; uniform highp sampler2DShadow tBeam; uniform mat4 uBeamM; void main(){
+    this.mFog = mat(`${PARS} ${FAR_SHADOW} ${DEPTH} ${IGN} uniform highp sampler2DShadow tShadow; uniform mat4 uShadowM, uCamW; uniform sampler2D tGround0; uniform float uMist, uSunK; uniform int uSteps; uniform vec3 uAir; uniform highp sampler2DShadow tBeam; uniform mat4 uBeamM; void main(){
       float z = eye(vUv); vec3 v = at(vUv, 1.), rd = normalize(mat3(uCamW)*v); float len = min(z*length(v), 150.), j = fract(ign(gl_FragCoord.xy) + uFrame), n = float(uSteps); vec3 s = vec3(0.);
       float mu = max(dot(rd, uSunDir), 0.), ph = .10 + .36/pow(1.36 - 1.2*mu, 1.5)*.32;
       for (int i = 0; i < uSteps; i++) {
@@ -63,7 +64,7 @@ export class Post {
        depth if it stands still, or from the car it is part of. */
     this.mMix = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending, defines: { MOVERS },
       vertexShader: 'out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-      fragmentShader: `in vec2 vUv; layout(location = 0) out vec4 oC; layout(location = 1) out vec4 oV; ${DEPTH} uniform sampler2D t, tAO, tFog, tShaft; uniform vec3 uFx; uniform vec2 pxA, pxF, uJit; uniform mat4 uPrev, uCamW, uBoxI[MOVERS], uBoxP[MOVERS]; uniform int uMovers;
+      fragmentShader: `in vec2 vUv; layout(location = 0) out vec4 oC; layout(location = 1) out vec4 oV; ${DEPTH} uniform sampler2D t, tAO, tFog, tShaft; uniform vec3 uFx; uniform vec2 pxA, pxF, uJit; uniform mat4 uPrev, uCamW, uBoxI[MOVERS], uBoxP[MOVERS]; uniform vec3 uSunDir; uniform int uMovers;
       // Pick the small-picture samples that lie at the same distance as this pixel.
       vec4 near4(sampler2D s, vec2 px, float z, bool g){ vec4 a = vec4(0.); float w = 1e-4; for (int i = 0; i < 4; i++) { vec4 q = texture(s, vUv + px*(vec2(float(i & 1), float(i >> 1)) - .5)); float k = 1./(.02 + abs((g ? q.g : q.a) - z)/z); a += q*k; w += k; } return a/w; }
       void main(){
@@ -74,10 +75,12 @@ export class Post {
         if (uFx.y > 0.) col += near4(tFog, pxF, z, false).rgb*uFx.y;
         if (uFx.z > 0.) col += texture(tShaft, vUv).rgb;
         vec3 p = mat3(uCamW)*at(vUv, z); vec4 b = uPrev*vec4(p, 1.);
-        if (z < 170.) for (int i = 0; i < uMovers; i++) { vec3 q = abs((uBoxI[i]*vec4(p, 1.)).xyz); if (max(q.x, max(q.y, q.z)) < 1.) { b = uBoxP[i]*vec4(p, 1.); break; } }
+        // A car's shadow goes where the car goes, not where the road goes: look from the ground towards the sun and see whether the car is in the way.
+        if (z < 170.) for (int i = 0; i < uMovers; i++) { vec3 o = (uBoxI[i]*vec4(p, 1.)).xyz, q = abs(o); if (max(q.x, max(q.y, q.z)) < 1.) { b = uBoxP[i]*vec4(p, 1.); break; }
+          if (z < 45. && q.x < 9. && q.z < 4.5) { vec3 d = mat3(uBoxI[i])*uSunDir, g = (vec3(1.08) - o*sign(d))/max(abs(d), 1e-4), e = (vec3(-1.08) - o*sign(d))/max(abs(d), 1e-4); if (min(g.x, min(g.y, g.z)) > max(max(e.x, max(e.y, e.z)), 0.)) b = uBoxP[i]*vec4(p, 1.); } }
         vec2 v = b.w > .01 ? vUv - uJit - (b.xy/b.w*.5 + .5) : vec2(0.);
         oC = vec4(col, z); oV = vec4(v, z, sky ? 1. : 0.);
-      }`, uniforms: { ...depth, t: tx(), tAO: tx(), tFog: tx(), tShaft: tx(), uFx: { value: new THREE.Vector3() }, pxA: v2(), pxF: v2(), uJit: v2(), uPrev: m4(), uCamW: m4(), uBoxI: { value: Array.from({ length: MOVERS }, () => new THREE.Matrix4()) }, uBoxP: { value: Array.from({ length: MOVERS }, () => new THREE.Matrix4()) }, uMovers: { value: 0 } } });
+      }`, uniforms: { ...depth, uSunDir: U.uSunDir, t: tx(), tAO: tx(), tFog: tx(), tShaft: tx(), uFx: { value: new THREE.Vector3() }, pxA: v2(), pxF: v2(), uJit: v2(), uPrev: m4(), uCamW: m4(), uBoxI: { value: Array.from({ length: MOVERS }, () => new THREE.Matrix4()) }, uBoxP: { value: Array.from({ length: MOVERS }, () => new THREE.Matrix4()) }, uMovers: { value: 0 } } });
     /* The upscaler. History is kept in alpha as a weight, so a point just uncovered starts afresh and settles in a few frames. */
     this.mTaa = mat(`${SQUEEZE} uniform sampler2D tC, tV, tH; uniform vec2 uIn, uOut, uJit; uniform float uKeep;
       vec3 ycc(vec3 c){ return vec3(dot(c, vec3(.25, .5, .25)), c.r*.5 - c.b*.5, dot(c, vec3(-.25, .5, -.25))); } vec3 rgb(vec3 c){ float t = c.x - c.z; return vec3(t + c.y, c.x + c.z, t - c.y); }
@@ -94,9 +97,9 @@ export class Post {
           vec3 r = sd*mix(1.35, 1., smoothstep(0., 6., fast)) + .0015, a = max(m - r, lo), b = min(m + r, top), mid = (a + b)*.5, half_ = max((b - a)*.5, 1e-4), o = (h - mid)/half_; float far = max(abs(o.x), max(abs(o.y), abs(o.z))); if (far > 1.) { h = mid + (h - mid)/far; old *= mix(1., .55, clamp((far - 1.)*.35, 0., 1.)); }
         }
         float now = max(best, .04), k = now/(old + now); gl_FragColor = vec4(clamp(rgb(mix(h, s, k)), 0., .9999), old + now); }`, { tC: tx(), tV: tx(), tH: tx(), uIn: v2(), uOut: v2(), uJit: v2(), uKeep: { value: 0 } });
-    this.u = { t: tx(), tV: tx(), tFx: tx(), uFj: v2(), uShut: { value: 0 }, uSharp: { value: 0.35 }, px: v2(), tBloom: tx(), tNoise: U.tNoise, uTime: U.uTime, bloom: { value: 0.12 }, ca: { value: 0 }, exposure: { value: 1 }, lift: { value: new THREE.Color() }, liftAmt: { value: 0 }, gain: { value: new THREE.Color(1, 1, 1) }, sat: { value: 1 }, con: { value: 1 }, vig: { value: 0.32 }, flash: { value: 0 }, grey: { value: 0 }, bCol: { value: new THREE.Color() }, bAmt: { value: 0 }, wet: { value: 0 }, tWet: tx(), film: { value: new THREE.Vector3() }, mud: { value: new THREE.Color() } };
+    this.u = { t: tx(), tV: tx(), tFx: tx(), uFj: v2(), uShut: { value: 0 }, uSharp: { value: 0.35 }, px: v2(), tBloom: tx(), tNoise: U.tNoise, uTime: U.uTime, bloom: { value: 0.12 }, ca: { value: 0 }, exposure: { value: 1 }, iris: { value: 1 }, lift: { value: new THREE.Color() }, liftAmt: { value: 0 }, gain: { value: new THREE.Color(1, 1, 1) }, sat: { value: 1 }, con: { value: 1 }, vig: { value: 0.32 }, flash: { value: 0 }, grey: { value: 0 }, bCol: { value: new THREE.Color() }, bAmt: { value: 0 }, wet: { value: 0 }, tWet: tx(), film: { value: new THREE.Vector3() }, mud: { value: new THREE.Color() } };
     const taps = mobile ? 4 : 7;
-    this.mOut = mat(`${SQUEEZE} ${IGN} uniform sampler2D t, tV, tFx, tBloom, tNoise; uniform vec2 uFj, px; uniform float uTime, uShut, uSharp, bloom, ca, exposure, liftAmt, sat, con, vig, flash, grey; uniform vec3 lift, gain, bCol; uniform float bAmt, wet; uniform vec3 mud; uniform sampler2D tWet; uniform vec3 film;
+    this.mOut = mat(`${SQUEEZE} ${IGN} uniform sampler2D t, tV, tFx, tBloom, tNoise; uniform vec2 uFj, px; uniform float uTime, uShut, uSharp, bloom, ca, exposure, iris, liftAmt, sat, con, vig, flash, grey; uniform vec3 lift, gain, bCol; uniform float bAmt, wet; uniform vec3 mud; uniform sampler2D tWet; uniform vec3 film;
       vec3 pic(vec2 u){ return loosen(texture2D(t, u).rgb); }
       // Water over the whole windscreen, thick and thin, dragged up the glass by the wind. film: how much, how far it has run, the shape of the picture.
       float water(vec2 p){ return textureLod(tNoise, p*vec2(.62, .27) - vec2(film.y*.37, film.y*.13), 2.6).r*.72 + textureLod(tNoise, p*vec2(.21, .07) - vec2(-film.y*.21, film.y*.07), 1.2).g*.28; }
@@ -120,7 +123,7 @@ export class Post {
           for (int i = 0; i < 10; i++) { float a = (float(i) + j)*2.39996, r = sqrt((float(i) + .5)/10.)*far; vec3 s = pic(clamp(at + vec2(cos(a)/film.z, sin(a))*r, .002, .998)); float q = 1./(1. + 3.*max(s.r, max(s.g, s.b))); w += s*q; sum += q; } w /= sum; // a small bright lamp must not speckle
           float lum = mud.g*6.06, rim = k*(1. - k)*4.; vec3 grey = vec3(.30, .33, .35)*lum; w = mix(w, grey, .30*k); w += grey*1.5*smoothstep(.5, 2.2, dot(g, vec2(-.5, .866)))*k; w *= 1. - .25*rim*smoothstep(0., 1.5, dot(g, vec2(.4, -.9)));
           col = mix(col, w, max(k, thin)*.95*smoothstep(0., .12, film.x)); }
-        if (wet > 0.) { float e = length(n); col = mix(col, col*.92 + mud*.5, smoothstep(.0, .3, e)); col *= 1. - .22*smoothstep(.6, 1., e); col += mud*3.5*smoothstep(.35, .6, e)*smoothstep(.95, .7, e)*smoothstep(.8, .97, dot(n/max(e, .01), vec2(-.5, .866))); col = mix(col, mud*(.8 + .4*j), dirt*.92); } col *= exposure*1.28;
+        if (wet > 0.) { float e = length(n); col = mix(col, col*.92 + mud*.5, smoothstep(.0, .3, e)); col *= 1. - .22*smoothstep(.6, 1., e); col += mud*3.5*smoothstep(.35, .6, e)*smoothstep(.95, .7, e)*smoothstep(.8, .97, dot(n/max(e, .01), vec2(-.5, .866))); col = mix(col, mud*(.8 + .4*j), dirt*.92); } col *= exposure*iris*1.28;
         col = srgb(aces(col));
         float y = dot(col, vec3(.2126, .7152, .0722)); col = mix(vec3(y), col, sat*(1. - grey*.75)); col = (col - .5)*con + .5; col = mix(col, col*(1. - liftAmt*2.) + lift*2.4*liftAmt, 1. - smoothstep(0., .55, y)); col *= gain;
         col *= 1. - vig*smoothstep(.35, 1.05, l); col += (j - .5)*.012; col = mix(col, vec3(1., .97, .92), flash); gl_FragColor = vec4(clamp(col, 0., 1.), 1.);
@@ -165,6 +168,8 @@ export class Post {
     const shadow = key?.shadow.map?.depthTexture; M.uFx.value.set(this.ao ? 1 : 0, this.fog && shadow && U.uMist.value > 0 ? 1 : 0, 0);
     if (this.ao) { const u = this.mAO.uniforms; u.px.value.set(1 / this.ao.width, 1 / this.ao.height); u.uPix.value = pe[5] / 2; u.uTaps.value = this.fx.ao; this.pass(this.mAO, this.ao); this.smoothOut(this.ao, this.ao2, true); M.tAO.value = this.ao.texture; M.pxA.value.copy(u.px.value); }
     if (M.uFx.value.y) { const u = this.mFog.uniforms; u.tShadow.value = u.tBeam.value = shadow; if (dark) { u.uShadowM.value.makeScale(0, 0, 0).setPosition(9, 9, 9); u.uBeamM.value.copy(key.shadow.matrix); } else u.uShadowM.value.copy(world.sun.shadow.matrix); u.uCamW.value.copy(camera.matrixWorld); u.tGround0.value = world.terrain.heightTex; u.uSunK.value = world.sun.intensity; u.uAir.value.copy(U.uHorizon.value).lerp(U.uMid.value, 0.4).multiplyScalar(0.22); u.uSteps.value = this.fx.fog; this.pass(this.mFog, this.fog); this.smoothOut(this.fog, this.fog2, false); M.tFog.value = this.fog.texture; M.pxF.value.set(1 / this.fog.width, 1 / this.fog.height); }
+    /* The eye closes a little when it looks into a low sun and opens again with the light behind it. */
+    { const D3 = U.uSunDir.value, low = dark || U.uMoon.value > 0.5 ? 0 : Math.max(0, 1 - D3.y * 1.7), k = Math.min(1, Math.max(0, (camera.getWorldDirection(v).dot(D3) - 0.3) / 0.7)), to = 1 + low * (0.1 - 0.36 * k * k * (3 - 2 * k)); this.u.iris.value = cut ? to : this.u.iris.value + (to - this.u.iris.value) * 0.05; }
     v.copy(U.uSunDir.value).multiplyScalar(1000).add(camera.position).project(camera); const front = v.z < 1, e = Math.max(Math.abs(v.x), Math.abs(v.y)), amt = front ? sun * Math.max(0, 1 - Math.max(0, e - 0.9) / 0.7) : 0;
     if (amt > 0) { const u = this.mShaft.uniforms; u.amt.value = amt; u.sun.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5); u.t.value = this.main.texture; this.pass(this.mShaft, this.shaft); M.tShaft.value = this.shaft.texture; M.uFx.value.z = 1; }
     M.t.value = this.main.texture; M.uJit.value.set(jx / w, jy / h); M.uCamW.value.copy(camera.matrixWorld); this.pass(this.mMix, this.mix);

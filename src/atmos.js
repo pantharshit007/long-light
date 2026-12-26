@@ -136,7 +136,7 @@ vec2 baked(vec3 wp){
   vec2 q = (wp.xz - uBakeP.xy)*uBakeP.z;
   vec2 b = texture2D(tBake, q).rg; vec2 e = step(vec2(0.), q)*step(q, vec2(1.));
   return mix(vec2(1.), b, e.x*e.y);
-}${FAR_SHADOW}`;
+}`;
 
 const VERT_WP = `
 vec4 awp = vec4(transformed, 1.);
@@ -157,7 +157,7 @@ export function atmos(mat, o = {}) {
     if (o.vNormal) v = v.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + o.vNormal);
     v = v.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (o.vMain || ''));
     v = v.replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_WP + (o.vEnd || ''));
-    f = f.replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\n${PARS}\n${o.fPars || ''}`);
+    f = f.replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\n${PARS}\n${FAR_SHADOW}\n${o.fPars || ''}`);
     if (o.map) f = f.replace('#include <map_fragment>', o.map);
     f = f.replace('#include <color_fragment>', '#include <color_fragment>\nvec2 bk = baked(vWPos);\n' + (o.fColor || ''));
     f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (o.dryRoad ? '' : 'if (uWet > 0.) { diffuseColor.rgb *= mix(1., .74, uWet); roughnessFactor *= mix(1., .55, uWet); }'));
@@ -169,7 +169,8 @@ export function atmos(mat, o = {}) {
     f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       { float cs = uDark > .5 ? 1. : bk.x * cloudShade(vWPos) * farShadow(vWPos); ${o.noShade ? 'cs = 1.;' : ''}
         if (uDark > .5) { // what the lamps scatter around the car itself, without a shine of its own
-          vec3 q = uBeamP.xyz + vec3(0., 1., 0.) - vWPos; float l = length(q); reflectedLight.directDiffuse += diffuseColor.rgb*vec3(1., .91, .78)*uBeamP.w*.24*(.4 + .6*max(dot(normal, normalize((viewMatrix*vec4(q, 0.)).xyz)), 0.))/(1. + l*l*.012)*smoothstep(30., 8., l)*(1. - .88*ownCar(vWPos)*smoothstep(.6, .95, dot(normal, viewMatrix[1].xyz))); }
+          vec3 q = uBeamP.xyz + vec3(0., 1., 0.) - vWPos; float l = length(q); reflectedLight.directDiffuse += diffuseColor.rgb*vec3(1., .91, .78)*uBeamP.w*.24*(.4 + .6*max(dot(normal, normalize((viewMatrix*vec4(q, 0.)).xyz)), 0.))/(1. + l*l*.012)*smoothstep(30., 8., l)*(1. - .88*ownCar(vWPos)*smoothstep(.6, .95, dot(normal, viewMatrix[1].xyz))); 
+          vec2 bf = normalize(uBeamD.xz + vec2(0., 1e-5)); float behind = -dot(q.xz, bf) + 4.6, aside = q.x*bf.y - q.z*bf.x; if (behind < 0.) reflectedLight.directDiffuse += diffuseColor.rgb*vec3(1., .055, .03)*uBeamP.w*.26*exp(behind*.34 - aside*aside*.30)*smoothstep(0., -.6, behind); } // and the tail lamps on the road behind
         if (uDark > .5) reflectedLight.directDiffuse *= 1. + 3.4*smoothstep(.55, .95, dot(normal, viewMatrix[1].xyz)); // rough ground throws a low beam back far better than plain shading says
         reflectedLight.directDiffuse *= mix(1., cs, ${o.shadeMix || '1.'}); reflectedLight.directSpecular *= cs;
         reflectedLight.indirectDiffuse *= mix(.45, 1., bk.y); reflectedLight.indirectSpecular *= mix(.35, 1., bk.y); }`);

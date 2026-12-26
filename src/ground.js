@@ -8,18 +8,21 @@ import art from './art/ground.webp'; // eight scanned surfaces, one per row: bri
 const N = 512, GRASS = 0, LITTER = 1, SOIL = 2, GRAVEL = 3, ROCK = 4, STRATA = 5, SNOW = 6;
 export const ASPHALT = 7;
 const RELIEF = [1, 1.2, 3.4, 1.6, 6, 9, 1.8, 0.9]; // how steep each scan's bumps really are
-/* flat ground, bare patches, the roadside and steep faces: which scan each uses. Then the colours of the bare patches and the roadside. */
+/* flat ground, bare patches, the roadside and steep faces: which scan each uses. Then the colours of the bare patches and the roadside,
+   and what grows on the ledges of a rock face and how thickly. */
 const LAND = {
-  dawn: { mix: [GRASS, LITTER, GRAVEL, ROCK], bare: '#5d4632', side: '#8a7a6a', amount: 0.42 },
-  noon: { mix: [GRAVEL, SOIL, GRAVEL, STRATA], bare: '#a85a30', side: '#c08058', amount: 0.5 },
-  dusk: { mix: [GRASS, SOIL, GRAVEL, ROCK], bare: '#8a6238', side: '#a88a62', amount: 0.46 },
-  night: { mix: [SNOW, SNOW, SNOW, ROCK], bare: '#c4d2e4', side: '#b8c8dc', amount: 0.3 },
-  sol: { mix: [GRAVEL, SOIL, GRAVEL, STRATA], bare: '#b06a42', side: '#c89468', amount: 0.42 },
-  haku: { mix: [GRASS, LITTER, GRAVEL, ROCK], bare: '#5a4a30', side: '#8c8672', amount: 0.4 },
-  keys: { mix: [GRASS, GRAVEL, GRAVEL, ROCK], bare: '#cdb07a', side: '#d8c292', amount: 0.4 },
-  jungle: { mix: [LITTER, SOIL, SOIL, ROCK], bare: '#7a3218', side: '#8a3c1e', amount: 0.5 },
-  dark: { mix: [GRASS, SOIL, GRAVEL, ROCK], bare: '#2c2016', side: '#5a5048', amount: 0.5 },
+  dawn: { mix: [GRASS, LITTER, GRAVEL, ROCK], bare: '#5d4632', side: '#8a7a6a', amount: 0.42, moss: ['#59683a', 0.8] },
+  noon: { mix: [GRAVEL, SOIL, GRAVEL, STRATA], bare: '#a85a30', side: '#c08058', amount: 0.5, moss: ['#8a7a4a', 0.12] },
+  dusk: { mix: [GRASS, SOIL, GRAVEL, ROCK], bare: '#8a6238', side: '#a88a62', amount: 0.46, moss: ['#8c7f48', 0.55] },
+  night: { mix: [SNOW, SNOW, SNOW, ROCK], bare: '#c4d2e4', side: '#b8c8dc', amount: 0.3, moss: ['#dce6f2', 0.6] },
+  sol: { mix: [GRAVEL, SOIL, GRAVEL, STRATA], bare: '#b06a42', side: '#c89468', amount: 0.42, moss: ['#8a7a4a', 0.16] },
+  haku: { mix: [GRASS, LITTER, GRAVEL, ROCK], bare: '#5a4a30', side: '#8c8672', amount: 0.4, moss: ['#4c6636', 0.85] },
+  keys: { mix: [GRASS, GRAVEL, GRAVEL, ROCK], bare: '#cdb07a', side: '#d8c292', amount: 0.4, moss: ['#5d7d3c', 0.8] },
+  jungle: { mix: [LITTER, SOIL, SOIL, ROCK], bare: '#7a3218', side: '#8a3c1e', amount: 0.5, moss: ['#3c6026', 0.9] },
+  dark: { mix: [GRASS, SOIL, GRAVEL, ROCK], bare: '#2c2016', side: '#5a5048', amount: 0.5, moss: ['#3c482a', 0.55] },
 };
+
+export const landOf = c => LAND[c.own || c.id];
 
 /** Unpack the picture into eight layers. The slope of the bumps is worked out from their height, which saves half the download. */
 export async function loadGround() {
@@ -51,7 +54,7 @@ export const GROUND = `uniform highp sampler2DArray tGround; uniform sampler2D t
 const SIZE = 2048;
 /** Paint the course's ground into two maps: colour and how bare it is, then roughness and how much of the roadside it is. */
 export function paintGround(renderer, course, heightTex, origin, scale, size, level) {
-  const L = LAND[course.id], far = !level, target = new THREE.WebGLRenderTarget(size, size, { count: 2, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+  const L = landOf(course), far = !level, target = new THREE.WebGLRenderTarget(size, size, { count: 2, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
   for (const t of target.textures) t.anisotropy = 8;
   const m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { ...U, tH: { value: heightTex }, uP: { value: new THREE.Vector4(origin, scale, course.water ?? -999, L.amount) }, uBare: { value: new THREE.Color(L.bare) }, uSide: { value: new THREE.Color(L.side) }, uEdge: { value: far ? -999 : level } },
     vertexShader: 'out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
@@ -72,7 +75,7 @@ export function paintGround(renderer, course, heightTex, origin, scale, size, le
 export class GroundPaint {
   /** `edge` is where the road's shoulder ends, measured from its middle. */
   constructor(renderer, course, terrain, far, small) {
-    const L = LAND[course.id], maps = this.maps = [paintGround(renderer, course, terrain.heightTex, terrain.origin, terrain.extent, small ? SIZE / 2 : SIZE, terrain.track.edge), paintGround(renderer, course, far.tex, far.origin, far.extent, small ? 512 : 1024, 0)];
+    const L = landOf(course), maps = this.maps = [paintGround(renderer, course, terrain.heightTex, terrain.origin, terrain.extent, small ? SIZE / 2 : SIZE, terrain.track.edge), paintGround(renderer, course, far.tex, far.origin, far.extent, small ? 512 : 1024, 0)];
     U.tMacro.value = maps[0].textures[0]; U.tKind.value = maps[0].textures[1]; U.uMacroP.value.set(terrain.origin, terrain.origin, 1 / terrain.extent); U.uLand.value.set(...L.mix);
     far.maps.tMacro.value = maps[1].textures[0]; far.maps.tKind.value = maps[1].textures[1]; far.maps.uMacroP.value.set(far.origin, far.origin, 1 / far.extent);
   }

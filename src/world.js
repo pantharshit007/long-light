@@ -21,7 +21,7 @@ import { farShadow, noFarShadow, sunShadow } from './shadows.js';
 const breathe = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => setTimeout(r, 0); c.port2.postMessage(0); });
 export async function buildWorld(renderer, course, quality, tell = () => {}) {
   const w = { course, group: new THREE.Group() }, g = w.group, solid = []; const say = async (p, m) => { tell(p, m); await breathe(); };
-  const visual = course.base ? { ...course, id: course.base } : course;
+  const visual = course.base ? { ...course, id: course.base, own: course.id } : course;
   await say(0.05, 'Setting the sun'); setCourseLight(visual);
   await say(0.12, 'Surveying the road'); const track = w.track = new Track(course);
   await say(0.22, 'Raising the hills'); const terrain = w.terrain = new Terrain(visual, track); w.mirrored = []; await say(0.45, 'Shading the valleys'); const land = terrain.meshes(quality.mobile); g.add(land); w.mirrored.push(land); const paint = new GroundPaint(renderer, visual, terrain, terrain.farMap, quality.mobile);

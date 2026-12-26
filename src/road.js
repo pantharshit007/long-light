@@ -5,11 +5,11 @@ import { ASPHALT, GROUND } from './ground.js';
 import { tarTexture } from './tar.js';
 
 const LOOK = {
-  dawn: { a: '#3d3e42', b: '#57585b', edge: '#f4e9e2', mid: '#f1c14e', drift: '#e8a3b0', driftAmt: 0.55, kerbA: '#c8352b', kerbB: '#f3e8e0' },
+  dawn: { a: '#46474a', b: '#616265', edge: '#f4e9e2', mid: '#f1c14e', drift: '#e8a3b0', driftAmt: 0.55, kerbA: '#c8352b', kerbB: '#f3e8e0' },
   noon: { a: '#514f4e', b: '#6d6a67', edge: '#fff6e2', mid: '#ffb21a', drift: '#c47a45', driftAmt: 0.6, kerbA: '#d8432a', kerbB: '#fff3dc' },
-  dusk: { a: '#454447', b: '#605e60', edge: '#fff0da', mid: '#fff0da', drift: '#b58f62', driftAmt: 0.35, kerbA: '#1f5fa8', kerbB: '#fdf0dd' },
+  dusk: { a: '#4d4c4e', b: '#686668', edge: '#fff0da', mid: '#fff0da', drift: '#b58f62', driftAmt: 0.35, kerbA: '#1f5fa8', kerbB: '#fdf0dd' },
   night: { a: '#3a4654', b: '#5c6c7c', edge: '#ffb13d', mid: '#cfe0ee', drift: '#dfeaf6', driftAmt: 1.6, kerbA: '#d8372f', kerbB: '#eef6ff' },
-  jungle: { a: '#3c3e3e', b: '#585a57', edge: '#f1efdc', mid: '#f2c230', drift: '#8c4122', driftAmt: 0.8, kerbA: '#d8402b', kerbB: '#f4efdc' },
+  jungle: { a: '#454646', b: '#61625f', edge: '#f1efdc', mid: '#f2c230', drift: '#8c4122', driftAmt: 0.8, kerbA: '#d8402b', kerbB: '#f4efdc' },
   dark: { a: '#2b2c30', b: '#45474c', edge: '#f4f4ee', mid: '#f4f4ee', drift: '#33291d', driftAmt: 0.4, kerbA: '#c9332a', kerbB: '#f0f0ea' },
 };
 export const LAMP_GAP = 64;
@@ -85,7 +85,7 @@ export function buildRoad(course, t, terrain) {
       if (off > 0. || uRd.x > 0.) { mac = macro(vWPos); if (off > 0.) fl = land(vWPos, mac.a, 1., gk); } vec3 dirt = mac.rgb*(.30 + 1.4*fl.z);
       // Asphalt: stones worn pale on top and dark between, long patches from old repairs, tar run into the cracks, and rubber along the racing line.
       vec3 tar = mix(uA, uB, clamp(n1*.8 + n2*.4, 0., 1.))*(.80 + .40*gw.r)*mix(1., .46 + 1.08*gr.r, gk*.85 + .1);
-      vec4 T = texture(tTar, vec2(x/(2.*uW + 2.) + .5, s/36.), -.5); float some = smoothstep(.40, .56, N1.a), seal = T.r*mix(.35, 1., some)*(1. - snowy), fix = (T.g - .5)*2.*(1. - some*.6);
+      vec4 T = texture(tTar, vec2(x/(2.*uW + 2.) + .5, s/36.), -.5); float some = smoothstep(.40, .56, N1.a), seal = T.r*mix(.12, 1., some)*(1. - snowy), fix = (T.g - .5)*2.*(1. - some*.6);
       tar *= 1. + fix*.34; float seam = band(x, uW*.5*sign(x), .025)*.22 + band(fract(s/31.) - .5, 0., .0012)*.3; tar *= 1. - seam;
       float rub = exp(-pow((x - inf.x)/2.1, 2.))*(.35 + .65*n3); tar *= 1. - rub*.40*(1. - snowy); tar *= 1. - T.b*.45; tar = mix(tar, vec3(.010, .010, .012), seal*.86);
       float edge = band(ax, uW - .45, .09); float P = uLen/floor(uLen/12.); float dash = smoothstep(.02, .0, abs(fract(s/P) - .5) - .22), worn = smoothstep(.12, .42, gr.a*gk + (1. - gk)*.5 + (n2 - .5)*.7 + (gw.a - .5)*.35 + .02), wear = .30 + .70*worn;
@@ -93,7 +93,7 @@ export function buildRoad(course, t, terrain) {
       float kIn = smoothstep(.24, .43, abs(inf.y)); float kb = smoothstep(uW - .1, uW, ax)*smoothstep(uW + 1.05, uW + .95, ax)*kIn;
       vec3 kerb = mix(uKA, uKB, smoothstep(-.02, .02, sin(s*2.1)/max(px*3., 1.)))*(.55 + .3*n2 + .4*gw.r);
       float drift = clamp(snowy > .5 ? uRd.x*(smoothstep(uW*.35, uW, ax + (n1 - .5)*4.)*smoothstep(.46, .66, n2*.55 + n1*.5 + (gw.a - .5)*.25) + off*.35) : uRd.x*smoothstep(uW*.72, uW + .1, ax + (n1 - .5)*2.6)*smoothstep(.40, .72, n2*.4 + n1*.35 + (1. - gr.a)*.28), 0., 1.); // blown to the sides, lying between the stones
-      vec3 col = tar; float rgh = clamp(mix(.80, .60, rub) - (gr.r - .5)*.30*gk - (gw.r - .5)*.10 - max(edge, center)*wear*.16 - fix*.10, .3, 1.); rgh = mix(rgh, .34, seal); float fine = gr.r;
+      vec3 col = tar; float rgh = clamp(mix(.80, .60, rub) - (gr.r - .5)*.30*gk - (gw.r - .5)*.10 - max(edge, center)*wear*.16 - fix*.10, .3, 1.); rgh = mix(rgh, .62, seal); float fine = gr.r;
       if (uRd.w > .5) { // packed snow with two worn ruts along the racing line
         float rut = exp(-pow((abs(x - inf.x) - 1.05)/.75, 2.)); float pack = clamp(1. - rut*(.55 + .5*n3) , 0., 1.)*(1. - inf.z*.85);
         vec3 snow = uDrift*(.62 + .32*n1 + .12*fine); col = mix(col, snow, pack*.93); col = mix(col, uEdge, edge*.55*(1. - inf.z*.3)); rgh = mix(.38, .82, pack); drift *= 1. - inf.z*.8; }

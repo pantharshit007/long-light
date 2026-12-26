@@ -510,7 +510,7 @@ class Game {
       trail.update([-1, 1].map(s => {
         view.shell.localToWorld(tmp.set(x * s, y, z));
         return [tmp.x, tmp.y, tmp.z];
-      }), -Math.cos(car.yaw), Math.sin(car.yaw), glowing, BOOST[car.level].edge, dt);
+      }), -Math.cos(car.yaw), Math.sin(car.yaw), glowing, BOOST[car.level].edge, dt, car === c ? 0 : 9);
     });
   }
   hud(dt) {

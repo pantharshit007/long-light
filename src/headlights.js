@@ -17,8 +17,8 @@ function pattern(lamps) {
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const h = ((x + 0.5) / S * 2 - 1) * HALF, v = ((y + 0.5) / S * 2 - 1) * HALF; let s = 0;
     lamps.forEach((k, i) => {
-      if (!k) return; const c = h - (i ? 0.055 : -0.055), below = Math.max(0.004, -v), far = 1 / (1 + (below / (0.046 * HIGH)) ** 1.12); // less light where the road is closer
-      s += k * (v < 0 ? far : bell(v, 0.022) * 0.72 + bell(v, 0.16) * 0.28) * (bell(c, 0.15) * 0.72 + bell(c, 0.4) * 0.28);
+      if (!k) return; const c = h - (i ? 0.055 : -0.055), below = Math.max(0.004, -v), far = 1 / (1 + (below / (0.046 * HIGH)) ** 0.78); // less light where the road is closer
+      s += k * (v < 0 ? far : bell(v, 0.022) * 0.72 + bell(v, 0.16) * 0.28) * (bell(c, 0.15) * 0.62 + bell(c, 0.5) * 0.38);
     });
     const a = (y * S + x) * 4, e = 255 * clamp(s / 1.9); d[a] = e; d[a + 1] = e * 0.965; d[a + 2] = e * 0.87; d[a + 3] = 255;
   }
@@ -53,7 +53,7 @@ export class Headlights {
     const out = this.out = car.health < ONE_LAMP, dead = view.deadSide, dying = car.health < 25; l.map = out ? (dead > 0 ? this.right : this.left) : this.both; // +x is the car's left
     let on = car.repair ? 0.12 : 1; if (!steady && (this.flick > 0 || dying)) { const n = Math.sin(time * 71) + Math.sin(time * 43 + 1) + Math.sin(time * 13.7 + 2); on *= n > (this.flick > 0 ? 0.35 : 1.7) ? 0.25 : 1; }
     const reach = (DIP.reach + (FULL.reach - DIP.reach) * this.k) * (out ? 0.72 : 1), power = (DIP.power + (FULL.power - DIP.power) * this.k) * (out ? 0.8 : 1) * on;
-    this.reach = damp(this.reach, reach, 9, dt); this.power = damp(this.power, power, 38, dt); l.distance = this.reach * 1.25; l.intensity = 1450 * this.power;
+    this.reach = damp(this.reach, reach, 9, dt); this.power = damp(this.power, power, 38, dt); l.distance = this.reach * 1.25; l.intensity = 1750 * this.power;
     view.localToWorld(l.position.set(out ? (dead > 0 ? -1 : 1) * car.spec.hw * 0.6 : 0, 0.98 * HIGH, car.spec.L / 2 + 0.05)); view.localToWorld(l.target.position.set(out ? (dead > 0 ? -1 : 1) * 1.7 : 0, 0.98 * HIGH - 0.3 + this.k * 0.45, car.spec.L / 2 + 30)); l.updateMatrixWorld(); l.target.updateMatrixWorld();
     P.setFromMatrixPosition(l.matrixWorld); T.setFromMatrixPosition(l.target.matrixWorld).sub(P).normalize(); U.uBeamP.value.set(P.x, P.y, P.z, this.power * (out ? 0.7 : 1)); U.uBeamD.value.set(T.x, T.y, T.z, this.reach);
   }
