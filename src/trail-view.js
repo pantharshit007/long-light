@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { atmos } from './atmos.js';
 import { GROUND } from './ground.js';
 import { box, canvasTex, cyl, merge } from './util.js';
-import { RETRO, instanced, propMat } from './road.js';
+import { MATTE, RETRO, instanced, propMat } from './road.js';
 
 /* Side roads: a dirt ribbon laid on the land, a post-and-rail fence, and a signpost where each one leaves the road. */
 const DIRT = { dawn: ['#6b5138', '#3f2f22'], noon: ['#d29a68', '#9a5a36'], dusk: ['#b8935f', '#7d5c3a'], night: ['#b9cadb', '#5f7183'], jungle: ['#8a4526', '#4a2114'], dark: ['#4b3b2c', '#241b14'] };
@@ -38,7 +38,7 @@ function sign(track, r) {
     c.font = '800 66px sans-serif'; c.textAlign = r.side > 0 ? 'left' : 'right'; c.fillText(r.name, r.side > 0 ? 44 : w - 44, h / 2 + 4, w - 210);
   });
   const p = track.pos(r.start - 16 / track.ds, r.side * (track.edge + 2.4), {}), g = new THREE.Group(); g.position.set(p.px, p.py, p.pz); g.rotation.y = p.yaw;
-  const b = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.25), atmos(new THREE.MeshStandardMaterial({ map: board, emissiveMap: board, emissive: '#fff', emissiveIntensity: track.course.beams ? 0.55 : 0.1, roughness: 0.85 }), { key: 'trailsign' + !!track.course.dark, fEmissive: track.course.dark ? RETRO : '' })); b.position.set(0, 2.7, -0.12); b.rotation.y = Math.PI;
+  const b = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.25), atmos(new THREE.MeshStandardMaterial({ map: board, emissiveMap: board, emissive: '#fff', emissiveIntensity: track.course.beams ? 0.55 : 0.1, roughness: 0.85 }), { key: 'trailsign' + !!track.course.dark, fEmissive: track.course.dark ? RETRO : '', fLights: track.course.dark ? MATTE : '' })); b.position.set(0, 2.7, -0.12); b.rotation.y = Math.PI;
   const posts = new THREE.Mesh(merge([box(0.18, 4.4, 0.18, '#5a3c24', -1.9, 1.3, 0), box(0.18, 4.4, 0.18, '#5a3c24', 1.9, 1.3, 0), box(5.1, 1.35, 0.1, '#5a3c24', 0, 2.7, 0)]), propMat()); posts.castShadow = true; g.add(posts, b); return g;
 }
 

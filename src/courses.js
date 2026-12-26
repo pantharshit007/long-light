@@ -321,7 +321,7 @@ export const ALL_COURSES = [
       { name: 'Canopy Walk', from: 9, to: 12.6, side: -1, rise: 17 },
       { name: 'Vine Bridge', from: 24, to: 27.4, side: 1, rise: 15, roll: true },
     ],
-    jumps: [[3.2, 2.4, 21], [17.3, 2, 21]], mist: 0.0045, hazard: 'log',
+    jumps: [[3.2, 2.4, 21], [17.3, 2, 21]], mist: 0.0026, hazard: 'log',
     width: 7.6, shoulder: 2.4, barrier: 'bamboo', water: 12, bridges: [[8.05, 8.9], [24.3, 25.75]],
     sun: { az: 148, el: 37, color: '#fff0c4', power: 5.2 },
     sky: { zenith: '#3478b4', mid: '#a2c8de', horizon: '#e6ebe2', glow: '#fff2c8', k: [4, 1.5], cloudLit: '#fffdf0', cloudShade: '#94a4b0',

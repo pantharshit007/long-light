@@ -1,10 +1,12 @@
 import * as THREE from 'three';
-import { box, canvasTex, merge, paint } from './util.js';
-import { LOOK, propMat, sweep } from './road.js';
+import { canvasTex } from './util.js';
+import { sweep } from './road.js';
 import { atmos } from './atmos.js';
 import { ASPHALT, GROUND } from './ground.js';
+import { K, Kit, archMat, glow, roadId, tone } from './arch.js';
 
-const gold = new THREE.Color(3, 1.65, 0.12);
+const { PAINT, OLD, CONCRETE, GLOW, METAL } = K;
+
 /** Fresh tarmac on a concrete deck: the same stones as the road below, with fewer cars on it, and a steel joint at every pier. */
 const deckMat = (L, from, gap) => atmos(new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, envMapIntensity: 0.7 }), {
   key: 'deck', uniforms: { uA: { value: new THREE.Color(L.a) }, uB: { value: new THREE.Color(L.b) }, uJoint: { value: new THREE.Vector2(from, gap) } }, vPars: 'varying vec2 vR;', vMain: 'vR = uv;',
@@ -18,12 +20,6 @@ const deckMat = (L, from, gap) => atmos(new THREE.MeshStandardMaterial({ roughne
   fRough: 'roughnessFactor = clamp(mix(.80, .62, rub) - (g.r - .5)*.3*gk - max(edge, dash)*.15, .3, 1.); roughnessFactor = mix(roughnessFactor, .42, gap); roughnessFactor *= mix(1., .5, uWet);',
   fNormal: 'normal = normalize(normal + (viewMatrix*vec4(vec3(g.g - .5, 0., g.b - .5)*mix(.25, .9, gk)*(1. - gap), 0.)).xyz);',
 });
-/** A pier with chamfered corners and a head that spreads out under the deck. */
-function pier(parts, x, y, z, yaw, height) {
-  const shaft = new THREE.CylinderGeometry(1, 1.14, height, 8).rotateY(Math.PI / 8).scale(1.45, 1, 1.05), S = new THREE.Shape([[-4.9, 0], [4.9, 0], [4.9, -0.5], [1.7, -1.9], [-1.7, -1.9], [-4.9, -0.5]].map(p => new THREE.Vector2(...p)));
-  const head = new THREE.ExtrudeGeometry(S, { depth: 2, bevelEnabled: true, bevelSize: 0.1, bevelThickness: 0.1, bevelSegments: 1 }).translate(0, 0, -1);
-  for (const [g, c, h] of [[shaft, '#a5a199', y - 1.7 - height / 2], [head, '#aeaaa2', y]]) parts.push(paint((g.index ? g.toNonIndexed() : g).rotateY(yaw).translate(x, h, z), c));
-}
 
 function sign(track, route) {
   const texture = canvasTex(768, 192, (c, w, h) => {
@@ -45,40 +41,34 @@ function sign(track, route) {
 }
 
 export function routeView(track, terrain, look) {
-  const group = new THREE.Group(), material = propMat({ side: THREE.DoubleSide });
+  const group = new THREE.Group(), id = roadId(track.course), mat = archMat(), gold = glow([2.6, 1.45, 0.12]), old = id === 'jungle', c = { jungle: '#8f8d78', dusk: '#b9a88e', keys: '#c9c5b8', noon: '#b49a80', sol: '#b49a80', dark: '#74767a', night: '#8b9197' }[id] || '#aeaca4', kind = old ? OLD : CONCRETE;
   for (const r of track.routes) {
     if (r.trail) continue;
-    const parts = [];
-    const strip = (section, color) => parts.push(paint(sweep(r, r.lip, r.end - r.lip, section, { flat: true }), color));
-    // A box girder with wings, and a parapet each side with a coping. The gold line in it is what tells you from afar that this is the short way.
-    strip([[6.2, -0.05], [6.2, -0.5], [3.1, -0.72], [2.5, -1.75], [-2.5, -1.75], [-3.1, -0.72], [-6.2, -0.5], [-6.2, -0.05]], '#9b978f');
-    for (const side of [-1, 1]) {
-      strip([[5.72 * side, 0.02], [5.82 * side, 0.3], [5.9 * side, 0.82]], '#a8a49b');
-      strip([[5.84 * side, 0.82], [5.84 * side, 0.94], [6.3 * side, 0.94], [6.3 * side, 0.82], [6.2 * side, 0.8], [6.2 * side, -0.1]], '#b9b5ab');
-      strip([[5.855 * side, 0.60], [5.872 * side, 0.70]], gold); strip([[6.215 * side, 0.50], [6.215 * side, 0.58]], gold);
-    }
-    const deck = new THREE.Mesh(sweep(r, r.lip, r.end - r.lip, [[-5.75, 0.04], [0, 0.04], [5.75, 0.04]]), deckMat(look, r.lip * r.ds, 21 * r.ds)); deck.receiveShadow = true; group.add(deck);
-    for (let i = r.lip; i < r.end - 3; i += 7) {
-      const { x, z, y0, yaw } = r.sample(i);
-      for (const side of [-1, 1]) { const p = r.pos(i, side * 6.07, {}); parts.push(box(0.12, 0.34, 0.12, '#3a3f45', p.px, p.py + 1.1, p.pz, yaw), box(0.17, 0.07, 0.17, gold, p.px, p.py + 1.29, p.pz, yaw)); }
-      // Leave clearance over the main road at both ends and at any crossings.
-      if ((i - r.lip) % 21 || terrain.mainRoadDist(x, z) < track.edge + 9) continue;
-      const bottom = terrain.at(x, z) - 4; pier(parts, x, y0 - 1.7, z, yaw, y0 - bottom - 3.4);
-    }
-    // A string of gold chevrons marks the takeoff lane before the ramp.
-    for (let d = 8; d <= 68; d += 10) {
-      const p = track.pos(r.start - d / track.ds, r.lat, {});
-      for (const side of [-1, 1]) {
-        const stripe = box(2.15, 0.035, 0.6, gold, side * 0.86, 0.1, 0, side * 0.6);
-        stripe.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-Math.atan(p.grade), p.yaw, -Math.atan(p.slope), 'YXZ')));
-        parts.push(stripe.translate(p.px, p.py, p.pz));
+    // Built in lengths, so only what is in front of you is drawn. The road's surface, a rounded edge beam, a box girder under it and a parapet with a lit line on top.
+    for (let from = r.lip; from < r.end; from += 40) {
+      const k = new Kit(), n = Math.min(40, r.end - from), strip = (line, kind, c, flip) => k.sweep(r, from, n, line, kind, c, { flip, lift: 40 });
+      strip([[-3.2, -1.75], [3.2, -1.75]], CONCRETE, tone(c, 1.05));
+      for (const s of [-1, 1]) {
+        const f = s < 0, side = (line, kind, c) => strip(line.map(([l, h]) => [l * s, h]), kind, c, f);
+        side([[5.88, 0], [5.94, 0.70], [6.0, 0.76], [6.12, 0.76], [6.18, 0.70], [6.24, -0.02], [6.34, -0.08], [6.34, -0.62], [6.2, -0.72], [3.9, -0.86], [3.2, -1.75]], kind, c); side([[5.92, 0.60], [5.90, 0.60], [5.92, 0.69]], GLOW, gold);
       }
+      for (let i = from; i < from + n && i < r.end - 3; i += 7) {
+        const { x, z, y0, yaw } = r.sample(i);
+        if ((i - r.lip) % 14 === 0) for (const s of [-1, 1]) { const p = r.pos(i, s * 6.06, {}); k.at(p.px, p.py, p.pz, yaw, () => k.box(0, 0.76, 0, 0.1, 0.12, 0.3, GLOW, gold)).near(() => k.at(p.px, p.py, p.pz, yaw, () => k.box(s * 0.285, -0.62, 0, 0.012, 1.3, 0.04, PAINT, '#22211f', { skip: '' }))); }
+        // Leave clearance over the main road at both ends and at any crossings.
+        if ((i - r.lip) % 21 || terrain.mainRoadDist(x, z) < track.edge + 9) continue;
+        const down = Math.min(terrain.at(x, z), y0 - 4) - 3, H = y0 - down;
+        k.at(x, y0, z, yaw, () => { for (const [z0, ry] of [[1.1, 0], [-1.1, Math.PI]]) k.at(0, 0, z0, ry, () => k.face([[-1.3, -4.6, 0], [1.3, -4.6, 0], [4.4, -2.5, 0], [4.4, -1.95, 0], [-4.4, -1.95, 0], [-4.4, -2.5, 0]], kind, c, 0, 1)); for (const s of [0, Math.PI]) k.at(0, 0, 0, s, () => k.face([[1.3, -4.6, 1.1], [1.3, -4.6, -1.1], [4.4, -2.5, -1.1], [4.4, -2.5, 1.1]], kind, tone(c, 0.85), 0, 1).face([[4.4, -2.5, 1.1], [4.4, -2.5, -1.1], [4.4, -1.95, -1.1], [4.4, -1.95, 1.1]], kind, c, 0, 1)); k.face([[-4.4, -1.95, 1.1], [4.4, -1.95, 1.1], [4.4, -1.95, -1.1], [-4.4, -1.95, -1.1]], kind, c, 0, 1);
+          k.box(0, -H, 0, 2.6, H - 4.55, 2.2, kind, c, { b: 0.45, v0: 0, skip: 'bt' }); k.near(() => { for (const x of [-2.4, 2.4]) k.box(x, -1.95, 0, 0.8, 0.2, 0.7, PAINT, '#2c2c2a', { skip: '' }); }); });
+      }
+      if (from === r.lip) { // a string of gold chevrons marks the takeoff lane before the ramp
+        for (let d = 8; d <= 68; d += 10) { const p = track.pos(r.start - d / track.ds, r.lat, {}); k.at(p.px, p.py + 0.08, p.pz, p.yaw, () => { for (const s of [-1, 1]) k.at(s * 0.86, 0.03, 0, s * 0.6, () => k.face([[-1.07, 0, 0.3], [1.07, 0, 0.3], [1.07, 0, -0.3], [-1.07, 0, -0.3]], GLOW, gold)); }, 1, -Math.atan(p.grade), -Math.atan(p.slope)); }
+        const p = track.pos(r.start - 52 / track.ds, r.side * (track.edge + 0.65), {}); k.at(p.px, p.py, p.pz, p.yaw, () => { k.lathe(0, -0.6, 0, [[0.2, 0], [0.2, 0.9], [0.13, 1], [0.1, 7.2]], 10, METAL, '#6c7276'); for (const y of [4.95, 6.2]) k.rod([0, y, 0], [-r.side * 5.6, y, 0], 0.05, 6, METAL, '#6c7276'); });
+      }
+      const m = k.mesh(mat, true, 70); m.onBeforeRender = (_, __, camera) => m.userData.detail(camera.position); group.add(m);
     }
-    const pole = track.pos(r.start - 52 / track.ds, r.side * (track.edge + 0.65), {});
-    parts.push(box(0.22, 6.6, 0.22, '#202b40', pole.px, pole.py + 3.2, pole.pz, pole.yaw));
-    const bridge = new THREE.Mesh(merge(parts), material);
-    bridge.castShadow = bridge.receiveShadow = true;
-    group.add(bridge, sign(track, r));
+    const deck = new THREE.Mesh(sweep(r, r.lip, r.end - r.lip, [[-5.95, 0.04], [0, 0.04], [5.95, 0.04]]), deckMat(look, r.lip * r.ds, 21 * r.ds)); deck.receiveShadow = true;
+    group.add(deck, sign(track, r));
   }
   return group;
 }
