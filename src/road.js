@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { clamp, mod, smooth, makeNoise, box, cyl, merge, paint, canvasTex, rng } from './util.js';
+import { clamp, mod, smooth, makeNoise, box, cyl, merge, paint, canvasTex } from './util.js';
 import { atmos } from './atmos.js';
 import { ASPHALT, GROUND } from './ground.js';
 import { tarTexture } from './tar.js';
+import { crowd } from './people.js';
 
 const LOOK = {
   dawn: { a: '#46474a', b: '#616265', edge: '#f4e9e2', mid: '#f1c14e', drift: '#e8a3b0', driftAmt: 0.55, kerbA: '#c8352b', kerbB: '#f3e8e0' },
@@ -232,7 +233,7 @@ export function buildRoad(course, t, terrain) {
     const cm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, premultipliedAlpha: true, side: THREE.DoubleSide, vertexShader: 'varying float h; varying float f; void main(){ h = position.y/7.; vec4 w = modelMatrix*instanceMatrix*vec4(position, 1.); vec3 n = normalize(mat3(instanceMatrix)*normal); f = abs(dot(n, normalize(cameraPosition - w.xyz))); f *= smoothstep(260., 60., distance(cameraPosition, w.xyz)); gl_Position = projectionMatrix*viewMatrix*w; }', fragmentShader: 'varying float h; varying float f; void main(){ gl_FragColor = vec4(vec3(1., .62, .3)*pow(max(h, 0.), 2.2)*f*f*.32, 0.); }' });
     group.add(...instanced(cone, cm, list, false));
   }
-  group.add(...gantry(course, t, solid));
+  group.add(...gantry(course, t, solid)); group.add(group.userData.crowd = crowd(course, t, terrain));
   return group;
 }
 
@@ -324,17 +325,12 @@ function gantry(course, t, solid) {
   }), 3); lights.frustumCulled = false;
   place(lights, [-1, 0, 1].map(i => [i * -0.85, 5.72, -0.6, 0, 1])); g.add(lights); g.add(new THREE.Mesh(box(3, 0.74, 0.3, '#141015', 0, 5.72, -0.42), solid));
   out.push(g);
-  /* banners and a crowd either side of the grid */
+  /* banners either side of the grid. The crowd behind them is in people.js */
   const ads = [['Sundial Tyres', '#f4ead7', '#22304f'], ['Meridian Fuel', '#d8402b', '#fff2dc'], ['Long Light', course.accent, course.ink], ['Fathom Radio', '#1d3b3a', '#f2e3b4']];
   ads.forEach(([txt, bg, fg], k) => {
     const tx = canvasTex(1024, 160, (c, W, H) => { c.fillStyle = bg; c.fillRect(0, 0, W, H); c.fillStyle = fg; c.font = '800 118px "Archivo", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, W / 2, H / 2 + 8); });
     const list = []; for (let i = 0; i < 6; i++) for (const sd of [-1, 1]) { const q = t.pos(mod(-46 + (i * 4 + k + (sd > 0 ? 2 : 0)) * 4.1, t.N), sd * (E - 0.12), {}); list.push([q.px, q.py + 0.52, q.pz, q.yaw + sd * Math.PI / 2, 1]); }
     out.push(...instanced(new THREE.PlaneGeometry(7.6, 1.05), atmos(new THREE.MeshStandardMaterial({ map: tx, roughness: 0.8, side: THREE.DoubleSide }), { key: 'ad' }), list, false));
   });
-  const r = rng(9), people = [], cols = ['#e4572e', '#f3a712', '#a8c686', '#669bbc', '#f4ead7', '#29335c', '#c8553d', '#efc7c2'].map(c => new THREE.Color(c));
-  for (let i = 0; i < 260; i++) { const sd = r() < 0.5 ? -1 : 1, q = t.pos(mod(-55 + r() * 100, t.N), sd * (E + 1.5 + r() * 3.2 + (course.barrier === 'snow' ? 1.6 : 0)), {}); people.push([q.px, q.py - 0.15, q.pz, q.yaw + r() * 0.8 - sd * 1.5, 0.9 + r() * 0.2]); }
-  const body = new THREE.CapsuleGeometry(0.22, 0.62, 3, 8); body.translate(0, 1.05, 0); const legs = new THREE.CylinderGeometry(0.17, 0.13, 0.75, 6); legs.translate(0, 0.38, 0); const head = new THREE.SphereGeometry(0.15, 8, 6); head.translate(0, 1.72, 0);
-  const pm = atmos(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { key: 'crowd', vMain: 'float ph = instanceMatrix[3].x*3.7 + instanceMatrix[3].z*2.1; transformed.y += abs(sin(uTime*(3.2 + fract(ph)*2.) + ph))*.16*step(.5, position.y); transformed.x += sin(uTime*2. + ph)*.04*position.y;' });
-  out.push(...instanced(merge([paint(body, '#ffffff'), paint(legs, '#3a3440'), paint(head, '#c98f6b')]), pm, people, false, 1, (a, i) => cols[i % cols.length]));
   return out;
 }
