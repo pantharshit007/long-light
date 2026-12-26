@@ -1,7 +1,5 @@
 import * as THREE from 'three';
-import { TAU, lerp, clamp, rng, smooth, merge, paint, canvasTex, box, cyl, gable } from './util.js';
-import { atmos } from './atmos.js';
-import { instanced, place, propMat } from './road.js';
+import { TAU, lerp, rng } from './util.js';
 import { buildTree, boulder } from './trees.js';
 import { leafAtlas, plantForest, stoneMaterial } from './forest.js';
 import { plantGrass, vergeDistance, lookOf } from './grass.js';

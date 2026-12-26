@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { beams } from './headlights.js';
 import { clamp } from './util.js';
 import { atmos, U, SKY } from './atmos.js';
-import { frame, buildCar, PART_ORDER } from './car-body.js';
+import { frame, buildCar } from './car-body.js';
 import { unfold, gaps, livery } from './car-paint.js';
 import { WheelSet, wheelShape, TRACK } from './car-wheels.js';
 import { join, weld } from './skin.js';

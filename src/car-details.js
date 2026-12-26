@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { lerp, TAU } from './util.js';
-import { Skin, sheet, hem, skinOf, sdBox, sdPoly, DARK, GLOSS, RUBBER, CARBON, ALU, CHROME, PIT, LAMP } from './skin.js';
+import { Skin, sheet, hem, skinOf, sdBox, sdPoly, DARK, GLOSS, CARBON, CHROME, PIT, LAMP } from './skin.js';
 
 /* The parts that give each car its own face: lamps, grilles, vents, pipes and wings. Shapes on the tail and nose are laid
    out in metres round the corner (u, from the middle) and up (y). `E` collects where the flames and light trails start. */

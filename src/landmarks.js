@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { TAU, rng } from './util.js';
-import { atmos } from './atmos.js';
 import { K, Kit, archMat, roadId } from './arch.js';
 import * as H from './houses.js';
 import { templeRuins, fenRuins } from './ruins.js';

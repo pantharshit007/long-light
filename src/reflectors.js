@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { U, PARS } from './atmos.js';
 import { FAR_SHADOW } from './shadows.js';
-import { mod, rng } from './util.js';
+import { rng } from './util.js';
 
 /* Things that throw your own light straight back: studs in the road, plates on the marker posts and the eyes of whatever is
    watching. They show long before the road itself does, so on a dark road they are how you read the next bend: white down

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { lerp, TAU } from './util.js';
+import { TAU } from './util.js';
 import { Skin, sheet, skinOf, finish, weld, DARK, PIT } from './skin.js';
 
 const RUBBER = { c: '#39393c', r: 0.92 };
