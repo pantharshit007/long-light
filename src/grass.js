@@ -14,15 +14,16 @@ const COUNT = 900, thin = d => Math.min(1, Math.pow(10 / Math.max(d, 1), 1.5)); 
 const FIELD = {
   dawn: { tip: ['#6f8a3c', '#a9b45c'], tall: 0.52, dense: 1, heads: 0.25, head: '#d9c9a0', flowers: 0.5, petals: ['#ffffff', '#f6b6d2', '#c98ae0'] },
   haku: { tip: ['#4f8a3e', '#94b458'], tall: 0.55, dense: 1, heads: 0.2, head: '#cfcf9a', flowers: 0.5, petals: ['#ffffff', '#fff2a0', '#a8a4f0'] },
-  dusk: { tip: ['#a89a4c', '#dcc27a'], tall: 0.6, dense: 0.95, heads: 0.75, head: '#ecd49a', flowers: 0.3, petals: ['#e2341c', '#f0532a', '#ffe9d0'] },
+  dusk: { tip: ['#b09c54', '#e2c684'], tall: 0.78, dense: 0.95, heads: 0.75, head: '#dccfae', flowers: 0.3, petals: ['#e2341c', '#f0532a', '#ffe9d0'] },
   keys: { tip: ['#5c9a40', '#a8bf5c'], tall: 0.42, dense: 0.95, heads: 0.25, head: '#dccf98', flowers: 0.35, petals: ['#ffd23a', '#ff8a3a', '#ffffff'] },
-  noon: { tip: ['#b59a5a', '#dcc68a'], tall: 0.38, dense: 0.3, clump: 0.62, heads: 0.3, head: '#ead09a', flowers: 0.12, petals: ['#ffcf3a', '#ffe27a', '#e07ab0'] },
-  sol: { tip: ['#b8a062', '#e0cc92'], tall: 0.36, dense: 0.3, clump: 0.64, heads: 0.3, head: '#ead09a', flowers: 0.08, petals: ['#ffcf3a', '#ffe27a', '#e07ab0'] },
+  noon: { tip: ['#b8a064', '#e2cf98'], tall: 0.46, dense: 0.6, clump: 0.5, heads: 0.3, head: '#ead09a', flowers: 0.12, petals: ['#ffcf3a', '#ffe27a', '#e07ab0'] },
+  sol: { tip: ['#b8a468', '#e2d2a0'], tall: 0.42, dense: 0.5, clump: 0.52, heads: 0.3, head: '#ead09a', flowers: 0.08, petals: ['#ffcf3a', '#ffe27a', '#e07ab0'] },
   night: { tip: ['#8a7a5c', '#a8977a'], tall: 0.42, dense: 0.05, clump: 0.7, heads: 0.22, head: '#b8a684', flowers: 0, petals: ['#ffffff'] },
   jungle: { tip: ['#3f7a2c', '#86ad42'], tall: 0.72, dense: 1, wide: 1.7, heads: 0.12, head: '#c4c08a', flowers: 0.16, petals: ['#ff6a3a', '#ffd84a', '#ffffff'] },
-  dark: { tip: ['#8d8350', '#c9b983'], tall: 0.6, dense: 0.85, heads: 0.6, head: '#d8c8a0', flowers: 0.05, petals: ['#e8e4f0'], reeds: 1.9 },
+  dark: { tip: ['#7f8a48', '#cdbd88'], tall: 0.75, dense: 0.85, heads: 0.6, head: '#b8b09a', flowers: 0.05, petals: ['#e8e4f0'], reeds: 1.9 },
 };
-export const fieldFor = course => FIELD[course.name === 'Haku Sound' ? 'haku' : course.name === 'Marea Keys' ? 'keys' : course.name === 'Sol Basin' ? 'sol' : course.id];
+/** Roads that share scenery still have their own plants. */
+export const lookOf = c => ({ 'Haku Sound': 'haku', 'Marea Keys': 'keys', 'Sol Basin': 'sol' })[c.name] || c.id;
 
 /** Metres from the nearest tarmac or dirt road, for each point of the height grid. Negative on the road. */
 export function vergeDistance(track, terrain) {
@@ -31,7 +32,8 @@ export function vergeDistance(track, terrain) {
     const x = i * c - H - track.x[s], z = j * c - H - track.z[s], a = x * track.tx[s] + z * track.tz[s], b = x * track.rx[s] + z * track.rz[s]; out[q] = Math.hypot(Math.max(0, Math.abs(a) - track.ds * 2), b) - track.edge; }
   for (const r of track.trails) for (let i = r.start; i <= r.end; i++) { const e = r.edgeAt(i), R = 9, cx = Math.round((r.x[i] + H) / c), cz = Math.round((r.z[i] + H) / c); for (let z = Math.max(0, cz - R); z <= Math.min(G - 1, cz + R); z++) for (let x = Math.max(0, cx - R); x <= Math.min(G - 1, cx + R); x++) { const q = z * G + x; out[q] = Math.min(out[q], Math.hypot(x * c - H - r.x[i], z * c - H - r.z[i]) - e); } }
   const at = (x, z) => { const fx = clamp((x + H) / c, 0, G - 1.001), fz = clamp((z + H) / c, 0, G - 1.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, q = j * G + i; return lerp(lerp(out[q], out[q + 1], u), lerp(out[q + G], out[q + G + 1], u), v); };
-  return { at, data: out, G, S, cell: c };
+  const roofed = q => near[q] >= 0 && track.gallery[near[q]] > 0 && out[q] < 13; // under or beside a gallery or tunnel
+  return { at, roofed, data: out, G, S, cell: c };
 }
 
 /** What grows where: metres from the road (r), how thick (g), how tall (b). */
@@ -41,9 +43,9 @@ function fieldMask(course, terrain, verge, F) {
   for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
     const q = j * G + i, x = i * cell - S / 2, z = j * cell - S / 2, y = h[q], v = verge.data[q]; let k = 0, tall = F.tall; if (v > 96) continue; // the camera hardly ever gets that far from a road
     const sl = Math.hypot(h[j * G + Math.min(G - 1, i + 1)] - h[j * G + Math.max(0, i - 1)], h[Math.min(G - 1, j + 1) * G + i] - h[Math.max(0, j - 1) * G + i]) / (2 * cell);
-    k = F.dense * smooth(0.95, 0.6, sl) * smooth(water + 0.5, water + 1.6, y); const m = n(x * 0.021 + 5, z * 0.021); tall *= 0.85 + 0.4 * m + 0.35 * smooth(9, 2, v);
-    if (F.reeds) { const wet = smooth(3.4, 1.2, y - water) * smooth(-0.9, -0.2, y - water); if (wet > 0) { k = Math.max(k, wet * smooth(-0.25, 0.2, n(x * 0.03, z * 0.03 + 9))); tall = lerp(tall, F.reeds, wet); } }
-    if (shut[q]) k = 0; d[q * 4] = 255 * clamp(v / 25.5); d[q * 4 + 1] = 255 * clamp(k); d[q * 4 + 2] = 255 * clamp(tall / 2.5); d[q * 4 + 3] = 255;
+    k = smooth(0.95, 0.6, sl) * smooth(water + 0.5, water + 1.6, y); const m = n(x * 0.021 + 5, z * 0.021); tall *= 0.85 + 0.4 * m + 0.35 * smooth(9, 2, v);
+    if (F.reeds) { const wet = Math.max(smooth(3.4, 1.2, y - water) * smooth(-0.9, -0.2, y - water), smooth(1.8, 3, v) * smooth(16, 9, v) * smooth(-0.05, 0.25, n(x * 0.012 + 40, z * 0.012))); if (wet > 0) { k = Math.max(k, wet * smooth(-0.25, 0.2, n(x * 0.03, z * 0.03 + 9))); tall = lerp(tall, F.reeds, wet); } }
+    if (shut[q] || verge.roofed(q)) k = 0; d[q * 4] = 255 * clamp(v / 25.5); d[q * 4 + 1] = 255 * clamp(k); d[q * 4 + 2] = 255 * clamp(tall / 2.5); d[q * 4 + 3] = 255;
     if (k > 0.02 && v > -2.5) { const a = Math.floor((x + S / 2) / TILE), b = Math.floor((z + S / 2) / TILE); for (let o = -1; o <= 1; o++) for (let p = -1; p <= 1; p++) if (a + o >= 0 && b + p >= 0 && a + o < T && b + p < T) full[(b + p) * T + a + o] = 1; }
   }
   const t = new THREE.DataTexture(d, G, G, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return { tex: t, full, T };
@@ -59,10 +61,11 @@ const LAND = `uniform highp sampler2D tHeight; uniform sampler2D tField, tMacro;
   vec2 gust(vec2 xz){ float g = textureLod(tNoise, xz*.011 - uTime*vec2(.055, .021), 1.).r; float q = textureLod(tNoise, xz*.05 - uTime*vec2(.16, .07), 1.).g; return vec2(.9, .36)*(.10 + 1.15*smoothstep(.42, .72, g) + .5*(q - .5)); }`;
 
 export function plantGrass(map, course, terrain, verge, quality) {
-  const F = fieldFor(course), group = new THREE.Group(), r = rng(77), { tex, full, T } = fieldMask(course, terrain, verge, F), scale = quality.mobile ? 0.45 : quality.trees < 0.8 ? 0.55 : 1, reach = quality.mobile ? 0.75 : 1, S = verge.S, C = c => new THREE.Color(c);
+  const F = FIELD[lookOf(course)], group = new THREE.Group(), r = rng(77), { tex, full, T } = fieldMask(course, terrain, verge, F), scale = (quality.mobile ? 0.45 : quality.trees < 0.8 ? 0.55 : 1) * F.dense, // sparse roads carry smaller squares, not hidden blades
+    reach = quality.mobile ? 0.75 : 1, S = verge.S, C = c => new THREE.Color(c);
   const uniforms = { tHeight: { value: terrain.heightTex }, tField: { value: tex }, uTip: { value: F.tip.map(C) }, uPatch: { value: new THREE.Vector4(F.clump || 0, F.wide || 1, REACH * reach, scale) } };
   // One square: blades stand in tufts, and any first part of the list is spread evenly over the square.
-  const tufts = Array.from({ length: 90 }, () => [r() * TILE, r() * TILE, r()]), blades = Array.from({ length: COUNT }, (_, i) => { const t = tufts[(i * 37) % 90], a = r() * TAU, d = Math.sqrt(r()) * 0.26; return [t[0] + Math.cos(a) * d, t[1] + Math.sin(a) * d, i / COUNT, r()]; });
+  const tufts = Array.from({ length: 90 }, () => [r() * TILE, r() * TILE, r()]), blades = Array.from({ length: COUNT }, (_, i) => { const t = tufts[(i * 37) % 90], a = r() * TAU, d = Math.sqrt(r()) * 0.26; return [t[0] + Math.cos(a) * d, t[1] + Math.sin(a) * d, i / COUNT / scale, r()]; });
   const field = (count, joints) => { // `joints` rows of two vertices below the tip
     const P = [], B = [], I = []; for (let i = 0; i < count; i++) { const b = blades[i], v0 = P.length / 3; for (let j = 0; j < joints; j++) for (const s of [-1, 1]) { P.push(s, j / joints, 0); B.push(...b); } P.push(0, 1, 0); B.push(...b); for (let j = 0; j < joints - 1; j++) { const a = v0 + j * 2; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } const a = v0 + (joints - 1) * 2; I.push(a, a + 1, a + 2); }
     return tileable(P, B, I);
@@ -74,7 +77,7 @@ export function plantGrass(map, course, terrain, verge, quality) {
     vNormal: `float bt = position.y; vec2 bl = blade.xy; float turn = floor(h1(square + 7.)*4.); bl = turn < 1. ? bl : turn < 2. ? vec2(4. - bl.y, bl.x) : turn < 3. ? 4. - bl : vec2(bl.y, 4. - bl.x);
       vec2 at = square + bl; vec3 fd = texture2D(tField, onMap(at)).rgb; float off = fd.r*25.5, bh = h1(at*13.7 + blade.w), bq = h1(at*5.1 + 3.), ang = bh*6.2832; vec3 side = vec3(cos(ang), 0., sin(ang));
       float land = landAt(at), away = distance(uEye, vec3(at.x, land, at.y)); vec4 np = textureLod(tNoise, at*.043, 1.), nb = textureLod(tNoise, at*.012, 0.);
-      float left = min(1., pow(10./max(away, 1.), 1.5))*uPatch.w, stay = smoothstep(blade.z - .02, blade.z + .10*left, left);
+      float left = min(1., pow(10./max(away, 1.), 1.5)), stay = smoothstep(blade.z - .02, blade.z + .10*left, left);
       float thick = fd.g*smoothstep(uPatch.x - .12, uPatch.x + .06, np.r + .12*(bq - .5) + step(uPatch.x, .001)); stay *= step(bq, thick)*smoothstep(.55, 1.1, off)*(1. - smoothstep(uPatch.z*.72, uPatch.z, away));
       float tall = fd.b*2.5*(.55 + .75*bh)*(.62 + .76*np.a)*mix(.55, 1., smoothstep(.6, 2.2, off))*stay;
       objectNormal = normalize(vec3(side.z*.55, 1., -side.x*.55) + vec3(0., 0., .001));`,
@@ -97,7 +100,7 @@ export function plantGrass(map, course, terrain, verge, quality) {
       float spot = textureLod(tNoise, at*.017 + .4, 0.).a, kind = bq < uShare.x ? 0. : smoothstep(.46, .62, spot)*uShare.y > fract(bq*17.3) ? 1. : 2.;
       float stay = (kind < 1.5 ? 1. : 0.)*step(bh, max(fd.g, uShare.x*step(fd.g, .1)*fd.g*4.))*smoothstep(.8, 1.4, off)*(1. - smoothstep(24., 38., away)); float tall = fd.b*2.5; objectNormal = vec3(0., 1., 0.);`,
     vMain: `float ang = bh*6.2832 + position.z*1.5708; vec2 wind = gust(at); vec3 side = vec3(cos(ang), 0., sin(ang)); vStem = position.y; int pk = int(floor(fract(spot*9.)*2.99));
-      if (kind < .5) { float H = tall*(1.15 + .5*bh)*stay; vBlade = uHead*1.6*(.8 + .4*fract(bq*31.)); vMapUv = ${box('head')}.xy + uv*${box('head')}.zw; transformed = vec3(at.x, land - .05, at.y) + side*position.x*H*.125 + vec3(wind.x*H*.8*position.y*position.y, H*position.y, wind.y*H*.8*position.y*position.y); }
+      if (kind < .5) { float H = tall*(1.15 + .5*bh)*stay; vBlade = uHead*1.35*(.8 + .4*fract(bq*31.)); vMapUv = ${box('head')}.xy + uv*${box('head')}.zw; transformed = vec3(at.x, land - .05, at.y) + side*position.x*H*.105 + vec3(wind.x*H*.8*position.y*position.y, H*position.y, wind.y*H*.8*position.y*position.y); }
       else { float R = (.032 + .022*bh)*(1. + away*.03)*stay, H = tall*(.75 + .35*fract(bq*13.)); vec3 nU = normalize(vec3(wind.x*.8 + side.x*.7, 1., wind.y*.8 + side.z*.7)), sA = normalize(cross(nU, vec3(0., .2, 1.))), sB = cross(sA, nU); vBlade = uPetal[pk]*1.1;
         vMapUv = pk == 0 ? ${box('daisy')}.xy + uv*${box('daisy')}.zw : ${box('poppy')}.xy + uv*${box('poppy')}.zw; vec3 c = vec3(at.x + wind.x*H*.5, land + H*.86, at.y + wind.y*H*.5);
         transformed = position.z < .5 ? c + (sA*position.x + sB*(position.y*2. - 1.))*R : c + nU*(position.y*2. - 1.)*R*.5 + sA*position.x*R; if (position.z > .5) stay = 0.; } if (stay < .02) transformed = vec3(0., -9999., 0.);`,
