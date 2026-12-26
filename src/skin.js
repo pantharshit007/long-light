@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp } from './util.js';
 
 /* A small sheet-metal kit for building cars. A `Skin` is a loose pile of triangles. Shapes are cut out of a skin with a
@@ -75,7 +74,7 @@ export function hem(edge, section, dir) {
 /** Draw the line `f` = 0 on a skin as a thin ribbon: the gap between two panels. */
 export const ribbon = (skin, f, w = 0.0045) => hem(cut(skin, f).edge, [[-w, 0.001, 0, 1], [w, 0.001, 0, 1]]);
 /** The section of a pressed opening: a rolled lip of radius `r`, then a wall `depth` deep. */
-export const fold = (depth, r = 0.005) => [[0, 0, 0.12, 1], [r * 0.35, -r * 0.35, 0.8, 0.8], [r, -r, 1, 0.1], [r, -depth, 1, 0]];
+export const fold = (depth, r = 0.005) => [[0, 0, 0.3, 1], [r, -r * 0.8, 1, 0.45], [r, -depth, 1, 0]];
 
 /** Turn a three.js geometry into a skin. */
 export function skinOf(g) { if (g.index) g = g.toNonIndexed(); const P = g.attributes.position.array, N = g.attributes.normal.array, v = []; for (let i = 0; i < P.length; i += 3) v.push(P[i], P[i + 1], P[i + 2], N[i], N[i + 1], N[i + 2], 0, 0); return new Skin(v); }
@@ -118,7 +117,12 @@ export function finish(list, ao, uv) {
 /** Several finished pieces as one. */
 export const join = list => { const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv', 'aC', 'aM']) { const a = list.map(x => x.attributes[k]), out = new a[0].array.constructor(a.reduce((n, x) => n + x.array.length, 0)); let i = 0; for (const x of a) { out.set(x.array, i); i += x.array.length; } g.setAttribute(k, new THREE.BufferAttribute(out, a[0].itemSize, a[0].normalized)); } return g; };
 /** Share corners that are the same, keeping the order of the triangles. */
-export const weld = g => { const w = mergeVertices(g, 2e-4); w.computeBoundingSphere(); return w; };
+export function weld(g) {
+  const names = Object.keys(g.attributes), A = names.map(k => g.attributes[k]), n = A[0].count, D = A.map(a => a.array), W = A.map(a => a.itemSize), Q = D.map(d => (d instanceof Float32Array ? 4e3 : 1)), size = 1 << Math.ceil(Math.log2(n * 2)), table = new Int32Array(size).fill(-1), from = [], index = new Uint32Array(n);
+  const same = (a, b) => { for (let k = 0; k < D.length; k++) for (let c = 0; c < W[k]; c++) if (Math.round(D[k][a * W[k] + c] * Q[k]) !== Math.round(D[k][b * W[k] + c] * Q[k])) return false; return true; };
+  for (let i = 0; i < n; i++) { let h = 17; for (let k = 0; k < D.length; k++) for (let c = 0; c < W[k]; c++) h = Math.imul(h ^ Math.round(D[k][i * W[k] + c] * Q[k]), 0x5bd1e995) ^ h >>> 13; h &= size - 1; while (table[h] >= 0 && !same(from[table[h]], i)) h = h + 1 & size - 1; if (table[h] < 0) { table[h] = from.length; from.push(i); } index[i] = table[h]; }
+  const o = new THREE.BufferGeometry(); names.forEach((k, m) => { const w = W[m], a = new D[m].constructor(from.length * w); from.forEach((v, i) => { for (let c = 0; c < w; c++) a[i * w + c] = D[m][v * w + c]; }); o.setAttribute(k, new THREE.BufferAttribute(a, w, A[m].normalized)); }); o.setIndex(new THREE.BufferAttribute(from.length < 65536 ? Uint16Array.from(index) : index, 1)); o.computeBoundingSphere(); return o;
+}
 
 /* ---------- what trim is made of: colour, roughness, metalness ---------- */
 export const DARK = { c: '#0b0b0d', r: 0.62 }, GLOSS = { c: '#050506', r: 0.12 }, RUBBER = { c: '#0a0a0b', r: 0.85 }, CARBON = { c: '#0d0d10', r: 0.32 }, ALU = { c: '#b9bcc4', r: 0.3, m: 1 }, CHROME = { c: '#e6e7ea', r: 0.12, m: 1 }, PIT = { c: '#030304', r: 0.9 };

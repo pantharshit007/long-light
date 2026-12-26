@@ -28,9 +28,9 @@ const SHAPES = {
   kite: {
     wide: [[-2.0, 0.85], [-1.75, 0.89], [-1.28, 0.935], [-0.75, 0.875], [0, 0.86], [0.7, 0.875], [1.28, 0.93], [1.65, 0.9], [2.0, 0.83]],
     edge: [[-2.0, 0.93], [-1.3, 0.945], [-0.6, 0.91], [0.4, 0.88], [1.28, 0.845], [1.7, 0.78], [2.0, 0.70]], mid: [[-2.0, 0.95], [-0.6, 0.95], [0.6, 0.945], [1.1, 0.925], [1.6, 0.86], [2.0, 0.75]],
-    bulge: 0.012, sill: [[-2.0, 0.27], [-1.7, 0.24], [-1.2, 0.2], [1.3, 0.2], [1.7, 0.2], [2.0, 0.21]], tail: { crown: 0.075, rc: 0.24, n: 3.6 }, nose: { crown: 0.14, rc: 0.3, n: 3 }, flare: 0.052, hip: 0.018,
+    bulge: 0.012, sill: [[-2.0, 0.34], [-1.7, 0.28], [-1.2, 0.2], [1.3, 0.2], [1.7, 0.2], [2.0, 0.21]], tail: { crown: 0.075, rc: 0.24, n: 3.6 }, nose: { crown: 0.14, rc: 0.3, n: 3 }, flare: 0.052, hip: 0.018,
     rows: [
-      [[0, -0.06], [0.265, 0.17], [0.19, 0.15]], [[0.03, -0.02], [0.28, 0.12], [0.205, 0.09]], [[0.12, -0.008], [0.35, 0.05], [0.27, 0.035]], [[0.19, -0.03], [0.43, 0.012], [0.35, 0.01]],
+      [[0, -0.06], [0.315, 0.17], [0.19, 0.15]], [[0.03, -0.02], [0.33, 0.12], [0.205, 0.09]], [[0.12, -0.008], [0.375, 0.05], [0.27, 0.035]], [[0.19, -0.03], [0.43, 0.012], [0.35, 0.01]],
       [[0.34, -0.036], [0.50, 0.0], [0.43, 0.0]], [[0.52, -0.024], [0.525, 0.004], [0.50, 0.004]], [[0.62, -0.005], [0.545, 0.03], [0.55, 0.01]], [[0.65, 0.0], [0.60, 0.04], [0.565, 0.016]],
       [[0.68, -0.008], [0.72, 0.04], [0.60, 0.04]], [[0.80, -0.03], [0.84, 0.045], [0.65, 0.08]], [[0.93, -0.045], [0.90, 0.055], [0.68, 0.125]], [[1, -0.085], [0.935, 0.085], [0.72, 0.18]]],
     cab: { front: 1.02, rear: -1.93, rf: 0.24, rr: -1.42, low: 0.80, top: 0.665, taper: 0.07, cf: 0.13, rcf: 0.15, cr: 0.07, rcr: 0.17, n: 3, frontBow: 0.3, rearBow: 0.42, dome: 0.03, fall: 0.03 },
@@ -39,35 +39,35 @@ const SHAPES = {
   corso: {
     wide: [[-2.275, 0.875], [-1.95, 0.925], [-1.36, 0.965], [-0.8, 0.905], [-0.1, 0.875], [0.6, 0.89], [1.36, 0.95], [1.8, 0.92], [2.1, 0.87], [2.275, 0.83]],
     edge: [[-2.275, 0.865], [-2.0, 0.855], [-1.4, 0.85], [-0.7, 0.80], [0.1, 0.775], [0.8, 0.785], [1.36, 0.80], [1.85, 0.705], [2.275, 0.56]], mid: [[-2.275, 0.90], [-1.9, 0.885], [-1.2, 0.87], [-0.4, 0.84], [0.6, 0.855], [1.2, 0.825], [1.8, 0.725], [2.275, 0.585]],
-    bulge: 0.014, sill: [[-2.275, 0.27], [-1.9, 0.22], [-1.3, 0.165], [1.4, 0.165], [2.275, 0.17]], tail: { crown: 0.13, rc: 0.3, n: 3 }, nose: { crown: 0.19, rc: 0.29, n: 2.8 }, flare: 0.035, hip: 0.035,
+    bulge: 0.014, sill: [[-2.275, 0.36], [-1.9, 0.27], [-1.3, 0.165], [1.4, 0.165], [2.275, 0.17]], tail: { crown: 0.13, rc: 0.3, n: 3 }, nose: { crown: 0.19, rc: 0.29, n: 2.8 }, flare: 0.035, hip: 0.035,
     rows: [
-      [[0, -0.075], [0.25, 0.23], [0.17, 0.15]], [[0.025, -0.03], [0.265, 0.18], [0.182, 0.09]], [[0.10, -0.008], [0.33, 0.10], [0.25, 0.03]], [[0.17, -0.04], [0.42, 0.045], [0.33, 0.005]],
+      [[0, -0.075], [0.325, 0.23], [0.17, 0.15]], [[0.025, -0.03], [0.34, 0.18], [0.182, 0.09]], [[0.10, -0.008], [0.385, 0.10], [0.25, 0.03]], [[0.17, -0.04], [0.42, 0.045], [0.33, 0.005]],
       [[0.32, -0.058], [0.50, 0.018], [0.40, 0.0]], [[0.50, -0.042], [0.565, 0.006], [0.44, 0.006]], [[0.615, -0.008], [0.60, 0.012], [0.465, 0.014]], [[0.645, -0.002], [0.625, 0.035], [0.48, 0.02]],
       [[0.675, -0.010], [0.70, 0.066], [0.50, 0.034]], [[0.80, -0.028], [0.80, 0.066], [0.52, 0.056]], [[0.93, -0.048], [0.848, 0.018], [0.54, 0.095]], [[1, -0.10], [0.868, 0.008], [0.56, 0.16]]],
-    cab: { front: 0.66, rear: -1.98, rf: -0.2, rr: -0.72, low: 0.80, top: 0.60, taper: 0.17, cf: 0.15, rcf: 0.16, cr: 0.13, rcr: 0.24, n: 3, frontBow: 0.3, rearBow: 0.36, dome: 0.03, fall: 0.012 },
-    glass: [[0.44, 0.03], [-0.10, 0.93], [-0.62, 0.95], [-1.30, 0.34], [-1.10, 0.10]], pillar: -0.72, rearGlass: [0.10, 0.86, 0.13], doors: [-0.74, 0.46], number: [-0.14, 0.56], lid: 0.51, boot: -1.99,
+    cab: { front: 0.70, rear: -1.98, rf: -0.02, rr: -0.80, low: 0.80, top: 0.625, taper: 0.11, cf: 0.15, rcf: 0.16, cr: 0.13, rcr: 0.24, n: 3, frontBow: 0.3, rearBow: 0.36, dome: 0.035, fall: 0.03 },
+    glass: [[0.50, 0.03], [0.04, 0.92], [-0.66, 0.95], [-1.32, 0.36], [-1.10, 0.10]], pillar: -0.72, rearGlass: [0.10, 0.86, 0.075], doors: [-0.74, 0.46], number: [-0.14, 0.56], lid: 0.51, boot: -1.99,
   },
   falco: {
     wide: [[-2.275, 0.93], [-1.9, 0.975], [-1.34, 1.0], [-0.75, 0.955], [-0.1, 0.875], [0.5, 0.89], [1.34, 0.992], [1.8, 0.955], [2.1, 0.875], [2.275, 0.81]],
     edge: [[-2.275, 0.84], [-1.9, 0.86], [-1.34, 0.86], [-0.7, 0.80], [0, 0.725], [0.7, 0.745], [1.30, 0.80], [1.8, 0.67], [2.275, 0.455]], mid: [[-2.275, 0.855], [-1.6, 0.86], [-0.8, 0.84], [0.2, 0.76], [1.0, 0.70], [1.5, 0.63], [2.0, 0.50], [2.275, 0.425]],
-    bulge: -0.02, sill: [[-2.275, 0.29], [-1.9, 0.24], [-1.3, 0.15], [1.4, 0.15], [2.275, 0.15]], tail: { crown: 0.09, rc: 0.24, n: 4 }, nose: { crown: 0.24, rc: 0.27, n: 2.6 }, flare: 0.035, hip: 0.01,
+    bulge: -0.02, sill: [[-2.275, 0.35], [-1.9, 0.27], [-1.3, 0.15], [1.4, 0.15], [2.275, 0.15]], tail: { crown: 0.09, rc: 0.24, n: 4 }, nose: { crown: 0.24, rc: 0.27, n: 2.6 }, flare: 0.035, hip: 0.01,
     rows: [
       [[0, -0.07], [0.32, 0.30], [0.15, 0.13]], [[0.03, -0.02], [0.335, 0.25], [0.162, 0.06]], [[0.10, 0.006], [0.38, 0.17], [0.20, 0.015]], [[0.15, -0.045], [0.43, 0.115], [0.25, 0.0]],
       [[0.30, -0.085], [0.48, 0.07], [0.29, 0.004]], [[0.46, -0.075], [0.53, 0.045], [0.325, 0.014]], [[0.58, -0.035], [0.565, 0.05], [0.345, 0.03]], [[0.635, 0.0], [0.60, 0.07], [0.36, 0.045]],
       [[0.66, -0.006], [0.68, 0.075], [0.375, 0.07]], [[0.80, -0.03], [0.76, 0.05], [0.39, 0.10]], [[0.95, -0.045], [0.825, 0.008], [0.405, 0.14]], [[1, -0.10], [0.845, 0.0], [0.43, 0.20]]],
     cab: { front: 1.30, rear: -1.55, rf: 0.12, rr: -0.50, low: 0.80, top: 0.585, taper: 0.12, cf: 0.18, rcf: 0.17, cr: 0.08, rcr: 0.20, n: 3, frontBow: 0.3, rearBow: 0.42, dome: 0.025, fall: 0.015 },
-    glass: [[0.98, 0.04], [0.20, 0.93], [-0.22, 0.94], [-0.62, 0.50], [-0.46, 0.10]], pillar: null, rearGlass: [0.12, 0.80, 0.18], doors: [-0.36, 0.84], number: [0.26, 0.50], boot: -0.82,
+    glass: [[0.98, 0.04], [0.20, 0.93], [-0.22, 0.94], [-0.62, 0.50], [-0.46, 0.10]], pillar: null, rearGlass: [0.12, 0.80, 0.12], doors: [-0.36, 0.84], number: [0.26, 0.50], boot: -0.82,
   },
   bruto: {
     wide: [[-2.375, 0.915], [-2.0, 0.955], [-1.43, 0.985], [-0.8, 0.935], [0, 0.915], [0.7, 0.925], [1.43, 0.975], [1.95, 0.955], [2.375, 0.90]],
     edge: [[-2.375, 0.955], [-2.0, 0.945], [-1.43, 0.955], [-0.9, 0.93], [-0.3, 0.875], [0.4, 0.87], [1.43, 0.865], [2.0, 0.83], [2.375, 0.775]], mid: [[-2.375, 0.985], [-1.9, 0.965], [-1.2, 0.955], [0.4, 0.935], [1.2, 0.93], [1.9, 0.885], [2.375, 0.81]],
-    bulge: 0.03, sill: [[-2.375, 0.29], [-1.9, 0.24], [-1.4, 0.2], [1.5, 0.2], [2.375, 0.21]], tail: { crown: 0.06, rc: 0.22, n: 4.4 }, nose: { crown: 0.10, rc: 0.24, n: 4 }, flare: 0.04, hip: 0.03,
+    bulge: 0.03, sill: [[-2.375, 0.36], [-1.9, 0.28], [-1.4, 0.2], [1.5, 0.2], [2.375, 0.21]], tail: { crown: 0.06, rc: 0.22, n: 4.4 }, nose: { crown: 0.10, rc: 0.24, n: 4 }, flare: 0.04, hip: 0.03,
     rows: [
-      [[0, -0.07], [0.28, 0.20], [0.20, 0.14]], [[0.03, -0.025], [0.295, 0.15], [0.215, 0.085]], [[0.10, -0.01], [0.36, 0.075], [0.28, 0.035]], [[0.18, -0.03], [0.45, 0.02], [0.37, 0.01]],
+      [[0, -0.07], [0.335, 0.20], [0.20, 0.14]], [[0.03, -0.025], [0.35, 0.15], [0.215, 0.085]], [[0.10, -0.01], [0.395, 0.075], [0.28, 0.035]], [[0.18, -0.03], [0.45, 0.02], [0.37, 0.01]],
       [[0.36, -0.042], [0.54, 0.0], [0.46, 0.0]], [[0.56, -0.026], [0.60, 0.004], [0.54, 0.004]], [[0.665, -0.002], [0.625, 0.016], [0.575, 0.012]], [[0.695, 0.002], [0.645, 0.045], [0.595, 0.045]],
       [[0.72, -0.008], [0.75, 0.055], [0.66, 0.06]], [[0.84, -0.026], [0.89, 0.05], [0.745, 0.055]], [[0.955, -0.038], [0.935, 0.004], [0.785, 0.01]], [[1, -0.085], [0.965, 0.0], [0.805, 0.035]]],
     cab: { front: 0.62, rear: -1.86, rf: -0.12, rr: -0.98, low: 0.80, top: 0.62, taper: 0.10, cf: 0.11, rcf: 0.15, cr: 0.08, rcr: 0.17, n: 3, frontBow: 0.28, rearBow: 0.33, dome: 0.03, fall: 0.012 },
-    glass: [[0.42, 0.03], [-0.06, 0.93], [-0.74, 0.94], [-1.24, 0.36], [-1.10, 0.10]], pillar: -0.76, rearGlass: [0.10, 0.84, 0.10], doors: [-0.74, 0.46], number: [-0.12, 0.63], lid: 0.43, boot: -1.88,
+    glass: [[0.42, 0.03], [-0.06, 0.93], [-0.74, 0.94], [-1.24, 0.36], [-1.10, 0.10]], pillar: -0.76, rearGlass: [0.10, 0.84, 0.07], doors: [-0.74, 0.46], number: [-0.12, 0.63], lid: 0.43, boot: -1.88,
   },
   /* the everyday hatchback that shares the road, see traffic-body.js */
   hatch: {
@@ -140,19 +140,19 @@ export function buildCar(c, q, atlasUV) {
 
   /* ---- the sheet ---- */
   const S = []; const run = (a, b, n, e = x => x) => { for (let i = 0; i < n; i++) S.push(lerp(a, b, e(i / n))); };
-  const [nt, ns, nn] = [[22, 44, 20], [10, 18, 9], [5, 9, 5]][q]; run(0, 1, nt); run(1, 2, ns); run(2, 3, nn); S.push(3);
-  const lines = []; for (let k = 0; k < K; k++) { lines.push(k); if (full && k < K - 1 && ![0, 6, 7].includes(k)) lines.push(k + 0.5); }
+  const [nt, ns, nn] = [[16, 32, 14], [10, 18, 9], [5, 9, 5]][q]; run(0, 1, nt); run(1, 2, ns); run(2, 3, nn); S.push(3);
+  const lines = []; for (let k = 0; k < K; k++) { lines.push(k); if (full && k < K - 1 && [2, 3, 4, 8, 9].includes(k)) lines.push(k + 0.5); }
   /* between two lines the panel bows a little instead of running straight */
   const bow = (s, k) => { const i = Math.floor(k); if (k === i) return at(s, k); const p = at(s, k), a = at(s, Math.max(0, i - 1)), b = at(s, i), e = at(s, i + 1), f = at(s, Math.min(K - 1, i + 2)); return i === 0 || i >= K - 2 ? p : p.map((v, j) => v + (b[j] + e[j] - a[j] - f[j]) * 0.045); };
   const use = far ? [0, 2, 4, 6, 8, 10, 11] : q === 1 ? lines.filter(k => ![1, 7].includes(k)) : lines;
   let body = sheet(use.map(k => S.map(s => [...bow(s, k), s, k])), true, 0);
-  const cols = [[1, 0.955, 0.9, 0.82, 0.74, 0.66, 0.6, 0.55, 0.5, 0.44, 0.38, 0.25, 0.12, 0], [1, 0.9, 0.76, 0.6, 0.5, 0.4, 0.2, 0], [1, 0.7, 0.4, 0]][q], cb = d.cab;
+  const cols = [[1, 0.95, 0.87, 0.77, 0.67, 0.57, 0.50, 0.42, 0.22, 0], [1, 0.9, 0.76, 0.6, 0.5, 0.4, 0.2, 0], [1, 0.7, 0.4, 0]][q], cb = d.cab;
   let top = sheet(cols.map(t => S.map(s => { const p = at(s, K - 1), x = p[0] * t; return [x, deck(x, p[2]), p[2], s, K + 1 - t]; })), true, 0);
   if (!far) top = top.keep((x, y, z) => !(Math.abs(x) < cb.low * 0.78 && z < cb.front - 0.42 && z > cb.rear + 0.28)); // hidden under the cabin
 
   /* ---- wheel arches ---- */
   const wheelCut = p => p[0] < 0.4 ? 1 : Math.min(...[wz, -wz].map(w => Math.hypot(p[2] - w, p[1] - c.R) - Ra)); let r = cut(body, wheelCut); body = r.out;
-  if (!far) { paint.push([hem(r.edge, full ? [[0, 0, 0, 1], [-0.004, 0.006, 0.2, 1], [0.004, 0.009, 0.75, 0.7], [0.011, 0.003, 1, 0], [0.012, -0.05, 1, 0]] : fold(0.05)).both(), {}]); }
+  if (!far) { paint.push([hem(r.edge, full ? [[0, 0, 0, 1], [-0.002, 0.007, 0.4, 1], [0.010, 0.004, 1, 0.1], [0.012, -0.05, 1, 0]] : fold(0.05)).both(), {}]); }
   for (const w of [wz, -wz]) { // the liner
     const n = far ? 6 : full ? 16 : 10, x1 = F.wide(w) - 0.02, x0 = x1 - 0.32, ring = Array.from({ length: n + 1 }, (_, i) => { const a = -0.45 + (Math.PI + 0.9) * i / n; return [w + Math.cos(a) * (Ra + 0.012), c.R + Math.sin(a) * (Ra + 0.012)]; });
     const under = x => ring.map(([z, y]) => [x, Math.min(y, deck(x, z) - 0.02), z]); both(sheet([under(x1), under(x0)], true), PIT); both(sheet([under(x0), ring.map(() => [x0, c.R, w])], true), PIT);
@@ -165,12 +165,12 @@ export function buildCar(c, q, atlasUV) {
   /** A thin dark line on the skin, where two panels meet, for cars that carry no painted picture. */
   const engrave = f => { if (q < 2) both(ribbon(body, f), PIT); };
   /** A frame that stands proud along an edge. */
-  const trimLine = (edge, w, o, up = 0.004) => { if (full) both(hem(edge, [[-w, 0, -0.4, 1], [-w * 0.8, up, -0.2, 1], [0, up, 0.3, 1], [w * 0.25, -0.006, 1, 0.3]]), o); };
+  const trimLine = (edge, w, o, up = 0.004) => { if (full) both(hem(edge, [[-w, 0, -0.6, 1], [-w * 0.4, up, 0, 1], [w * 0.25, -0.006, 1, 0.3]]), o); };
   /** Points along the skin from `u0` to `u1` metres round the corner, at a height that may change on the way. */
   const path = (u0, u1, y, n, sink = 0, nose = false) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, q = skin(sAt(lerp(u0, u1, t), nose), typeof y === 'function' ? y(t) : y); const l = Math.hypot(q.n[0], q.n[2]) || 1, m = [q.n[0] / l, 0, q.n[2] / l]; return { p: q.p.map((v, j) => v - m[j] * sink), n: m }; }); // lamps stand upright however the metal leans
   /** Mirror a path so a bar can run right across the car. */
   const span = p => [...p.slice(1).reverse().map(({ p, n }) => ({ p: [-p[0], p[1], p[2]], n: [-n[0], n[1], n[2]] })), ...p];
-  const N = n => Math.max(2, Math.round(n * [1, 0.5, 0.3][q])), led = (p, w, lamp, depth = 0.008, taper = 0) => { const s = bar(p, w, depth, taper), full2 = p[0].p[0] < -0.01; glass.push([full2 ? s : s.both(), lit(lamp)]); };
+  const N = n => Math.max(2, Math.round(n * [0.7, 0.5, 0.3][q])), led = (p, w, lamp, depth = 0.008, taper = 0) => { const s = bar(p, w, depth, taper), full2 = p[0].p[0] < -0.01; glass.push([full2 ? s : s.both(), lit(lamp)]); };
   const tail = f => p => (p[6] < 1.4 ? f(arc(p[6]), p[1]) : 1), front = f => p => (p[6] > 1.6 ? f(arc(p[6]), p[1]) : 1);
   const box3 = (w, hh, l, x, y, z, o, rx = 0, ry = 0, rz = 0, two = true) => { const g = new THREE.BoxGeometry(w, hh, l); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); if (rz) g.rotateZ(rz); g.translate(x, y, z); const s = skinOf(g); two ? both(s, o) : put(s, o); };
   const E = {};
@@ -182,10 +182,10 @@ export function buildCar(c, q, atlasUV) {
   function plate(y, depth) { if (!full) return; const a = skin(0, y - 0.05).p, b = skin(0, y + 0.05).p, out = Math.min(...[-0.05, -0.03, -0.01, 0.01, 0.03, 0.05].map(d => skin(0, y + d).p[2] - lerp(a[2], b[2], (d + 0.05) / 0.1))), g = new THREE.PlaneGeometry(0.44, 0.105); g.rotateY(Math.PI); g.rotateX(Math.atan2(b[2] - a[2], b[1] - a[1])); g.translate(0, y, (a[2] + b[2]) / 2 + out + depth - 0.008); const s = skinOf(g); s.v.forEach((v, i) => { if (i % 8 === 0) { s.v[i + 6] = (0.22 - v) / 0.44 * 0.215; } }); const Y = s.v.filter((_, i) => i % 8 === 1), lo = Math.min(...Y), hi = Math.max(...Y); for (let i = 0; i < s.v.length; i += 8) s.v[i + 7] = (s.v[i + 1] - lo) / (hi - lo) * 0.0508; paint.push([s, { plate: true }]); }
 
   /* ---- cabin ---- */
-  const m = [[12, 14, 14], [6, 6, 7], [3, 3, 3]][q], cs = []; for (let i = 0; i < m[0]; i++) cs.push(i / m[0]); for (let i = 0; i < m[1]; i++) cs.push(1 + i / m[1]); for (let i = 0; i <= m[2]; i++) cs.push(2 + i / m[2]);
-  const V = [[0, 0.06, 0.14, 0.24, 0.35, 0.46, 0.57, 0.67, 0.76, 0.84, 0.9, 0.95, 0.98, 1], [0, 0.15, 0.35, 0.55, 0.75, 0.9, 1], [0, 0.35, 0.75, 1]][q];
+  const m = [[10, 11, 11], [6, 6, 7], [3, 3, 3]][q], cs = []; for (let i = 0; i < m[0]; i++) cs.push(i / m[0]); for (let i = 0; i < m[1]; i++) cs.push(1 + i / m[1]); for (let i = 0; i <= m[2]; i++) cs.push(2 + i / m[2]);
+  const V = [[0, 0.08, 0.2, 0.34, 0.5, 0.65, 0.78, 0.88, 0.95, 1], [0, 0.15, 0.35, 0.55, 0.75, 0.9, 1], [0, 0.35, 0.75, 1]][q];
   const ring = V.map(v => cs.map(s => [...cabin(s, v), s, v])); let shell = sheet(ring, true, 0);
-  const last = ring.at(-1), rc = [[1, 0.94, 0.85, 0.7, 0.5, 0.25, 0], [1, 0.8, 0.4, 0], [1, 0.5, 0]][q], z0 = last[0][2], z1 = last.at(-1)[2];
+  const last = ring.at(-1), rc = [[1, 0.9, 0.72, 0.4, 0], [1, 0.8, 0.4, 0], [1, 0.5, 0]][q], z0 = last[0][2], z1 = last.at(-1)[2];
   const lid = sheet(rc.map(t => last.map(p => [p[0] * t, p[1] + (cb.dome + cb.fall * 0.5) * (1 - t * t) * (1 - clamp((p[2] - z0) / (z1 - z0) * 2 - 1, -1, 1) ** 2), p[2], 0, 2])), true, 0);
   /* the windows: one behind, one in front, and one along each side */
   const { yTop, ends } = F, zMid = (cb.front + cb.rear) / 2, H = 0.4, [g0, g1, gm] = d.rearGlass, sideF = sdPoly(d.glass.map(([z, v]) => [z, v * H]), 0.03);
@@ -196,7 +196,7 @@ export function buildCar(c, q, atlasUV) {
   if (far) { const w = cut(shell, p => Math.min(winBack(p), winFront(p), winSide(p))); shell = w.out; glass.push([w.in.both(), GLASS]); }
   else for (const [f, name] of [[winBack, 'back'], [winFront, 'front'], [winSide, 'side']]) {
     const w = cut(shell, f); shell = w.out; glass.push([w.in.moved(full ? 0.006 : 0).both(), GLASS]);
-    if (full) into.push([hem(w.edge, [[0, 0, 0.3, 1], [0.003, -0.003, 1, 0.5], [0.004, -0.004, 0, 1], [0.013, -0.0045, 0, 1]]).both(), GLOSS]);
+    if (full) into.push([hem(w.edge, [[0, 0, 0.3, 1], [0.004, -0.004, 0, 1], [0.013, -0.0045, 0, 1]]).both(), GLOSS]);
     if (name === 'side' && (id === 'corso' || id === 'bruto')) trimLine(w.edge, 0.011, id === 'corso' ? CHROME : GLOSS);
   }
   if (full && d.pillar != null) { const p = [0.1, 0.3, 0.5, 0.7, 0.86].map(v => { const s = 1 + clamp((d.pillar - cabin(1, v)[2]) / (cabin(2, v)[2] - cabin(1, v)[2])), a = cabin(s, v), b = cabin(s, v + 0.03), u = [b[0] - a[0], b[1] - a[1], 0], l = Math.hypot(...u); return { p: a, n: [u[1] / l, -u[0] / l, 0] }; }); both(bar(p, 0.075, 0.003), GLOSS); }
@@ -207,7 +207,7 @@ export function buildCar(c, q, atlasUV) {
   { const pts = S.filter((_, i) => i % (far ? 2 : full ? 3 : 2) === 0 || i === S.length - 1).map(s => at(s, 0)); both(sheet([pts.map(p => [p[0] - 0.005, p[1] + 0.004, p[2]]), pts.map(p => [0, p[1] + 0.004, p[2]])]), PIT); }
 
   /* ---- finish ---- */
-  const ao = occlusion(F, wheelCut), hung = PART_ORDER.flatMap(n => loose[n] || []);
+  const ao = atlasUV.ao ||= occlusion(F, wheelCut), hung = PART_ORDER.flatMap(n => loose[n] || []);
   const P = finish(paint, ao, atlasUV.body), G = finish(glass, ao, atlasUV.blank), T = finish([...trim, ...hung], ao, atlasUV.blank);
   let n = trim.reduce((a, [s]) => a + s.v.length / 8, 0); const whole = n, starts = {}; for (const name of PART_ORDER) { starts[name] = n; n += (loose[name] || []).reduce((a, [s]) => a + s.v.length / 8, 0); }
   return { F, P, G, T, whole, starts, end: n, E };
