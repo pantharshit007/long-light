@@ -29,7 +29,7 @@ export async function buildWorld(renderer, course, quality, tell = () => {}) {
   await say(0.58, 'Laying the road'); g.add(w.road = buildRoad(visual, track, terrain)); w.mirrored.push(...w.road.children.filter(o => o.material !== w.road.userData.roadMat));
   if (track.routes.length) { const v = routeView(track, terrain, LOOK[visual.id]); solid.push(v); g.add(v); w.mirrored.push(v); }
   if (track.trails.length) { const v = trailView(visual, track); solid.push(v); g.add(v); w.mirrored.push(v); }
-  terrain.clear = []; await say(0.7, 'Opening the villages'); const lm = buildLandmarks(visual, track, terrain); solid.push(lm.group); g.add(lm.group); w.mirrored.push(lm.group);
+  terrain.clear = w.road.userData.crowd.userData.clear; await say(0.7, 'Opening the villages'); const lm = buildLandmarks(visual, track, terrain); solid.push(lm.group); g.add(lm.group); w.mirrored.push(lm.group);
   await say(0.84, 'Planting trees'); const flora = w.flora = await buildFlora(visual, track, terrain, quality, renderer); g.add(flora); w.mirrored.push(...flora.children.filter(o => !o.userData.grass)); // after the buildings, which keep some ground clear
   if (course.water != null) g.add(makeWater(course.water, terrain.heightTex, U.uBakeP.value));
   w.hazards = new Hazards(track);
@@ -49,8 +49,8 @@ export async function buildWorld(renderer, course, quality, tell = () => {}) {
   // What the water and wet roads can mirror. The road, grass and sky are left out.
   g.children.forEach(o => { if (o.isLight) o.layers.enable(REFLECTS); }); for (const o of w.mirrored) reflective(o);
   w.update = (time, focus, camVel, camera) => {
-    if (camera) flora.userData.update(camera);
-    sky.update(time); aurora?.update(); lm.update(time, camera); if (camera) w.road.userData.detail(camera); w.weather.userData.cv.copy(camVel); near.follow(focus);
+    if (camera) { flora.userData.update(camera); w.road.userData.detail(camera); w.road.userData.crowd.userData.update(camera, quality.mobile); }
+    sky.update(time); aurora?.update(); lm.update(time, camera); w.weather.userData.cv.copy(camVel); near.follow(focus);
   };
   w.dispose = () => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) for (const x of Array.isArray(m) ? m : [m]) { for (const k of ['map', 'emissiveMap']) x[k]?.dispose?.(); x.dispose(); } if (o.isInstancedMesh) o.dispose(); if (o.isLight) o.dispose?.(); }); flora.userData.dispose(); w.road.userData.info.dispose(); terrain.bakeTex.dispose(); terrain.heightTex.dispose(); terrain.farMap.tex.dispose(); paint.dispose(); if (still) { still.depthTexture.dispose(); still.dispose(); } noFarShadow(); w.env.dispose(); sky.dispose(); aurora?.dispose(); w.beam?.dispose(); };
   return w;

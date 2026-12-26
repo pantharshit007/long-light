@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { TAU, clamp, mod, makeNoise, merge, paint, canvasTex, rng } from './util.js';
+import { TAU, clamp, mod, makeNoise, merge, canvasTex, rng } from './util.js';
 import { atmos } from './atmos.js';
 import { K, Kit, archMat, roadId, tone } from './arch.js';
 import { instanced, place } from './road.js';
+import { crowd } from './people.js';
 
 /* What stands along the road: walls, rails, boards, lamps, bridges, tunnels and the start. Every 150 m or so is one mesh. */
 const XY = p => [p[0], p[1]], HIGH = p => [p[0], p[1] + 40]; // a pattern laid straight across several faces; HIGH is out of reach of the mud
@@ -113,13 +114,13 @@ export function furnish(course, t, terrain, group, lampGap) {
     const cm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, premultipliedAlpha: true, side: THREE.DoubleSide, vertexShader: 'varying float h; varying float f; void main(){ h = position.y/7.; vec4 w = modelMatrix*instanceMatrix*vec4(position, 1.); vec3 n = normalize(mat3(instanceMatrix)*normal); f = abs(dot(n, normalize(cameraPosition - w.xyz))); f *= smoothstep(260., 60., distance(cameraPosition, w.xyz)); gl_Position = projectionMatrix*viewMatrix*w; }', fragmentShader: 'varying float h; varying float f; void main(){ gl_FragColor = vec4(vec3(1., .62, .3)*pow(max(h, 0.), 3.2)*f*f*f*.30, 0.); }' });
     group.add(...instanced(cone, cm, list, false));
   }
-  for (const k of kits) add(k); grid(course, t, terrain, group, add);
+  for (const k of kits) add(k); grid(course, t, terrain, group, add, strip, cap);
 }
 
 const CD = { value: 0 };
 export const setStartLights = v => { CD.value = v; };
 /** The start: a steel gantry, banners on the barrier, tents, a stand and a crowd. */
-function grid(course, t, terrain, group, add) {
+function grid(course, t, terrain, group, add, strip, cap) {
   const E = t.edge, p = t.pos(0, 0, {}), g = new THREE.Group(), w = 2 * E + 3.4, steel = '#3a3d42', kit = new Kit(); g.position.set(p.x, p.y0, p.z); g.rotation.y = p.yaw;
   kit.at(p.x, p.y0, p.z, p.yaw, k => {
     for (const s of [-1, 1]) { k.box(s * w / 2, -1, 0, 1.9, 1.45, 1.9, CONCRETE, '#a39e95', { b: 0.09 }); for (const x of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) k.rod([s * w / 2 + x, 0.4, z], [s * w / 2 + x, 9, z], 0.06, 7, METAL, steel); for (let i = 0; i < 7; i++) for (let q = 0; q < 4; q++) k.at(s * w / 2, 0.7 + i * 1.18, 0, q * Math.PI / 2, () => k.rod([-0.5, 0, 0.5], [0.5, 0, 0.5], 0.03, 4, METAL, steel).rod([-0.5, 0, 0.5], [0.5, 1.18, 0.5], 0.025, 4, METAL, steel)); }
@@ -138,18 +139,17 @@ function grid(course, t, terrain, group, add) {
     fragmentShader: 'varying float id; uniform float uCD; void main(){ float k = floor(id + .5); vec3 c = vec3(.05, .02, .02); if (uCD > 3.5) c = vec3(.4, 9., 2.); else if (k < uCD) c = vec3(9., .5, .15); gl_FragColor = vec4(c, 1.); }',
   }), 3); lights.frustumCulled = false; place(lights, [-1, 0, 1].map(i => [i * -0.85, 5.72, -0.6, 0, 1])); g.add(lights); group.add(g);
   // four printed banners share one picture
+  const snow = course.barrier === 'snow' ? 1.6 : 0, seats = [];
   const ads = [['Sundial Tyres', '#f4ead7', '#22304f'], ['Meridian Fuel', '#d8402b', '#fff2dc'], ['Long Light', course.accent, course.ink], ['Fathom Radio', '#1d3b3a', '#f2e3b4']], print = canvasTex(1024, 640, (c, W) => ads.forEach(([txt, bg, fg], k) => { c.fillStyle = bg; c.fillRect(0, k * 160, W, 160); c.fillStyle = fg; c.font = '800 118px "Archivo", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, W / 2, k * 160 + 88); })), sheets = [];
-  for (let k = 0; k < 4; k++) for (let i = 0; i < 6; i++) for (const sd of [-1, 1]) { const q = t.pos(mod(-46 + (i * 4 + k + (sd > 0 ? 2 : 0)) * 4.1, t.N), sd * (E - 0.12), {}), s = new THREE.PlaneGeometry(7.6, 1.0), v = s.attributes.uv; for (let j = 0; j < 4; j++) v.setY(j, (3 - k + v.getY(j)) / 4); sheets.push(s.rotateY(q.yaw + sd * Math.PI / 2).translate(q.px, q.py + 0.52, q.pz)); }
-  const ad = new THREE.Mesh(merge(sheets), atmos(new THREE.MeshStandardMaterial({ map: print, roughness: 0.8, side: THREE.DoubleSide }), { key: 'ad' })); ad.receiveShadow = true; group.add(ad);
+  for (let k = 0; k < 4; k++) for (let i = 0; i < 6; i++) for (const sd of [-1, 1]) { const q = t.pos(mod(-46 + (i * 4 + k + (sd > 0 ? 2 : 0)) * 4.1, t.N), sd * (E - (snow ? 0.72 : 0.12)), {}), s = new THREE.PlaneGeometry(7.6, 1.0), v = s.attributes.uv; for (let j = 0; j < 4; j++) v.setY(j, (3 - k + v.getY(j)) / 4); sheets.push(s.rotateY(q.yaw + sd * Math.PI / 2).translate(q.px, q.py + 0.52, q.pz)); }
+  const ad = new THREE.Mesh(merge(sheets), atmos(new THREE.MeshStandardMaterial({ map: print, emissiveMap: print, emissive: '#ffe2b8', emissiveIntensity: !course.beams ? 0 : snow ? 0.24 : 0.05, roughness: 0.8, side: THREE.DoubleSide }), { key: 'ad' })); ad.receiveShadow = true; group.add(ad);
   // tents behind the crowd, and a small stand where the ground is level enough
-  const r = rng(9), snow = course.barrier === 'snow' ? 1.6 : 0, dye = ['#e8e2d4', course.accent, '#d8d3c6', '#b8452f'];
+  const dye = ['#e8e2d4', course.accent, '#d8d3c6', '#b8452f'];
   for (let i = 0; i < 12; i++) { const sd = i % 2 ? 1 : -1, q = t.pos(mod(-48 + Math.floor(i / 2) * 15, t.N), sd * (E + 8.2 + snow), {}), y = terrain.at(q.px, q.pz); if (terrain.roadDist(q.px, q.pz) < E + 5.5 || Math.abs(y - q.py) > 2.5 || y < (course.water ?? -99) + 1) continue; terrain.pitch = [...(terrain.pitch || []), [q.px, q.pz, 7]];
-    kit.at(q.px, y, q.pz, q.yaw - sd * Math.PI / 2, k => { if (i % 5 === 2) { for (let s = 0; s < 6; s++) k.box(0, -0.6, -s * 0.8, 9, 0.6 + 0.45 + s * 0.42, 0.8, s % 2 ? PAINT : METAL, s % 2 ? '#b8b4aa' : '#8d9092').box(0, 0.46 + s * 0.42, -s * 0.8 - 0.1, 9, 0.06, 0.34, WOOD, '#93714c', { skip: '' }); return; }
+    const face = q.yaw + sd * Math.PI / 2, dx = Math.sin(face), dz = Math.cos(face); if (i % 5 === 2) for (let s = 0; s < 6; s++) for (let u = 0; u < 13; u++) { const a = (u - 6) * 0.68, b = 0.32 - s * 0.8; seats.push([q.px + dz * a + dx * b, y + 0.45 + s * 0.42, q.pz - dx * a + dz * b, face]); }
+    kit.at(q.px, y, q.pz, face, k => { if (i % 5 === 2) { for (let s = 0; s < 6; s++) k.box(0, -0.6, -s * 0.8, 9, 0.6 + 0.45 + s * 0.42, 0.8, s % 2 ? PAINT : METAL, s % 2 ? '#b8b4aa' : '#8d9092').box(0, 0.46 + s * 0.42, -s * 0.8 - 0.1, 9, 0.06, 0.34, WOOD, '#93714c', { skip: '' }); return; }
       const a = 2.1, c = dye[i % 4]; for (const x of [-a, a]) for (const z of [-a, a]) k.rod([x, -0.4, z], [x, 2.3, z], 0.035, 5, METAL, '#c8c6be'); for (let s = 0; s < 4; s++) k.at(0, 0, 0, s * Math.PI / 2, () => { k.sheet(4, 4, (u, j) => { const v = j / 4, e = u / 4 * 2 - 1; return [e * (a + 0.1) * (1 - v), 2.35 + 1.5 * (v * 0.45 + 0.55 * v * v), (a + 0.1) * (1 - v), e, v]; }, PAINT, c); k.face([[-a - 0.1, 2.02, a + 0.1], [a + 0.1, 2.02, a + 0.1], [a + 0.1, 2.36, a + 0.1], [-a - 0.1, 2.36, a + 0.1]], PAINT, tone(c, 0.92)); }); k.box(0, 0, 1.5, 3.4, 0.85, 0.7, PAINT, tone(c, 0.85)); }); }
+  // the crowd, on broad low steps: the land behind a barrier lies half a metre below the road
+  const folk = group.userData.crowd = crowd(course, t, (sd, a, n, line) => { const [k, c] = snow ? [SNOW, '#dbe5f1'] : { bamboo: [WOOD, '#7d6a50'], lacquer: [WOOD, '#84694c'], stone: [RUBBLE, '#b5a58a'] }[course.barrier] || [CONCRETE, '#8f8a80']; strip(kit, sd, a, n, line, k, c); cap(kit, sd, a, line, k, c, sd > 0); cap(kit, sd, a + n, line, k, c, sd < 0); }, seats); group.add(folk);
   add(kit, 90);
-  const people = [], cols = ['#b5533c', '#c79a3c', '#8a9d78', '#5c7f98', '#d8d0c0', '#2f3a55', '#9a5545', '#c4a5a0', '#3c3a3c', '#73624e'].map(c => new THREE.Color(c));
-  for (let i = 0; i < 240; i++) { const sd = r() < 0.5 ? -1 : 1, q = t.pos(mod(-55 + r() * 100, t.N), sd * (E + 1.4 + r() * 3.4 + snow), {}); people.push([q.px, q.py - 0.15, q.pz, q.yaw - sd * Math.PI / 2 + (r() - 0.5), 0.9 + r() * 0.2]); }
-  const limb = (r0, r1, h, x, y, z, rz, c, seg = 5) => paint(new THREE.CylinderGeometry(r0, r1, h, seg, 1, true).rotateZ(rz).translate(x, y, z), c), torso = new THREE.CylinderGeometry(0.21, 0.16, 0.56, 7).scale(1, 1, 0.62).translate(0, 1.13, 0), head = new THREE.IcosahedronGeometry(0.115, 1).scale(0.9, 1.15, 1).translate(0, 1.6, 0), hair = new THREE.SphereGeometry(0.128, 7, 3, 0, TAU, 0, 1.2).translate(0, 1.62, -0.02);
-  const pm = atmos(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { key: 'crowd', vMain: 'float ph = instanceMatrix[3].x*3.7 + instanceMatrix[3].z*2.1, up = step(.55, fract(ph*1.7)); if (color.g > .985 && abs(position.x) > .2) { transformed.y += up*max(0., 1.3 - position.y)*1.45; } transformed.y += abs(sin(uTime*(3.2 + fract(ph)*2.) + ph))*.10*step(.5, position.y)*up; transformed.x += sin(uTime*2. + ph)*.03*position.y;' });
-  group.add(...instanced(merge([paint(torso, '#ffffff'), limb(0.055, 0.045, 0.56, 0.25, 1.1, 0, 0.13, '#ffffff'), limb(0.055, 0.045, 0.56, -0.25, 1.1, 0, -0.13, '#ffffff'), limb(0.085, 0.06, 0.88, 0.085, 0.44, 0, 0, '#2c2c34'), limb(0.085, 0.06, 0.88, -0.085, 0.44, 0, 0, '#2c2c34'), paint(head, '#b98a6a'), paint(hair, '#2b211c')]), pm, people, false, 1, (a, i) => cols[i % cols.length]));
 }
