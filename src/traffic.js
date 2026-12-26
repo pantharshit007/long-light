@@ -73,13 +73,16 @@ export class Traffic {
   laneAt(f) { const N = this.track.N, g = mod(f, N), i = Math.floor(g) % N; return lerp(this.lane[i], this.lane[(i + 1) % N], g - Math.floor(g)); }
   reset() { this.time = 0; for (const v of this.list) { v.home = v.start; this.place(v, v.start); } this.stop = null; }
   /** Put everyone where they would be by now if they had been driving since the start, for a road that gets its traffic
-      during a race. Anyone who would turn up in front of the player, or on top of another racer, starts further on. */
+      during a race. Anyone who would turn up in front of a racer, or on top of another car, starts further on. */
   join(time, me, cars) {
-    this.time = time; const { N, ds } = this.track, step = 20 / ds, clear = (v, p) => cars.every(c => { const d = this.gap(p, c.f); return c.out || (c === me ? d < -60 || d > 260 : Math.abs(d) > 70); }) && this.list.every(o => o === v || o.mate === v || !o.set || Math.abs(this.gap(p, o.p)) > 40);
+    this.time = time; const { N, ds } = this.track, step = 20 / ds;
+    // On a crowded road rivals make do with less room. The player never does.
+    const room = (p, tight) => cars.every(c => { const d = this.gap(p, c.f), [back, front] = c === me ? [-60, 260] : tight ? [-20, 110] : [-30, 190]; return c.out || d < back || d > front; });
+    const alone = (v, p) => this.list.every(o => o === v || o.mate === v || !o.set || Math.abs(this.gap(p, o.p)) > 40);
+    for (const v of this.list) v.set = false;
     for (const v of this.list) { // a pair's first car comes before its second in the list
-      v.set = false; const first = v.lead ? v.lead.p + this.apart(v) / ds : v.start - CRUISE * time / ds; let p = mod(first, N);
-      for (let k = 1; k * step < N && !clear(v, p); k++) p = mod(first + k * step, N);
-      v.home = p; this.place(v, p); v.set = true;
+      const first = v.lead ? v.lead.p + this.apart(v) / ds : v.start - CRUISE * time / ds, find = ok => { for (let k = 0; k * step < N; k++) { const p = mod(first + k * step, N); if (ok(p)) return p; } return null; };
+      const p = find(p => room(p) && alone(v, p)) ?? find(p => room(p, true) && alone(v, p)) ?? find(p => room(p, true)) ?? mod(me.f + N / 2, N); v.home = p; this.place(v, p); v.set = true;
     }
   }
   place(v, p) { Object.assign(v, { p, v: CRUISE, tossed: false, t: 0, tumble: 0, flip: 0, roll: 0, pitch: 0, over: 0, heard: 0 }); v.bumped.clear(); this.pose(v); }

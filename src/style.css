@@ -200,7 +200,7 @@ body.hud #hud { opacity: 1; } #hud > * { position: absolute; }
 /* loading */
 #cover { position: fixed; inset: 0; background: var(--ink); display: flex; flex-direction: column; justify-content: flex-end; padding: max(var(--pad), var(--st)) max(var(--pad), var(--sr)) max(var(--pad), var(--sb)) max(var(--pad), var(--sl)); opacity: 1; transition: opacity .55s; z-index: 5; } #cover.off { opacity: 0; pointer-events: none; } #cover h2 { margin: 6px 0 26px; } #coverHour { font-size: 24px; font-weight: 700; color: var(--accent); } #coverMsg { margin-top: 12px; min-height: 1.5em; opacity: .85; } .bar { height: 6px; background: color-mix(in srgb, var(--paper) 18%, transparent); } .bar i { display: block; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; transition: transform .25s; }
 
-@container stage (max-width: 760px) { #car { grid-template-columns: 1fr; grid-template-rows: 1fr auto auto; gap: 16px; } #car .go { grid-column: 1; grid-row: 3; justify-self: start; }    #hList { display: none; } #kBlurb { margin: 8px 0 12px; }  .fields label, .fields .f { grid-template-columns: 1fr; gap: 4px; } }
+@container stage (max-width: 760px) { #car { grid-template-columns: 1fr; grid-template-rows: 1fr auto auto; gap: 16px; } #car .go { grid-column: 1; grid-row: 3; justify-self: start; }    #hList { display: none; } #kBlurb { margin: 8px 0 12px; }  .fields label, .fields .f { grid-template-columns: 1fr; gap: 4px; } #settings .fields small { margin-top: 0; } }
 @container stage (max-height: 560px) { #drift b { font-size: 24px; } h2 { font-size: 44px; } #kStats { display: none; } #hList { display: none; } #pause, #results { justify-content: flex-start; }   .go { padding: 10px 22px; } td { padding: 3px 12px 3px 0; } .menu button { padding: 4px 0; } #kKind { display: none; }  }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; } #count.pop { animation: none; opacity: 1; } }
 claude-share { display: contents; }
@@ -340,7 +340,7 @@ body.hud #musicBtn { right: calc(max(var(--corner), var(--sr)) + 50px); }
 #cover { isolation: isolate; overflow: hidden; background: linear-gradient(145deg,var(--ink),#100b1b); }
 .horizon { position: absolute; z-index: -1; right: 6cqw; bottom: -12%; width: min(68cqw, 86cqh); aspect-ratio: 1; border-radius: 50%; background: linear-gradient(var(--accent), transparent 83%); opacity: .6; mask: linear-gradient(black 0 43%, transparent 43%), repeating-linear-gradient(black 0 2.8%,transparent 2.8% 4.5%); }
 @container stage (min-width: 980px) {
-  #settings { display: grid; grid-template-columns: minmax(380px,520px) minmax(390px,560px); gap: 24px 6cqw; align-content: start; align-items: start; justify-content: start; }
+  #settings { display: grid; grid-template-columns: minmax(380px,520px) minmax(390px,560px) minmax(0,1fr); gap: 24px 5cqw; align-content: start; align-items: start; }
   #settings :is(header, .note) { grid-column: 1/-1; }
 }
 @container stage (max-width: 920px) {
@@ -590,7 +590,7 @@ body.touch #hud:has(#pursuit[class]:not([class=''])) .clock span { top: calc(100
 #settings h2 { flex: 1; font-size: clamp(30px, 3.4cqw, 46px); line-height: 44px; }
 #closeBtn { width: 44px; height: 44px; flex: none; display: grid; place-items: center; background: #17112199; border: 1px solid #fff3; border-radius: 8px; } #closeBtn svg { width: 24px; height: 24px; fill: none; stroke: var(--paper); stroke-width: 2.8; stroke-linecap: round; } #closeBtn:is(:hover, :focus-visible, .sel) { background: var(--ink); outline: 2px solid var(--accent); outline-offset: 1px; }
 body[data-screen=settings] #musicBtn { right: calc(max(var(--corner), var(--sr)) + 50px); }
-.fields small { grid-column: 2; margin-top: -8px; font-size: 14px; line-height: 1.35; font-weight: 500; opacity: .8; }
+.fields small { grid-column: -2; margin-top: -8px; font-size: 14px; line-height: 1.35; font-weight: 500; opacity: .8; }
 /* In a chase the clock is one line, with the panel right below it. */
 body:not(.touch) #hud:has(#pursuit[class]:not([class=''])) .clock { display: flex; align-items: baseline; gap: 12px; white-space: nowrap; } body:not(.touch) #hud:has(#pursuit[class]:not([class=''])) .clock span { margin: 0; max-width: none; } #hud:has(#pursuit[class]:not([class=''])) #toast { top: 27%; } body.touch #hud:has(#pursuit[class]:not([class=''])) #toast { top: 41%; }
 /* the photo screen lies over the picture, and drags have to reach the picture */

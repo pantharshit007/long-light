@@ -89,7 +89,7 @@ export class UI {
     this.glide = { from, to, a: s.animate(path, { duration: still ? 0 : 300 + 260 * Math.abs(to - from), easing: 'cubic-bezier(.77, 0, .175, 1)' }) };
   }
   car(i, p, sk, trial, locked, chase) { $('#kSkill span').textContent = chase ? 'Police' : 'Rivals'; const c = CARS[i]; $('#kName').textContent = c.name; $('#kKind').textContent = c.kind; $('#kBlurb').textContent = c.blurb; Object.values(c.stats).forEach((v, k) => { $('#kStats').querySelectorAll('i')[k].style.transform = `scaleX(${v})`; }); this.cars.forEach((b, k) => b.setAttribute('aria-pressed', k === i)); this.paints.forEach((b, k) => { const no = locked(k), l = LIVERIES[k]; b.setAttribute('aria-pressed', k === p); b.classList.toggle('shut', no); b.title = no ? `${l.name}, ${l.suns} suns` : l.name; b.setAttribute('aria-label', b.title); }); this.skills.forEach((b, k) => b.setAttribute('aria-pressed', k === sk)); $('#kSkill').style.display = trial ? 'none' : ''; $('#car .go').textContent = trial ? 'Start time trial' : chase ? 'Start chase' : 'Start race'; }
-  /** `level` is the traffic this race started its lap with, or null if there is no lap to spoil. */
+  /** `level` is the traffic this lap has had so far, -1 if it has already changed, or null if there is no lap to spoil. */
   settings(S, level, change) {
     const f = $('#fields'); f.textContent = '';
     const seg = (name, key, opts, hint, then) => {
@@ -98,10 +98,10 @@ export class UI {
       row.append(...bs); f.append(el('div', { className: 'f' }, name, row, ...(say ? [say] : [])));
     };
     const rng = (name, key) => { const r = el('input', { type: 'range', min: 0, max: 1, step: 0.05 }); r.value = S[key]; r.oninput = () => change(key, +r.value); r.onpointermove = e => { if (!stage.turned || !e.buttons) return; const b = r.getBoundingClientRect(); r.value = (e.clientY - b.top) / b.height; r.oninput(); }; /* browsers only follow sideways drags, and a turned slider runs down the screen */ f.append(el('label', {}, name, r)); return f.lastChild; };
-    const onOff = [[true, 'On'], [false, 'Off']], cars = 'Cars coming the other way';
+    const onOff = [[true, 'On'], [false, 'Off']], note = v => level == null || v === level ? 'Cars coming the other way' : 'This lap won\u2019t count as a best lap, because traffic changed';
     if (stage.touch) { let feel; const show = v => { feel.style.display = v === 'arrows' ? 'none' : ''; }; seg('Steer with', 'steer', [['wheel', 'Wheel'], ['arrows', 'Arrows']], '', show); feel = rng('Wheel sensitivity', 'sense'); show(S.steer); }
     seg('Cornering help', 'help', onOff, 'Leans the car into bends and away from walls');
-    seg('Oncoming traffic', 'traffic', [[0, 'Off'], [1, 'Light'], [2, 'Busy']], cars, (v, say) => { say.textContent = level != null && v !== level ? 'Changes now. This lap won\u2019t count as a best lap.' : cars; });
+    seg('Oncoming traffic', 'traffic', [[0, 'Off'], [1, 'Light'], [2, 'Busy']], note(S.traffic), (v, say) => { say.textContent = note(v); });
     rng('Music', 'music'); rng('Car and effects', 'sfx'); seg('Driver voices', 'voices', onOff); if (stage.canFill) seg('Full screen', 'full', onOff);
     seg('Picture', 'quality', [['auto', 'Auto'], ['high', 'High'], ['low', 'Low']]); seg('Speed in', 'units', [['kmh', 'km/h'], ['mph', 'mph']]); seg('Camera shake', 'shake', onOff);
   }
