@@ -20,7 +20,7 @@ export class Aurora {
           float ray = textureLod(tNoise, vec2(p.x*7., uTime*.01), 1.).g, w = abs(b - .52), hem = exp(-t*3.4)*smoothstep(0., .05, t);
           c += (smoothstep(.055, 0., w) + smoothstep(.02, 0., w)*.8)*(.12 + 1.5*ray*ray*1.6)*hem*mix(vec3(.16, 1., .46), vec3(.46, .15, .80), smoothstep(.12, .85, t));
         }
-        gl_FragColor = vec4(c*.046*smoothstep(.02, .3, y), 1.); }` }));
+        gl_FragColor = vec4(c*.037*smoothstep(.02, .3, y), 1.); }` }));
     this.quad.frustumCulled = false; this.scene.add(this.quad); U.tAurora.value = this.rt.texture; this.draw(0, W);
   }
   draw(x, w) {
