@@ -118,7 +118,7 @@ export class Terrain {
 function groundMaterial(c, far) {
   return atmos(new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, envMapIntensity: 0.35 }), {
     uniforms: far ? far.maps = { tMacro: { value: null }, tKind: { value: null }, uMacroP: { value: new THREE.Vector3() } } : {},
-    vPars: 'varying vec3 vN0;', vMain: 'vN0 = normal;',
+    vPars: 'varying vec3 vN0;', vMain: 'vN0 = normal;\n#ifdef USE_INSTANCING\nvN0 = normalize(mat3(instanceMatrix)*normal);\n#endif',
     fPars: 'varying vec3 vN0;' + GROUND + (far ? '' : GROUND_FN(c)),
     fColor: far ? `vec3 gN = normalize(vN0); vec4 mac = macro(vWPos), kind = texture(tKind, macroUv(vWPos)); vec3 lean = vec3(0.); float gRough = kind.r;
       { vec4 d = vec4(dFdx(vWPos.xz), dFdy(vWPos.xz)); vec4 t = scan(vWPos.xz, mix(uLand.x, uLand.w, step(.5, 1. - smoothstep(.66, .8, gN.y))), d, .017); mac.rgb *= .62 + .76*t.r; lean = vec3(t.g - .5, 0., t.b - .5)*.8; }

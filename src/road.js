@@ -23,7 +23,7 @@ export function sweep(t, from, count, section, opts = {}) {
     const i = mod(from + r * step, t.N), s = (from + r * step) * t.ds;
     section.forEach(([l, h], k) => {
       const jag = opts.jag ? opts.jag(i, k) : 0, ll = l + jag * Math.sign(l) * 0.5, cl = clamp(ll, -t.edge - 1, t.edge + 1);
-      P.push(t.x[i] + t.rx[i] * ll, t.y[i] + cl * t.slope[i] + h + jag, t.z[i] + t.rz[i] * ll); uv.push(ll, s);
+      P.push(t.x[i] + t.rx[i] * ll, t.y[i] + cl * t.slope[i] + h + jag, t.z[i] + t.rz[i] * ll); uv.push(opts.wall ? h + 4 + Math.abs(l) : ll, s);
     });
   }
   for (let r = 0; r < rows - 1; r++) for (let k = 0; k < n - 1; k++) { const a = r * n + k, b = a + 1, c = a + n, d = c + 1; I.push(a, b, c, b, d, c); }
@@ -32,12 +32,22 @@ export function sweep(t, from, count, section, opts = {}) {
 }
 const chunks = (t, n, fn) => { for (let c = 0; c < n; c++) { const a = Math.floor(c * t.N / n), b = Math.floor((c + 1) * t.N / n); fn(a, b - a); } };
 
+/* Every painted thing gets the pores and scuffs of a scanned surface, read from the side it faces most. */
+const WORN = `{ vec3 fn = cross(dFdx(vWPos), dFdy(vWPos)), a = abs(fn); float gk = smoothstep(75., 8., length(vWPos - cameraPosition)); bool up = a.y > max(a.x, a.z), sideways = a.x > a.z; vec2 u = up ? vWPos.xz : sideways ? vWPos.zy : vWPos.xy;
+    vec4 d = vec4(dFdx(u), dFdy(u)); wear = scan(u, 3., d, .42); vec4 big = scan(u.yx, 3., d.yxwz, .09); wear.r = mix(big.r, wear.r*.7 + big.r*.3, gk); vec2 l = (wear.gb - .5)*gk; pore = up ? vec3(l.x, 0., l.y) : sideways ? vec3(0., l.y, l.x) : vec3(l.x, l.y, 0.); }`;
+const PORE = k => `normal = normalize(normal + (viewMatrix*vec4(pore, 0.)).xyz*${k});`;
 export const propMat = (o = {}) => atmos(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, envMapIntensity: 0.5, ...o }), {
-  key: 'prop' + (o.metalness || 0) + (o.side || 0),
-  fColor: 'bool lit = vColor.r > 1.5; if (lit) diffuseColor.rgb = vec3(0.);',
-  fRough: `{ vec3 fn = cross(dFdx(vWPos), dFdy(vWPos)); vec4 gr = grain(vWPos, fn, .55); float gk = smoothstep(70., 8., length(vWPos - cameraPosition));
-    roughnessFactor = clamp(roughnessFactor + (gr.b - .56)*.8*mix(.35, 1., gk), .12, 1.); if (!lit) diffuseColor.rgb *= mix(1., .74 + .38*gr.a, gk*.8); }`,
-  fEmissive: 'if (lit) totalEmissiveRadiance = vColor.rgb;',
+  key: 'prop' + (o.metalness || 0) + (o.side || 0), fPars: GROUND,
+  fColor: `bool lit = vColor.r > 1.5; if (lit) diffuseColor.rgb = vec3(0.); vec4 wear; vec3 pore; ${WORN} if (!lit) diffuseColor.rgb *= ${o.metalness ? '.80 + .40*wear.r' : '.58 + .84*wear.r'};`,
+  fRough: `roughnessFactor = clamp(roughnessFactor + (.5 - wear.r)*${o.metalness ? '.5' : '.3'}, .12, 1.);`,
+  fNormal: PORE(o.metalness ? '.12' : '.55'), fEmissive: 'if (lit) totalEmissiveRadiance = vColor.rgb;',
+});
+/** Dressed stone in courses. The sweep's first texture coordinate is the height up the wall and the second runs along it. */
+const masonry = () => atmos(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.5, side: THREE.DoubleSide }), {
+  key: 'masonry', vPars: 'varying vec2 vB;', vMain: 'vB = uv;', fPars: `varying vec2 vB; ${GROUND} float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)))*43758.5453); }`,
+  fColor: `vec4 wear; vec3 pore; ${WORN} float row = floor(vB.x/.235), len = .42 + .3*hs(vec2(row, 3.)), bx = vB.y/len + hs(vec2(row, 7.)), id = floor(bx); vec2 q = vec2(fract(bx)*len, fract(vB.x/.235)*.235), m = min(q, vec2(len, .235) - q) + (wear.a - .5)*.02; float pxm = fwidth(vB.y) + fwidth(vB.x), joint = smoothstep(.006 - pxm*.5, .026 + pxm, min(m.x, m.y)), fade = smoothstep(.16, .04, pxm), one = hs(vec2(id, row));
+    diffuseColor.rgb *= mix(vec3(1.), mix(vec3(1.06, .98, .88), vec3(.80, .82, .86), one)*(.72 + .5*hs(vec2(row, id))), fade)*(.55 + .9*wear.r)*mix(1., .40 + .60*joint, fade); pore *= 1.5;`,
+  fRough: 'roughnessFactor = clamp(.92 - (wear.r - .5)*.3, .3, 1.);', fNormal: PORE('.6'),
 });
 export function place(mesh, list) { // list of [x,y,z,ry,s,sy?]
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
@@ -128,7 +138,7 @@ export function buildRoad(course, t, terrain) {
   const each = (gap, off, fn) => { const list = []; const n = Math.round(t.length / gap); for (let i = 0; i < n; i++) for (const sd of [-1, 1]) { const f = i * t.N / n, p = t.pos(f, sd * (E + off), {}); if (!t.gap(f, sd) && (!fn || fn(f, sd))) list.push([p.px, p.py, p.pz, p.yaw + (sd > 0 ? Math.PI : 0), 1]); } return list; };
   const B = course.barrier;
   if (B === 'stone') {
-    strip([[0.05, -0.4], [0, 0.72], [0.42, 0.72], [0.42, -1.6]], '#cdb698', solid, { flat: true, step: 2, shade: (x, y, z) => 0.8 + 0.35 * noise(x * 0.7, z * 0.7 + y * 2) });
+    strip([[0.05, -0.4], [0, 0.72], [0.42, 0.72], [0.42, -1.6]], '#cdb698', masonry(), { flat: true, wall: true, step: 2, shade: (x, y, z) => 0.92 + 0.2 * noise(x * 0.07, z * 0.07) });
     strip([[-0.07, 0.7], [-0.07, 0.86], [0.49, 0.86], [0.49, 0.7]], '#f3e6d0', solid, { flat: true, step: 2 });
     group.add(...instanced(box(0.7, 1.15, 0.7, '#f3e6d0', 0, 0.45, 0), solid, each(22, 0.2), true, 4));
   } else if (B === 'rail') {

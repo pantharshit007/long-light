@@ -7,7 +7,7 @@ import art from './art/ground.webp'; // eight scanned surfaces, one per row: bri
    real scanned surfaces add the detail you see close up. So the costly painting never runs while you drive. */
 const N = 512, GRASS = 0, LITTER = 1, SOIL = 2, GRAVEL = 3, ROCK = 4, STRATA = 5, SNOW = 6;
 export const ASPHALT = 7;
-const RELIEF = [1, 1.2, 3.4, 1.6, 6, 9, 3.4, 0.9]; // how steep each scan's bumps really are
+const RELIEF = [1, 1.2, 3.4, 1.6, 6, 9, 1.8, 0.9]; // how steep each scan's bumps really are
 /* flat ground, bare patches, the roadside and steep faces: which scan each uses. Then the colours of the bare patches and the roadside. */
 const LAND = {
   dawn: { mix: [GRASS, LITTER, GRAVEL, ROCK], bare: '#5d4632', side: '#8a7a6a', amount: 0.42 },

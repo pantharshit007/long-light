@@ -30,7 +30,7 @@ import { Film, Arrest } from './scene.js';
 import { clamp, lerp, damp, smooth, wrapPi, mod, rng, store, fmtTime, TAU } from './util.js';
 
 const POINTS = [12, 9, 7, 5, 4, 3, 2, 1], LAPS = 3, ORD = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
-const S = Object.assign({ music: 0.55, sfx: 0.8, quality: 'auto', units: 'kmh', help: true, shake: true, full: true, musicOn: true, voices: true, car: 0, paint: 0, skill: 1, cam: 0, traffic: 1, steer: 'wheel', sense: 0.6 }, store.get('settings', {}));
+const S = Object.assign({ music: 0.55, sfx: 0.8, quality: 'auto', fps: 60, units: 'kmh', help: true, shake: true, full: true, musicOn: true, voices: true, car: 0, paint: 0, skill: 1, cam: 0, traffic: 1, steer: 'wheel', sense: 0.6 }, store.get('settings', {}));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), tmp = V(), tmp2 = V();
 
 /** One colour per boost level, used everywhere it shows: flames, light trails, the bar and the edges of the screen. */
@@ -95,7 +95,7 @@ class Game {
       case 'again': if (this.loading) break; if (this.seed !== 0) { this.seed = otherSky(this.world.course, this.day.sky); await this.load(this.world.course.id); } this.startRace(); break;
       case 'quit': if (this.lan.room) return this.lan.leave(); this.audio.hush(true); this.attract(); this.toTitle(); break;
       case 'next': if (this.lan.room) return this.lan.backToRoom(); if (this.loading) break; if (this.tour) { this.tour.i++; await this.load(COURSES[this.tour.i].id); this.startRace(); } else { if (this.seed) this.seed = shuffle(); const i = ALL_COURSES.findIndex(c => c.id === this.world.course.id); await this.load(ALL_COURSES[(i + 1) % ALL_COURSES.length].id); this.startRace(); } break;
-      case 'settings': this.prevScreen = ui.screen; ui.tab(this.mode === 'paused' && this.chase ? 'police' : 'drive'); ui.settings(S, this.mode === 'paused' && this.me.best != null && ['race', 'tour', 'trial'].includes(this.kind) ? this.mixed ? -1 : this.level : null, (k, v) => { S[k] = v; if (k === 'sfx') this.audio.setVol(k, v); if (k === 'music') this.setMusic(v > 0, false); if (k === 'voices') this.audio.voices = v; if (k === 'steer' || k === 'sense') this.input.tune(S.steer, S.sense); if (k === 'full') v ? stage.fill() : stage.unfill(); if (k === 'quality') { this.scale = 1; this.shed = false; this.scaler.reset(); this.resize(); this.world.shade(this.tier); } this.save(); }); ui.show('settings'); break;
+      case 'settings': this.prevScreen = ui.screen; ui.tab(this.mode === 'paused' && this.chase ? 'police' : 'drive'); ui.settings(S, this.mode === 'paused' && this.me.best != null && ['race', 'tour', 'trial'].includes(this.kind) ? this.mixed ? -1 : this.level : null, (k, v) => { S[k] = v; if (k === 'sfx') this.audio.setVol(k, v); if (k === 'music') this.setMusic(v > 0, false); if (k === 'voices') this.audio.voices = v; if (k === 'steer' || k === 'sense') this.input.tune(S.steer, S.sense); if (k === 'fps') this.pacer.set(v); if (k === 'full') v ? stage.fill() : stage.unfill(); if (k === 'quality') { this.scale = 1; this.shed = false; this.scaler.reset(); this.resize(); this.world.shade(this.tier); } this.save(); }); ui.show('settings'); break;
       case 'closeSettings': this.retraffic(); ui.show(this.prevScreen || 'title'); break;
       case 'photo': ui.show('photo'); this.ph3 = this.view(); break;
       case 'centre': this.ph3 = this.view(); break;
@@ -597,6 +597,7 @@ class Game {
   reflect() {
     const q = this.tier, w = this.world, M = this.mirror, water = w.course.water, c = this.me || this.cars[0]; if (!q.mirror || this.shed) return M.dispose(); if (!w.caster.shadow.map || (!U.uWet.value && water == null) || !c) return M.off();
     if (!U.uWet.value && !this.waterAhead(water)) return M.off();
+    if (M.lit && !this.cut && (this.odd = !this.odd)) return; // every other frame will do: it is looked up by place, so it stays put while you move
     M.size(Math.max(2, Math.round(this.pw * q.render * q.mirror)), Math.max(2, Math.round(this.ph * q.render * q.mirror)));
     if (!U.uWet.value) return M.render(this.renderer, this.scene, this.camera, tmp.set(0, water, 0), tmp2.set(0, 1, 0), false);
     const p = c.road.pos(c.f + 10 / c.road.ds, 0, this.rq ||= {}); M.render(this.renderer, this.scene, this.camera, tmp.set(p.px, p.py + 0.05, p.pz), tmp2.set(-p.grade * p.tx - p.slope * p.rx, 1, -p.grade * p.tz - p.slope * p.rz).normalize(), true);
@@ -613,7 +614,7 @@ class Game {
   idle(real) { const sig = `${this.ui.screen}${S.quality}${S.cam}${this.pw}`; if (this.mode !== 'paused' || this.ph3 || this.wantSnap || this.stale || sig !== this.sig) { this.sig = sig; this.restT = 0; this.stale = false; return false; } this.restT += real; return this.restT > 1.2; }
   async run() {
     try { await document.fonts.load('800 40px Archivo'); } catch { /* fall back to system type */ } const first = store.get('last', 'dusk'); await loadGround(); await this.load(first); this.attract(); this.toTitle(); if (__LAN_HOST__) this.lan.open(); let last = performance.now();
-    const pace = this.pacer = new Pacer();
+    const pace = this.pacer = new Pacer(S.fps);
     const loop = now => { if (pace.due(now)) { const real = Math.max(0, (now - last) / 1000); last = now; this.adapt(real); this.tick(real); if (!this.idle(real)) this.draw(); } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   }
 }

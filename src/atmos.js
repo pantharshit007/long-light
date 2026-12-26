@@ -83,10 +83,10 @@ vec3 skyBase(vec3 rd){
 }
 vec3 haze(vec3 col, vec3 wp){
   vec3 d = wp - cameraPosition; float dist = length(d); vec3 rd = d/max(dist, 1e-4);
-  float f = 1. - exp(-pow(dist*uFogP.x, 1.35));
+  float far = pow(dist*uFogP.x, 1.6);
   float k = uFogP.z, e = rd.y*k; e = abs(e) < 1e-5 ? 1e-5 : e;
   float hf = uFogP.w * exp(-max(cameraPosition.y - uFogP.y, -30.)*k) * (1. - exp(-clamp(dist*e, -40., 40.)))/e;
-  f = 1. - (1. - f)*exp(-max(hf, 0.));
+  vec3 f = 1. - exp(-(far + max(hf, 0.))*vec3(.74, 1., 1.30)); // air scatters blue first, so hills go blue before they fade
   return mix(col, skyBase(normalize(vec3(rd.x, max(rd.y, 0.)*.5 + .02, rd.z))), clamp(f, 0., 1.));
 }
 float cloudShade(vec3 wp){

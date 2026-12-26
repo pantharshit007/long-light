@@ -12,7 +12,7 @@ export class Mirror {
     this.cam = new THREE.PerspectiveCamera(); this.cam.layers.set(REFLECTS); this.rt = null; this.n = new THREE.Vector3(0, 1, 0); this.p = new THREE.Vector3();
     this.a = new THREE.Vector3(); this.b = new THREE.Vector3(); this.plane = new THREE.Plane(); this.clip = new THREE.Vector4(); this.q = new THREE.Vector4(); this.off();
   }
-  off() { U.uMirror.value.set(0, 0); U.tMirror.value = blank; }
+  off() { this.lit = false; U.uMirror.value.set(0, 0); U.tMirror.value = blank; }
   size(w, h) {
     if (this.rt?.width === w && this.rt.height === h) return; this.rt?.dispose();
     this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
@@ -33,6 +33,6 @@ export class Mirror {
     const auto = r.shadowMap.autoUpdate, alpha = r.getClearAlpha(), mw = scene.matrixWorldAutoUpdate;
     U.tMirror.value = blank; U.uMirror.value.set(0, 0); r.shadowMap.autoUpdate = false; scene.matrixWorldAutoUpdate = false; r.setClearAlpha(0); r.setRenderTarget(this.rt); r.clear(); r.render(scene, c);
     r.shadowMap.autoUpdate = auto; scene.matrixWorldAutoUpdate = mw; r.setClearAlpha(alpha);
-    U.tMirror.value = this.rt.texture; U.uMirror.value.set(road ? 0 : 1, road ? 1 : 0); U.uMirrorP.value.set(n.x, n.y, n.z, -n.dot(p));
+    this.lit = true; U.tMirror.value = this.rt.texture; U.uMirror.value.set(road ? 0 : 1, road ? 1 : 0); U.uMirrorP.value.set(n.x, n.y, n.z, -n.dot(p));
   }
 }

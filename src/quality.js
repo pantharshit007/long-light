@@ -21,7 +21,9 @@ export function tierFor(quality, touch, cores) {
 /** A screen may refresh 120 or 240 times a second, and drawing every one of those is what makes a laptop hot. This keeps to the
     even share of them that is closest above 60, so the motion stays regular. */
 export class Pacer {
-  constructor(most = 60) { this.most = most; this.gaps = []; this.n = 0; this.every = 1; this.prev = null; }
+  constructor(most = 60) { this.gaps = []; this.n = 0; this.prev = null; this.set(most); }
+  /** 0 draws them all. */
+  set(most) { this.most = most || 1e4; this.every = 1; }
   /** Called on every refresh, in milliseconds. Is this one to draw? */
   due(now) {
     const gap = now - this.prev; if (this.prev != null && gap > 0 && gap < 60) this.gaps.push(gap); this.prev = now;

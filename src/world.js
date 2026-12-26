@@ -42,7 +42,7 @@ export async function buildWorld(renderer, course, quality, tell = () => {}) {
   await say(0.92, 'Polishing the cars'); const aurora = U.uAurora.value ? new Aurora(renderer) : null, pm = new THREE.PMREMGenerator(renderer), es = envScene(course.hemi[1]); w.env = pm.fromScene(es, 0.01, 0.1, 100); pm.dispose(); es.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
   w.shade = q => { w.beam?.shade(q); near.size(q.shadow, q.span, q.soft); w.span = q.span; }; w.shade(quality); // also runs when the Picture setting changes
   await say(0.95, 'Drawing the shadows'); noFarShadow(); const still = course.dark ? null : farShadow(renderer, [w.road, ...solid, ...(flora.userData.casters?.() || [])], track, U.uSunDir.value, quality.mobile ? 2048 : 4096); flora.userData.settle?.();
-  U.uWet.value = course.day?.sky === 'rain' ? 1 : 0; U.uThaw.value = 1; U.uMist.value = (course.mist ?? { dawn: 0.011, noon: 0.0035, dusk: 0.0075, night: 0.005 }[visual.id]) * ({ rain: 1.4, frost: 1.4, sand: 2.2 }[course.day?.sky] || 1);
+  U.uWet.value = course.day?.sky === 'rain' ? 1 : 0; U.uThaw.value = 1; U.uMist.value = (course.mist ?? { dawn: 0.007, noon: 0.002, dusk: 0.0036, night: 0.004 }[visual.id]) * ({ rain: 1.4, frost: 1.4, sand: 2.2 }[course.day?.sky] || 1);
   // What the water and wet roads can mirror. The road, grass and sky are left out.
   g.children.forEach(o => { if (o.isLight) o.layers.enable(REFLECTS); }); for (const o of w.mirrored) reflective(o);
   w.update = (time, focus, camVel, camera) => {
