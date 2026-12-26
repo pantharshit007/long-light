@@ -64,7 +64,7 @@ class Clay {
 
 /* ---------- the body ---------- */
 /* Half width, front and back of the trunk at heights above the hips, in metres. */
-const TRUNK = [[-0.055, 0.186, 0.124, 0.138], [0.03, 0.180, 0.124, 0.126], [0.115, 0.163, 0.116, 0.106], [0.20, 0.160, 0.115, 0.104], [0.29, 0.172, 0.122, 0.114], [0.365, 0.183, 0.124, 0.122], [0.43, 0.180, 0.112, 0.120], [0.478, 0.150, 0.088, 0.106], [0.520, 0.106, 0.068, 0.090], [0.553, 0.072, 0.056, 0.070]];
+const TRUNK = [[-0.055, 0.186, 0.124, 0.138], [0.03, 0.180, 0.124, 0.126], [0.115, 0.163, 0.116, 0.106], [0.20, 0.160, 0.115, 0.104], [0.29, 0.172, 0.122, 0.114], [0.365, 0.183, 0.124, 0.122], [0.43, 0.180, 0.112, 0.120], [0.478, 0.150, 0.088, 0.106], [0.520, 0.106, 0.068, 0.090], [0.543, 0.078, 0.064, 0.074]];
 // How each of those grows with the build: a woman's shape all round and in front, a thick coat or a heavy body all round and in front.
 const GROW = [[0.012, 0, 0.030, 0.05], [0.004, 0, 0.030, 0.075], [-0.016, 0, 0.030, 0.085], [-0.016, 0, 0.030, 0.07], [-0.012, 0.020, 0.026, 0.035], [-0.010, 0.034, 0.024, 0.012], [-0.006, 0.010, 0.022, 0], [-0.010, 0, 0.018, 0], [-0.010, 0, 0.012, 0], [-0.010, 0, 0.010, 0]];
 function sculpt(q, law, pose) {
@@ -76,10 +76,10 @@ function sculpt(q, law, pose) {
   const bones = [], bone = (a, b, r) => bones.push([a, b, r]); // for the baked shade
 
   /* trousers from the crotch to the belt, and the shirt over them */
-  const wide = [6, 14, 20][q];
+  const wide = [6, 14, 20][q], scoop = d => a => -d * Math.max(0, Math.cos(a)) ** 2; // a neckline sits lower in front
   o.tube([{ ...spine(-0.13), rx: 0.10, f: 0.075, b: 0.09, lo: 1 }, { ...spine(-0.085), rx: 0.150, f: 0.098, b: 0.120 }, { ...spine(-0.02), rx: 0.170, f: 0.108, b: 0.124, lo: 1, fem: 0.012 }, { ...spine(0.06), rx: 0.163, f: 0.106, b: 0.112, fem: 0.008, lo: 1 }], wide, { part: THIGH, ends: 1 });
-  o.tube(TRUNK.map(([h], i) => ({ ...body(h), lo: [0, 2, 5, 7, 9].includes(i), rough: [0.03, 0.03, 0.035, 0.03, 0.015, 0, 0, 0, 0, 0][i], crease: [0.5, 0.8, 1, 0.9, 0.6, 0.45, 0.4, 0.2, 0, 0][i], })), wide, { part: TOP });
-  if (q) o.tube([{ ...body(0.545, 0.002), y: 0.553 }, { ...body(0.553, 0.003), c: add(spine(0.553).c, spine(0.553).t, 0.012), y: 0.565 }], wide, { part: TOP }); // the rib of the neckline
+  o.tube(TRUNK.map(([h], i) => ({ ...body(h), lo: [0, 2, 5, 7, 9].includes(i), rough: [0.03, 0.03, 0.035, 0.03, 0.015, 0, 0, 0, 0, 0][i], crease: [0.5, 0.8, 1, 0.9, 0.6, 0.45, 0.4, 0.2, 0, 0][i], wave: i > 7 ? scoop([0.012, 0.034][i - 8]) : null })), wide, { part: TOP });
+  if (q) o.tube([{ ...body(0.537, 0.003), y: 0.553, wave: scoop(0.034) }, { ...body(0.543, 0.001), c: spine(0.550).c, y: 0.565, wave: scoop(0.034) }], wide, { part: TOP }); // the rib of the neckline
   bone(spine(0.02).c, spine(0.36).c, 0.115);
 
   /* neck and head */
@@ -270,9 +270,9 @@ const LOOK = `varying vec3 vTint, vAlt; varying vec4 vBody; varying vec3 vLoc; v
   // Cloth hangs in long soft ridges that gather at the joints, with a fine weave on top.
   float ridge(float v){ v = abs(v*2. - 1.)*2.6; return 1./(1. + v*v); }
   float cloth(vec3 q){ float ax = abs(q.x); vec2 a = vec2(q.x*1.5 + q.z*.9, q.y*1.05 + ax*1.7), b = vec2(q.x*.8 - q.z*1.1 + q.y*1.3, q.y*2.0 - q.x*1.1); return ridge(textureLod(tNoise, a*.62 + .13, 2.5).r)*.65 + ridge(textureLod(tNoise, b*.62 + .4, 2.5).a)*.55 + textureLod(tNoise, b*1.9, 1.).r*.12; }`;
-function material(set, moves) {
+function material(set, moves, sky = 0.55) { // `sky`: how much light comes from all around, more over snow
   const kinds = moves.length, uniforms = { tPose: { value: set.tex }, uRows: { value: new THREE.Vector2(set.row, set.rows) }, uMove: { value: moves.map(m => new THREE.Vector4(...m)) }, uGaze: eye, uLively: { value: still() ? 0.18 : 1 } };
-  const m = atmos(new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0, envMapIntensity: 0.55, side: THREE.DoubleSide }), {
+  const m = atmos(new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0, envMapIntensity: sky, side: THREE.DoubleSide }), {
     key: 'people' + kinds, uniforms, vPars: MOVE(kinds) + 'varying vec3 vTint, vAlt; varying vec4 vBody; varying vec3 vLoc; varying vec3 vHairC;',
     vNormal: 'vec3 personAt; float shade0; person(personAt, objectNormal, shade0);',
     vMain: `transformed = personAt; int part = int(aKind.x + .5); vec3 top = unpack(iTint.x), low = unpack(iTint.y), skin = unpack(iTint.z), hair = unpack(iTint.w), extra = unpack(iLook.x); vHairC = hair; vAlt = extra; vLoc = aLocal; float pat = floor(iLook.y/524288.);
@@ -300,7 +300,7 @@ function material(set, moves) {
         tone *= 1. - .34*front*exp(-dot(e*vec2(36., 50.), e*vec2(36., 50.))); float lid = smoothstep(1. + w, .7, length(e/vec2(.0125, .0046))); tone = mix(tone, vec3(.36, .33, .31), lid*front*.6*soft); tone = mix(tone, vec3(.012, .009, .007), smoothstep(1. + w, .6, length(e/vec2(.0052, .0050)))*front*soft); tone *= 1. - .6*smoothstep(1. + w, .4, length((e - vec2(0., .0042))/vec2(.0145, .0022)))*front*soft;
         tone = mix(tone, vHairC*.7, smoothstep(1. + w, .5, length((e - vec2(.002, .0185 - e.x*e.x*22.))/vec2(.0165, .0034)))*front*.8*soft); vec2 m = vec2(q.x, q.y + .070); tone = mix(tone, tone*vec3(.72, .40, .38), smoothstep(1. + w, .6, length(m/vec2(.025, .0085)))*front*.8*soft); tone *= 1. - .55*smoothstep(1. + w, .3, length(m/vec2(.024, .0022)))*front*soft;
         tone *= 1. - .30*front*smoothstep(1., .3, length((q.xy - vec2(0., -.049))/vec2(.017, .007))); tone *= mix(vec3(1.), vec3(1.10, .92, .90), smoothstep(.03, .0, length(vec2(abs(q.x) - .045, q.y + .032)))*front*.8);
-        if (beard) tone = mix(tone, mix(vHairC, tone, .22), .85*smoothstep(-.034, -.066, q.y - .045*smoothstep(.040, .070, abs(q.x)))*smoothstep(-.02, .02, q.z)*(1. - smoothstep(1.3, .7, length(m/vec2(.026, .009))))); }
+        if (beard) tone = mix(tone, mix(min(vHairC, vec3(.16)), tone, .25), .85*smoothstep(-.034, -.066, q.y - .045*smoothstep(.040, .070, abs(q.x)))*smoothstep(-.02, .02, q.z)*(1. - smoothstep(1.3, .7, length(m/vec2(.026, .009))))); }
       if (part == 0 || part == 10) rgh = .56; if (part == 5) { rgh = .62; tone *= .72 + .56*textureLod(tNoise, vec2(atan(q.x, q.z)*1.6, q.y*.35), 1.).g; }
       if (part == 6) { rgh = .5; tone = mix(tone, vec3(.55), 0.); } if (part == 8) rgh = .55; if (part == 11) rgh = .07; if (part == 12) rgh = .3; if (part == 13) rgh = .16;
       if (fabric) { tone *= .90 + .2*textureLod(tNoise, q.xy*3.1 + q.z*2., 0.).g; if (part == 3) tone *= .88 + .24*textureLod(tNoise, q.xy*.9 + q.z, 0.).r; }
@@ -326,8 +326,8 @@ function figures(set, mats, room) {
   m.userData.show = (from, list) => { list.forEach((o, i) => { for (let k = 0; k < FLOATS; k++) data.array[i * FLOATS + k] = from[o * FLOATS + k]; }); g.instanceCount = list.length; m.visible = list.length > 0; data.clearUpdateRanges(); data.addUpdateRange(0, list.length * FLOATS); data.needsUpdate = true; };
   return m;
 }
-/** Figures drawn only into the shadow map. Until the first shadow is drawn they count for everyone, so the map of still things gets them too. */
-function shadeOnly(m, n) { m.castShadow = true; m.receiveShadow = false; const g = m.geometry; m.onBeforeShadow = () => { g.instanceCount = n; }; m.onAfterShadow = () => { g.instanceCount = 0; }; return m; }
+/** Figures drawn only into the shadow map. Until the camera first moves that is everyone, so the map of still things gets them all. */
+function shadeOnly(m) { m.castShadow = true; m.receiveShadow = false; const g = m.geometry, show = m.userData.show; let n = 0; m.userData.show = (from, list) => { show(from, list); n = list.length; }; m.userData.hide = () => { g.instanceCount = 0; }; m.onBeforeShadow = () => { g.instanceCount = n; }; m.onAfterShadow = m.userData.hide; return m; }
 
 /* ---------- the crowd at the start ---------- */
 const SKINS = ['#f0c8a8', '#e6b591', '#d69f78', '#bd8159', '#94603d', '#6d4329', '#4a2d1d'], HAIRS = ['#15100d', '#1d1512', '#2e1f16', '#4a3020', '#7a5232', '#b08a52', '#7d3a1e', '#8d8a86', '#c9c5be'];
@@ -343,20 +343,19 @@ const RAIL = { stone: [0.21, 0.86], rail: [0.02, 0.78], post: [0.02, 0.73], bamb
 export function crowd(course, t, stone) {
   const rain = course.day?.sky === 'rain', snow = course.barrier === 'snow', cold = snow || course.day?.sky === 'frost', style = DRESS[cold ? 'snow' : rain || course.dark || course.id === 'dawn' ? 'cool' : 'warm'], top = RAIL[course.barrier], names = Object.keys(CROWD), poses = names.map(k => CROWD[k]);
   const r = rng(9 + course.seed), pick = a => a[Math.floor(r() * a.length) % a.length], chance = p => r() < p, E = t.edge, people = [], spots = [], moves = poses.map(p => p.move), rail = top ? top[1] + 0.02 : 0.95;
-  const T0 = performance.now(); const id = 'crowd' + rail; if (!kept.has(id)) { const [a, b] = leaning(rail), all = poses.map(p => p.rail ? { a, b } : p); for (const [k, sets] of kept) if (k !== 'law') { for (const s of sets) s.tex.dispose(); kept.delete(k); } kept.set(id, [cast(1, false, all), cast(0, false, all)]); }
+  const id = 'crowd' + rail; if (!kept.has(id)) { const [a, b] = leaning(rail), all = poses.map(p => p.rail ? { a, b } : p); for (const [k, sets] of kept) if (k !== 'law') { for (const s of sets) s.tex.dispose(); kept.delete(k); } kept.set(id, [cast(1, false, all), cast(0, false, all)]); }
   // The land behind a barrier lies half a metre below the road, so they stand on a low terrace of broad steps.
   const front = snow ? 2.75 : (top?.[0] ?? 0.1) + REACH, STEP = 0.84, first = snow ? 0.30 : -0.02, level = lat => first + 0.17 * clamp(Math.floor((Math.abs(lat) - E - front + 0.34) / STEP), 0, 3);
-  globalThis.TCAST = performance.now() - T0;
   const open = (f, sd) => { const i = Math.round(mod(f, t.N)) % t.N; return !t.gap(i, sd) && !t.bridge[i] && !t.gallery[i]; };
   const free = (x, z, gap) => spots.every(s => (s[0] - x) ** 2 + (s[1] - z) ** 2 > gap * gap);
   const stand = (f, lat, way, o = {}) => {
     const q = t.pos(mod(f, t.N), lat, {}), child = o.child; if (!free(q.px, q.pz, child ? 0.38 : 0.52)) return null; if (!open(f, Math.sign(lat))) return null; const y = t.pos(mod(f, t.N), Math.sign(lat) * E, {}).py + level(lat);
     spots.push([q.px, q.pz]); const woman = chance(0.46), long = woman ? chance(0.62) : chance(0.05), hatty = r(), has = [];
     const hat = cold ? hatty < 0.72 && 'beanie' : rain || course.dark || course.moon ? hatty < 0.25 && 'cap' : hatty < 0.24 ? 'cap' : hatty < 0.24 + (woman ? 0.2 : 0.07) && 'sunhat'; if (hat) has.push(hat);
-    has.push(long ? 'long' : 'hair'); if (woman && !long && !hat) has.push('bun'); if (!woman && !child && chance(0.34)) has.push('beard'); if (cold ? chance(0.9) : rain ? chance(0.7) : chance(0.12)) has.push('collar');
+    has.push(long ? 'long' : 'hair'); if (woman && !long && !hat) has.push('bun'); if (!woman && !child && chance(0.34)) has.push('beard'); 
     const light = !cold && !rain && !course.dark && course.id !== 'dawn'; if (light && chance(0.74)) has.push('bareArms'); if (light && chance(child ? 0.7 : 0.3)) { has.push('bareShins'); if (woman && chance(0.55)) has.push('skirt', 'bareLegs'); } else if (woman && !cold && chance(0.12)) has.push('skirt', 'bareLegs', 'bareShins'); if (cold && chance(0.8)) has.push('gloves'); if (chance(cold ? 0.1 : 0.42)) has.push('paleShoes');
-    const bare = has.includes('bareArms'), pattern = bare ? pick([0, 0, 0, 1, 3, 3]) : cold ? pick([0, 4, 6, 6]) : pick([0, 2, 2, 6, 6, 0]); if ((pattern === 2 || pattern === 6) && !has.includes('collar')) has.push('collar'); const kind = names.indexOf(o.pose), extra = pick(EXTRAS), p = { x: q.px, y: y - 0.012, z: q.pz, yaw: q.yaw + Math.sign(lat) * Math.PI / 2 + way, size: child ? 0.60 + r() * 0.16 : (woman ? 0.935 : 1) * (0.955 + r() * 0.085), head: child ? 1.24 : 1, fem: child ? 0 : woman ? 0.8 + r() * 0.35 : r() * 0.15 - 0.1, puff: (cold ? 0.75 + r() * 0.4 : bare ? 0 : 0.25) + (chance(0.25) ? r() * 0.7 : 0.05),
-      top: pick(style.tops), low: pick(style.lows), skin: pick(SKINS), hair: child ? pick(HAIRS.slice(0, 7)) : pick(HAIRS), extra: extra, has, phase: r(), pattern };
+    if (cold ? chance(0.9) : !has.includes('bareArms') && chance(rain ? 0.7 : 0.15)) has.push('collar'); const bare = has.includes('bareArms'), pattern = bare ? pick([0, 0, 0, 1, 3, 3]) : cold ? pick([0, 4, 6, 6]) : pick([0, 2, 2, 6, 6, 0]); if ((pattern === 2 || pattern === 6) && !has.includes('collar')) has.push('collar'); const kind = names.indexOf(o.pose), extra = o.pose === 'flag' ? pick(['#c5342b', '#2c6fa8', '#3d7d5a', '#e8b431', course.accent]) : pick(EXTRAS), p = { x: q.px, y: y - 0.012, z: q.pz, yaw: q.yaw + Math.sign(lat) * Math.PI / 2 + way, size: child ? 0.60 + r() * 0.16 : (woman ? 0.935 : 1) * (0.955 + r() * 0.085), head: child ? 1.24 : 1, fem: child ? 0 : woman ? 0.8 + r() * 0.35 : r() * 0.15 - 0.1, puff: (cold ? 0.75 + r() * 0.4 : bare ? 0 : 0.25) + (chance(0.25) ? r() * 0.7 : 0.05),
+      top: pick(style.tops), low: pick(style.lows), skin: pick(SKINS), hair: child ? pick(HAIRS.slice(0, 7)) : pick(HAIRS), extra, has, phase: r(), pattern };
     people.push([p, kind]); return p;
   };
   const act = ['clap', 'clap', 'wave', 'film', 'film', 'fold', 'cheer', 'hips', 'stand', 'stand', 'point'];
@@ -371,7 +370,7 @@ export function crowd(course, t, stone) {
     }
   }
   const all = new Float32Array(people.length * FLOATS); people.forEach(([p, k], i) => all.set(describe(p, k), i * FLOATS));
-  const [near, far] = kept.get(id), group = new THREE.Group(), mats = [near, far].map(s => material(s, moves)), a = figures(near, mats[0], people.length), b = figures(far, mats[1], people.length), c = shadeOnly(figures(far, mats[1], people.length), people.length); group.add(a, b, c);
+  const [near, far] = kept.get(id), group = new THREE.Group(), mats = [near, far].map(s => material(s, moves, snow ? 1.5 : 0.6)), a = figures(near, mats[0], people.length), b = figures(far, mats[1], people.length), c = shadeOnly(figures(far, mats[1], people.length)); group.add(a, b, c);
   /* the steps, in runs that leave side roads open, and the ground they need kept clear of plants */
   const steps = [], reach = Math.round(56 / t.ds), clear = group.userData.clear = [];
   for (const sd of [-1, 1]) for (let i = -reach, from = null; i <= reach; i++) {
@@ -382,11 +381,14 @@ export function crowd(course, t, stone) {
     let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g = g.toNonIndexed(); g.computeVertexNormals(); steps.push(paint(g, snow ? '#dfeaf7' : { noon: '#a07a5c', dusk: '#a89a86', jungle: '#6d6250', dark: '#4c4b48' }[course.id] || '#7f7468')); from = null;
   }
   if (steps.length) { const m = new THREE.Mesh(merge(steps), stone); m.receiveShadow = true; group.add(m); }
-  const last = new THREE.Vector3(1e9, 0, 0), mid = t.pos(0, 0, {}), every = people.map((_, i) => i); c.userData.show(all, every); b.userData.show(all, every); a.visible = false;
-  /** Who is near enough for the full figure, a few times a second. */
+  const last = new THREE.Vector3(1e9, 0, 0), look = new THREE.Vector3(), was = new THREE.Vector3(), mid = t.pos(0, 0, {}), every = people.map((_, i) => i); c.userData.show(all, every); b.userData.show(all, every); a.visible = false; let lens = 0;
+  /** Who is in view, who is near enough for the full figure and whose shadow can be seen, whenever the camera has moved or turned a little. */
   group.userData.update = (camera, mobile) => {
-    const X = camera.position; eye.value.copy(X); if (last.distanceToSquared(X) < 4) return; last.copy(X); const home = Math.hypot(X.x - mid.px, X.z - mid.pz); group.visible = home < 700; if (!group.visible) return;
-    const full = [], small = [], edge = mobile ? 20 : 34; for (const i of every) (Math.hypot(all[i * FLOATS] - X.x, all[i * FLOATS + 2] - X.z) < edge ? full : small).push(i); a.userData.show(all, full); b.userData.show(all, small);
+    const X = camera.position, wide = camera.fov * Math.max(1, camera.aspect); eye.value.copy(X); camera.getWorldDirection(look); if (last.distanceToSquared(X) < 2.2 && look.dot(was) > 0.997 && Math.abs(wide - lens) < 3) return; last.copy(X); was.copy(look); lens = wide;
+    const home = Math.hypot(X.x - mid.px, X.z - mid.pz); group.visible = home < 700; if (!group.visible) return;
+    const full = [], small = [], shade = [], edge = mobile ? 14 : 22, half = Math.min(1.5, Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + 0.16), flat = Math.hypot(look.x, look.z), steep = flat < 0.6;
+    for (const i of every) { const x = all[i * FLOATS] - X.x, z = all[i * FLOATS + 2] - X.z, d = Math.hypot(x, z); if (d < 64) shade.push(i); if (d > 5 && !steep && (x * look.x + z * look.z) / (d * flat) < Math.cos(Math.min(3, half + 2.5 / d))) continue; (d < edge ? full : small).push(i); }
+    a.userData.show(all, full); b.userData.show(all, small); c.userData.show(all, shade); c.userData.hide();
   };
   group.userData.stats = () => ({ people: people.length, near: near.tris, far: far.tris, points: [near.n, far.n], bytes: [near, far].reduce((s, k) => s + k.tex.image.data.byteLength + Object.values(k.g).reduce((q, x) => q + x.array.byteLength, 0), 0) });
   return group;
@@ -395,7 +397,7 @@ export function crowd(course, t, stone) {
 /* ---------- the arrest ---------- */
 /** Police and driver as one mesh. `list` = [{ pose, x, y, z, yaw, suit }]. */
 export function arrested(list) {
-  const names = Object.keys(LAW), poses = names.map(k => LAW[k]); const T0 = performance.now(); if (!kept.has('law')) kept.set('law', [cast(2, true, poses)]); globalThis.TLAW = performance.now() - T0; const [set] = kept.get('law'), mats = material(set, poses.map(p => p.move)), m = figures(set, mats, list.length), d = new Float32Array(list.length * FLOATS), r = rng(5);
+  const names = Object.keys(LAW), poses = names.map(k => LAW[k]); if (!kept.has('law')) kept.set('law', [cast(2, true, poses)]); const [set] = kept.get('law'), mats = material(set, poses.map(p => p.move)), m = figures(set, mats, list.length), d = new Float32Array(list.length * FLOATS), r = rng(5);
   list.forEach((o, i) => { const police = !o.suit, woman = police && i % 3 === 2; d.set(describe({ ...o, size: police ? 0.97 + r() * 0.06 : 0.99, fem: woman ? 0.9 : 0, puff: police ? 0.15 + r() * 0.2 : 0.25, phase: r(), skin: SKINS[[1, 0, 4, 2, 5, 3][i % 6]], hair: HAIRS[[2, 4, 0, 3, 1, 5][i % 6]], top: police ? '#4a6496' : o.suit, low: police ? '#26304a' : o.suit, extra: police ? '#10141f' : '#16171b', has: police ? ['peaked', 'hair', 'vest', 'belt', ...(woman ? ['bun'] : [])] : ['helmet', 'gloves', 'collar'], pattern: police ? 6 : 5 }, names.indexOf(o.pose)), i * FLOATS); });
   m.userData.show(d, list.map((_, i) => i)); m.castShadow = true; return m;
 }
