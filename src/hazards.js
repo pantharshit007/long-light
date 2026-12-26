@@ -208,6 +208,7 @@ export class Hazards {
       if (hit) {
         p.gone = 12;
         const severity = clamp((Math.abs(hit.v) - 30) / 65);
+        hit.endDrift(false);
         hit.v *= 0.84;
         hit.events.push(['smash', i]);
         hit.recordImpact(severity, 'Barrel');

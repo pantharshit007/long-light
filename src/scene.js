@@ -23,16 +23,21 @@ export class Film {
   constructor(first = 0) { this.n = first - 1; this.shot = null; }
   cut(world, car) {
     const k = ++this.n % 4, sd = this.n % 2 ? 1 : -1, s = this.shot = { k, sd, t: 0, len: [6.5, 7, 6, 7][k], check: 0 };
+    if (world.track.gallery[Math.round(car.f) % world.track.N]) { s.k = 0; return s; }
     if (k === 1 || k === 3) { // a fixed camera on the verge that pans with the car
       if (car.route) { s.k = 0; return s; } const t = world.track;
       for (const ahead of [85, 62, 45]) for (const side of [sd, -sd]) { const p = t.pos(car.f + ahead / t.ds, side * (t.edge - 0.8), {}), c = V().set(p.px, p.py + (k === 1 ? 1.5 : 5.2), p.pz); if (clearView(c, car.x, car.y + 0.8, car.z, world.terrain, t.edge)) { s.p = c; return s; } }
       s.k = 2;
     }
-    if (s.k === 2 && world.track.gallery[Math.round(car.f) % world.track.N]) s.k = 0; return s;
+    return s;
   }
   /** Writes the camera position and target, and returns the field of view. */
   frame(world, car, dt, cp, ct) {
     let s = this.shot, jump = false; if (s) { s.t += dt; if (s.p && (s.check -= dt) < 0) { s.check = 0.2; const gone = s.p.distanceTo(at.set(car.x, car.y, car.z)); if ((gone > 150 && s.t > 2) || !clearView(s.p, car.x, car.y + 0.8, car.z, world.terrain, world.track.edge)) s.t = 99; } }
+    // A shot can start in the open and reach a covered section mid-take.
+    if (s && s.k !== 0 && world.track.gallery[Math.round(car.f) % world.track.N]) {
+      s.k = 0; s.p = null; s.t = 0; jump = true;
+    }
     if (!s || s.t > s.len) { s = this.cut(world, car); jump = true; }
     const a = car.yaw, fx = Math.sin(a), fz = Math.cos(a); ct.set(car.x, car.y + 0.75, car.z); let fov = 48;
     if (s.p) { cp.copy(s.p); fov = clamp(1050 / Math.max(14, cp.distanceTo(ct)), 15, 56); }
