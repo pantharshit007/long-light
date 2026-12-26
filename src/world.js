@@ -12,6 +12,8 @@ import { Hazards } from './hazards.js';
 import { HazardView } from './hazard-view.js';
 import { Pickups } from './pickups.js';
 import { reflective, REFLECTS } from './mirror.js';
+import { Headlights, lightsOff } from './headlights.js';
+import { reflectors } from './reflectors.js';
 
 const breathe = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => setTimeout(r, 0); c.port2.postMessage(0); });
 export async function buildWorld(renderer, course, quality, tell = () => {}) {
@@ -23,19 +25,22 @@ export async function buildWorld(renderer, course, quality, tell = () => {}) {
   await say(0.58, 'Laying the road'); g.add(w.road = buildRoad(visual, track, terrain)); w.mirrored.push(...w.road.children.filter(o => o.material !== w.road.userData.roadMat));
   if (track.routes.length) { const v = routeView(track, terrain); g.add(v); w.mirrored.push(v); }
   if (track.trails.length) { const v = trailView(visual, track); g.add(v); w.mirrored.push(v); }
-  await say(0.7, 'Planting trees'); const flora = buildFlora(visual, track, terrain, quality); g.add(flora); w.mirrored.push(...flora.children.filter(o => !o.userData.grass));
-  await say(0.84, 'Opening the villages'); const lm = buildLandmarks(visual, track, terrain); g.add(lm.group); w.mirrored.push(lm.group);
+  terrain.clear = []; await say(0.7, 'Opening the villages'); const lm = buildLandmarks(visual, track, terrain); g.add(lm.group); w.mirrored.push(lm.group);
+  await say(0.84, 'Planting trees'); const flora = buildFlora(visual, track, terrain, quality); g.add(flora); w.mirrored.push(...flora.children.filter(o => !o.userData.grass)); // after the buildings, which keep some ground clear
   if (course.water != null) g.add(makeWater(course.water, terrain.heightTex, U.uBakeP.value));
   w.hazards = new Hazards(track);
   w.hazardView = new HazardView(w.hazards);
   g.add(w.hazardView.group); w.mirrored.push(w.hazardView.group);
   w.pickups = new Pickups(course, track); g.add(w.pickups.group); w.mirrored.push(...w.pickups.group.children); g.add(makeSky()); g.add(w.weather = makeWeather(course.weather.type, Math.round(course.weather.count * (quality.weather)))); w.skids = new Skids(course.id === 'night' ? '#5b7690' : '#120f10'); g.add(w.skids.mesh);
   const sun = w.sun = new THREE.DirectionalLight(course.sun.color, course.sun.power); sun.castShadow = true; const sh = sun.shadow; Object.assign(sh.camera, { near: 1, far: 420 }); sh.bias = -0.0006; sh.normalBias = 0.06; g.add(sun, sun.target);
-  g.add(new THREE.HemisphereLight(course.hemi[0], course.hemi[1], course.hemi[2]));
+  g.add(w.hemi = new THREE.HemisphereLight(course.hemi[0], course.hemi[1], course.hemi[2]));
+  /* With no moon the headlights are the main light, so they get the shadows instead. */
+  lightsOff(); if (course.dark) { sun.castShadow = false; w.beam = new Headlights(g, quality); const m = reflectors(track, terrain); g.add(m); w.mirrored.push(m); } w.caster = w.beam ? w.beam.light : sun;
   if (course.lamps) { w.lamp = new THREE.PointLight('#ffa95a', 0, 26, 1.6); w.head = new THREE.SpotLight('#ffe6bf', 170, 95, 0.46, 0.75, 1.5); w.head.castShadow = false; g.add(w.lamp, w.head, w.head.target); }
   await say(0.92, 'Polishing the cars'); const aurora = U.uAurora.value ? new Aurora(renderer) : null, pm = new THREE.PMREMGenerator(renderer), es = envScene(course.hemi[1]); w.env = pm.fromScene(es, 0.01, 0.1, 100); pm.dispose(); es.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
   let texel; const R = new THREE.Vector3(), Up = new THREE.Vector3(), c = new THREE.Vector3(), D = U.uSunDir.value; R.crossVectors(new THREE.Vector3(0, 1, 0), D).normalize(); Up.crossVectors(D, R);
   w.shade = q => { // also runs when the Picture setting changes
+    w.beam?.shade(q);
     if (sh.map && sh.mapSize.x !== q.shadow) { sh.dispose(); sh.map = null; } sh.mapSize.setScalar(q.shadow); sh.radius = q.soft || 2.2; const s = w.span = q.span; Object.assign(sh.camera, { left: -s, right: s, top: s, bottom: -s }); sh.camera.updateProjectionMatrix(); texel = 2 * s / q.shadow;
   }; w.shade(quality);
   U.uWet.value = course.day?.sky === 'rain' ? 1 : 0; U.uThaw.value = 1; U.uMist.value = (course.mist ?? { dawn: 0.011, noon: 0.0035, dusk: 0.0075, night: 0.005 }[visual.id]) * ({ rain: 1.4, frost: 1.4, sand: 2.2 }[course.day?.sky] || 1);
@@ -44,6 +49,6 @@ export async function buildWorld(renderer, course, quality, tell = () => {}) {
   w.update = (time, focus, camVel) => { // snap the shadow frustum to whole texels so edges do not crawl
     aurora?.update(); lm.update(time); w.weather.userData.cv.copy(camVel); const a = Math.round(focus.dot(R) / texel) * texel, b = Math.round(focus.dot(Up) / texel) * texel, d = focus.dot(D); c.copy(R).multiplyScalar(a).addScaledVector(Up, b).addScaledVector(D, d); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(D, 200);
   };
-  w.dispose = () => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) for (const x of Array.isArray(m) ? m : [m]) { for (const k of ['map', 'emissiveMap']) x[k]?.dispose?.(); x.dispose(); } if (o.isInstancedMesh) o.dispose(); if (o.isLight) o.dispose?.(); }); w.road.userData.info.dispose(); terrain.bakeTex.dispose(); terrain.heightTex.dispose(); w.env.dispose(); aurora?.dispose(); };
+  w.dispose = () => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) for (const x of Array.isArray(m) ? m : [m]) { for (const k of ['map', 'emissiveMap']) x[k]?.dispose?.(); x.dispose(); } if (o.isInstancedMesh) o.dispose(); if (o.isLight) o.dispose?.(); }); w.road.userData.info.dispose(); terrain.bakeTex.dispose(); terrain.heightTex.dispose(); w.env.dispose(); aurora?.dispose(); w.beam?.dispose(); };
   return w;
 }

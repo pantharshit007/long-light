@@ -262,7 +262,7 @@ export class Lan {
     g.live = m.time >= 0;
     g.phase = g.live ? 'race' : 'count';
     const u = clamp((now - this.arrived) / 1000 / Math.max(1 / 60, m.time - this.prev.time));
-    g.raceT = Math.max(0, lerp(this.prev.time, m.time, u)); g.world.track.surface.age(g.raceT);
+    g.raceT = Math.max(0, lerp(this.prev.time, m.time, u)); g.world.track.surface.age(g.raceT); g.world.hazards.time = lerp(this.prev.time, m.time, u); // the host swings the logs by the same clock
     const list = g.world.pickups.list;
     m.broken.forEach((gone, i) => g.world.hazards.items[i].gone = +gone);
     m.gone.forEach((v, i) => list[i].gone = v);

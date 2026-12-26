@@ -20,6 +20,7 @@ const HEAT_TIME = 26, LOST = 230, COP_FRAIL = 3, SPREAD = 13;
 export const CRIMES = {
   dawn: 'taking the shrine bell for a joyride', noon: 'robbing the Redwall gold train', dusk: 'driving off in the mayor’s car',
   night: 'emptying the Vetr Pass vault', sol: 'racing across the salt flats', haku: 'stealing the ferry’s brass horn', keys: 'leaving the casino with all the chips',
+  jungle: 'driving off with the jade jaguar', dark: 'cutting the power to the whole valley',
 };
 const MASS = { kite: 0.9, corso: 1, falco: 0.92, bruto: 1.3 }; // how hard each of your cars rams
 const spot = {};
@@ -52,7 +53,7 @@ export class Cop extends Driver {
     if (c.v < v) { I.throttle = 1; if (I.brake < 0.5) I.brake = 0; } else { I.throttle = 0; I.brake = c.v > 1 ? clamp((c.v - v) / 9) : 0; }
   }
   aimAt(c, lat) {
-    const t = c.road; t.sample(c.f + (4 + Math.max(0, c.v) * 0.32) / t.ds, spot); lat = clamp(c.track.traffic ? c.track.traffic.clear(c, lat) : lat, -t.edge + 1.3, t.edge - 1.3);
+    const t = c.road; t.sample(c.f + (4 + Math.max(0, c.v) * 0.32) / t.ds, spot); if (c.track.hazards) lat = c.track.hazards.clear(c, lat); lat = clamp(c.track.traffic ? c.track.traffic.clear(c, lat) : lat, -t.edge + 1.3, t.edge - 1.3);
     this.point(c, spot.x + spot.rx * lat, spot.z + spot.rz * lat);
   }
   point(c, x, z) { c.input.steer = clamp(-wrapPi(Math.atan2(x - c.x, z - c.z) - c.dir) * 5, -1, 1); }

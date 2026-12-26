@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { beams } from './headlights.js';
 import { clamp, lerp, smooth, TAU, box, cyl, merge, paint, canvasTex } from './util.js';
 import { atmos, U } from './atmos.js';
 
@@ -231,7 +232,7 @@ const GLASS_CRACK = `if (uWear > .2) { vec2 p = vO.xy - vec2((fract(uSeed*5.) - 
 export class CarView extends THREE.Group {
   constructor(spec, livery, night) {
     super(); this.spec = spec; const b = this.body = buildBody(spec), c = livery.c.map(x => new THREE.Color(x)), [d0, d1] = spec.door; this.shell = new THREE.Group(); this.add(this.shell);
-    const D = b.dims; this.uniforms = { uC1: { value: c[0] }, uC2: { value: c[1] }, uC3: { value: c[2] }, uPat: { value: livery.pat }, tNum: { value: numberTexture(livery.num) }, uDoor: { value: new THREE.Vector4(d0, d1, D.belt - 0.04, spec.sill + 0.13) }, uLook: { value: spec.look }, uDim: { value: new THREE.Vector4(...D.dim) }, uFace: { value: new THREE.Vector4(...D.face) }, uPl: { value: new THREE.Vector4(...D.plan) }, uHead: { value: new THREE.Color('#fff0d8').multiplyScalar(night ? 9 : 3.4) }, uTail: { value: new THREE.Color(1, 0.05, 0.03) }, uWear: { value: 0 }, uSeed: { value: Math.random() }, uRoof: { value: spec.roofY } }; this.wear = 0; this.fallen = PARTS.map(() => 0);
+    const D = b.dims; this.uniforms = { uC1: { value: c[0] }, uC2: { value: c[1] }, uC3: { value: c[2] }, uPat: { value: livery.pat }, tNum: { value: numberTexture(livery.num) }, uDoor: { value: new THREE.Vector4(d0, d1, D.belt - 0.04, spec.sill + 0.13) }, uLook: { value: spec.look }, uDim: { value: new THREE.Vector4(...D.dim) }, uFace: { value: new THREE.Vector4(...D.face) }, uPl: { value: new THREE.Vector4(...D.plan) }, uHead: { value: new THREE.Color('#fff0d8').multiplyScalar(night ? 9 : 3.4) }, uTail: { value: new THREE.Color(1, 0.05, 0.03) }, uWear: { value: 0 }, uSeed: { value: Math.random() }, uRoof: { value: spec.roofY } }; this.deadSide = this.uniforms.uSeed.value * 7 % 1 > 0.5 ? 1 : -1; this.wear = 0; this.fallen = PARTS.map(() => 0);
     const paintMat = this.paintMat = atmos(new THREE.MeshPhysicalMaterial({ roughness: 0.36, metalness: 0.32, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.7 }), {
       key: 'paint', uniforms: this.uniforms, vPars: 'varying vec3 vO; varying vec3 vON; uniform float uWear, uSeed; uniform vec4 uDim, uPl, uFace;', vMain: PAINT_VERT, fPars: PAINT_PARS, fColor: PAINT_COLOR,
       fRough: 'float gloss = smoothstep(uDim.w + .05, uDim.w + .15, vO.y); roughnessFactor = mix(.9, mix(mix(roughnessFactor, .55, blk), .7 - .25*bare, rough), gloss);', fLights: 'material.clearcoat *= gloss*(1. - rough);',
@@ -252,6 +253,7 @@ export class CarView extends THREE.Group {
     const bl = this.blob = new THREE.Mesh(new THREE.PlaneGeometry(spec.hw * 2 + 0.9, spec.L + 1).rotateX(-Math.PI / 2), groundShadow()); bl.position.y = 0.035; this.add(bl);
     if (night) {
       beamMat ||= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }', fragmentShader: 'varying vec2 v; void main(){ float z = v.y, w = mix(.16, 1., z), x = (v.x*2. - 1.)/w; float a = exp(-x*x*3.4)*smoothstep(0., .10, z)*pow(1. - z, 1.7)*smoothstep(1., .9, abs(v.x*2. - 1.)); gl_FragColor = vec4(vec3(1., .88, .66)*a*.2, 0.); }' });
+      if (night === 'dark') this.add(this.cones = beams(spec));
       const bm = this.beam = new THREE.Mesh(new THREE.PlaneGeometry(13, 30, 1, 1).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(0, 0.16, spec.L / 2 + 15), beamMat); this.add(bm);
     }
   }

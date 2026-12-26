@@ -7,8 +7,8 @@ import { SUNS, sunCount } from './day.js';
 const $ = s => document.querySelector(s), el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const x in a) x in e && x !== 'style' ? (e[x] = a[x]) : e.setAttribute(x, a[x]); e.append(...k); return e; };
 import { PACE, BLOCK } from './physics.js';
 /** Low and high ground on the map, and how far past the road it reaches, in metres. */
-const LAND = { dawn: [[74, 92, 58], [142, 134, 124]], noon: [[150, 92, 56], [196, 130, 86]], dusk: [[122, 112, 62], [176, 150, 108]], night: [[96, 116, 138], [176, 192, 212]] }, EDGE = 190;
-/* The seven roads stand side by side in the order of the day, and a smooth line through them shows how high the sun is. */
+const LAND = { dawn: [[74, 92, 58], [142, 134, 124]], noon: [[150, 92, 56], [196, 130, 86]], dusk: [[122, 112, 62], [176, 150, 108]], night: [[96, 116, 138], [176, 192, 212]], jungle: [[34, 74, 40], [118, 146, 84]], dark: [[30, 32, 38], [66, 68, 74]] }, EDGE = 190;
+/* The roads stand side by side in the order of the day, and a smooth line through them shows how high the sun is. */
 const ROADS = [...ALL_COURSES].sort((a, b) => a.time - b.time), high = h => 0.5 - 0.44 * Math.cos((h - 12.6) / 24 * Math.PI * 2), slot = time => (ROADS.findIndex(c => c.time === time) + 0.5) / ROADS.length;
 const DAY = [2, ...ROADS.map(c => c.time), 26.5].map(high), dayY = x => { const f = clamp(x * ROADS.length + 0.5, 0, DAY.length - 1.001), i = Math.floor(f), u = f - i, at = k => DAY[clamp(k, 0, DAY.length - 1)], [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; return b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a))); };
 
@@ -31,16 +31,16 @@ export class UI {
     $('#kStats').append(...['Top speed', 'Launch', 'Grip', 'Drift'].flatMap(n => [el('dt', { textContent: n }), el('dd', {}, el('i'))]));
   }
   show(name) { this.screen = name; $('#finale').classList.remove('on'); document.body.dataset.screen = name; stage.sync(); if (name !== 'none') this.hud(false); document.activeElement?.blur?.(); this.mark(null); if (name !== 'none') $('#' + name).scrollTop = 0; }
-  theme(c) { const r = document.documentElement.style; r.setProperty('--accent', c.accent); r.setProperty('--ink', c.ink); r.setProperty('--skew', { dawn: 52, noon: 14, dusk: -56, night: -34 }[c.base || c.id] + 'deg'); }
+  theme(c) { const r = document.documentElement.style; r.setProperty('--accent', c.accent); r.setProperty('--ink', c.ink); r.setProperty('--skew', { dawn: 52, noon: 14, dusk: -56, night: -34, jungle: 32, dark: -18 }[c.base || c.id] + 'deg'); }
   /* ---- one-dimensional focus with a spatial feel, shared by keyboard and gamepad ---- */
   items() { const s = $('#' + this.screen); return s ? [...s.querySelectorAll('button, input')].filter(b => b.offsetParent !== null && !b.disabled && !b.classList.contains('locked')) : []; }
   mark(b) { document.querySelectorAll('.sel').forEach(x => x.classList.remove('sel')); if (b) { b.classList.add('sel'); b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } }
   nav(dir) {
-    const L = this.items(); if (!L.length) return; const cur = L.find(b => b === document.activeElement || b.classList.contains('sel')); if (!cur) { this.mark(L.find(b => !b.classList.contains('back')) || L[0]); this.audio.move(); return; }
+    const L = this.items(); if (!L.length) return; const cur = L.find(b => b === document.activeElement || b.classList.contains('sel')); if (!cur) { this.mark(L.find(b => !b.matches('.back, #closeBtn')) || L[0]); this.audio.move(); return; }
     if (cur.type === 'range' && (dir === 'left' || dir === 'right')) { dir === 'left' ? cur.stepDown() : cur.stepUp(); cur.dispatchEvent(new Event('input')); return; }
     const mid = b => { const r = b.getBoundingClientRect(); return stage.at(r.left + r.width / 2, r.top + r.height / 2); }, [cx, cy] = mid(cur); let best = null, bs = 1e9; for (const b of L) { if (b === cur) continue; const [x, y] = mid(b), dx = x - cx, dy = y - cy, [a, o] = { left: [-dx, dy], right: [dx, dy], up: [-dy, dx], down: [dy, dx] }[dir]; if (a < 6) continue; const s = a + Math.abs(o) * 2.2; if (s < bs) { bs = s; best = b; } } if (best) { this.mark(best); this.audio.move(); }
   }
-  press() { const c = document.activeElement?.closest?.('button') || $('.sel'); if (c) c.click(); else { const L = this.items().filter(b => !b.classList.contains('back')); this.mark(this.screen === 'course' || this.screen === 'car' ? $(`#${this.screen} .go`) : L[0]); } }
+  press() { const c = document.activeElement?.closest?.('button') || $('.sel'); if (c) c.click(); else { const L = this.items().filter(b => !b.matches('.back, #closeBtn')); this.mark(this.screen === 'course' || this.screen === 'car' ? $(`#${this.screen} .go`) : L[0]); } }
   /* ---- menus ---- */
   title(course, best) {
     $('#tPlace').textContent = course.name;
@@ -89,9 +89,21 @@ export class UI {
     this.glide = { from, to, a: s.animate(path, { duration: still ? 0 : 300 + 260 * Math.abs(to - from), easing: 'cubic-bezier(.77, 0, .175, 1)' }) };
   }
   car(i, p, sk, trial, locked, chase) { $('#kSkill span').textContent = chase ? 'Police' : 'Rivals'; const c = CARS[i]; $('#kName').textContent = c.name; $('#kKind').textContent = c.kind; $('#kBlurb').textContent = c.blurb; Object.values(c.stats).forEach((v, k) => { $('#kStats').querySelectorAll('i')[k].style.transform = `scaleX(${v})`; }); this.cars.forEach((b, k) => b.setAttribute('aria-pressed', k === i)); this.paints.forEach((b, k) => { const no = locked(k), l = LIVERIES[k]; b.setAttribute('aria-pressed', k === p); b.classList.toggle('shut', no); b.title = no ? `${l.name}, ${l.suns} suns` : l.name; b.setAttribute('aria-label', b.title); }); this.skills.forEach((b, k) => b.setAttribute('aria-pressed', k === sk)); $('#kSkill').style.display = trial ? 'none' : ''; $('#car .go').textContent = trial ? 'Start time trial' : chase ? 'Start chase' : 'Start race'; }
-  settings(S, change) {
-    const f = $('#fields'); f.textContent = ''; const seg = (name, key, opts) => { const row = el('div', { className: 'row' }), bs = opts.map(([v, n]) => { const b = el('button', { type: 'button', textContent: n }); b.setAttribute('aria-pressed', S[key] === v); b.onclick = () => { change(key, v); bs.forEach(x => x.setAttribute('aria-pressed', x === b)); }; return b; }); row.append(...bs); f.append(el('div', { className: 'f' }, name, row)); };
-    const rng = (name, key) => { const r = el('input', { type: 'range', min: 0, max: 1, step: 0.05 }); r.value = S[key]; r.oninput = () => change(key, +r.value); r.onpointermove = e => { if (!stage.turned || !e.buttons) return; const b = r.getBoundingClientRect(); r.value = (e.clientY - b.top) / b.height; r.oninput(); }; /* browsers only follow sideways drags, and a turned slider runs down the screen */ f.append(el('label', {}, name, r)); }; if (stage.touch) { const show = () => { feel.style.display = S.steer === 'arrows' ? 'none' : ''; }, was = change; change = (k, v) => { was(k, v); if (k === 'steer') show(); }; seg('Steer with', 'steer', [['wheel', 'Wheel'], ['arrows', 'Arrows']]); rng('Wheel sensitivity', 'sense'); const feel = f.lastChild; show(); } rng('Music', 'music'); rng('Car and effects', 'sfx'); seg('Driver voices', 'voices', [[true, 'On'], [false, 'Off']]); if (stage.canFill) seg('Full screen', 'full', [[true, 'On'], [false, 'Off']]); seg('Picture', 'quality', [['auto', 'Auto'], ['high', 'High'], ['low', 'Low']]); seg('Speed in', 'units', [['kmh', 'km/h'], ['mph', 'mph']]); seg('Oncoming traffic', 'traffic', [[0, 'Off'], [1, 'Light'], [2, 'Busy']]); seg('Steering help', 'help', [[true, 'On'], [false, 'Off']]); seg('Camera shake', 'shake', [[true, 'On'], [false, 'Off']]);
+  /** `level` is the traffic this lap has had so far, -1 if it has already changed, or null if there is no lap to spoil. */
+  settings(S, level, change) {
+    const f = $('#fields'); f.textContent = '';
+    const seg = (name, key, opts, hint, then) => {
+      const row = el('div', { className: 'row' }), say = hint && el('small', { textContent: hint }); if (say) say.setAttribute('role', 'status');
+      const bs = opts.map(([v, n]) => { const b = el('button', { type: 'button', textContent: n }); b.setAttribute('aria-pressed', S[key] === v); b.onclick = () => { change(key, v); bs.forEach(x => x.setAttribute('aria-pressed', x === b)); then?.(v, say); }; return b; });
+      row.append(...bs); f.append(el('div', { className: 'f' }, name, row, ...(say ? [say] : [])));
+    };
+    const rng = (name, key) => { const r = el('input', { type: 'range', min: 0, max: 1, step: 0.05 }); r.value = S[key]; r.oninput = () => change(key, +r.value); r.onpointermove = e => { if (!stage.turned || !e.buttons) return; const b = r.getBoundingClientRect(); r.value = (e.clientY - b.top) / b.height; r.oninput(); }; /* browsers only follow sideways drags, and a turned slider runs down the screen */ f.append(el('label', {}, name, r)); return f.lastChild; };
+    const onOff = [[true, 'On'], [false, 'Off']], note = v => level == null || v === level ? 'Cars coming the other way' : 'This lap won\u2019t count as a best lap, because traffic changed';
+    if (stage.touch) { let feel; const show = v => { feel.style.display = v === 'arrows' ? 'none' : ''; }; seg('Steer with', 'steer', [['wheel', 'Wheel'], ['arrows', 'Arrows']], '', show); feel = rng('Wheel sensitivity', 'sense'); show(S.steer); }
+    seg('Cornering help', 'help', onOff, 'Leans the car into bends and away from walls');
+    seg('Oncoming traffic', 'traffic', [[0, 'Off'], [1, 'Light'], [2, 'Busy']], note(S.traffic), (v, say) => { say.textContent = note(v); });
+    rng('Music', 'music'); rng('Car and effects', 'sfx'); seg('Driver voices', 'voices', onOff); if (stage.canFill) seg('Full screen', 'full', onOff);
+    seg('Picture', 'quality', [['auto', 'Auto'], ['high', 'High'], ['low', 'Low']]); seg('Speed in', 'units', [['kmh', 'km/h'], ['mph', 'mph']]); seg('Camera shake', 'shake', onOff);
   }
   results(title, sub, rows, next, again, deal, suns, note, scene) { $('#results').className = 'screen veil' + (scene ? ' scene ' + scene : ''); $('#rSuns').hidden = !suns && !note; this.suns($('#rSuns div'), suns || {}); $('#rSuns p').textContent = note || ''; $('#rDeal').style.display = again && deal ? '' : 'none'; $('#rNext').classList.toggle('lead', !again); $('#rTitle').textContent = title; $('#rSub').textContent = sub; const t = $('#rTable'); t.textContent = ''; for (const r of rows) t.append(el('tr', { className: r.me ? 'me' : '' }, ...r.cells.map(x => el('td', { textContent: x })))); $('#rNext').textContent = next || ''; $('#rNext').style.display = next ? '' : 'none'; $('#rAgain').style.display = again ? '' : 'none'; }
   /** Which page of the guide shows in Settings. */
