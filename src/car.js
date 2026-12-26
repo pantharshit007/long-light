@@ -118,6 +118,8 @@ const SHINE = SKY + `
   vec3 shine(vec3 r, vec3 p, float soft){
     vec2 a = normalize(r.xz + vec2(1e-4, 0.)); float w = fwidth(r.y) + .012 + soft, land = .035 + .16*max(textureLod(tNoise, (p.xz + a*46.)*.0045, 0.).r - .28, 0.), day = max(uSunDir.y, 0.);
     vec3 sky = skyMap(normalize(vec3(r.x, max(r.y, .004), r.z))), far = uHorizon*.13 + uMid*.07, road = (uHorizon*.30 + uMid*.18 + uSunCol*day*.16)*vec3(.20, .19, .185);
+    if (uDark > .5) { // on the road without a moon, what paint mirrors is the pool of light ahead and the red one behind
+      float on = dot(a, normalize(uBeamD.xz + vec2(0., 1e-5))); vec3 pool = vec3(1., .92, .78)*uBeamP.w*.42*pow(max(on, 0.), 5.)*exp(-abs(r.y + .03)*7.) + vec3(1., .06, .03)*.05*max(-on, 0.)*smoothstep(.1, -.5, r.y); road += pool; far += pool; sky += pool; }
     return mix(mix(road, far, smoothstep(-.10, .0, r.y)), sky, smoothstep(land - w, land + w, r.y)); }
   vec3 mirrorOf(vec3 n, out float f){ vec3 e = normalize(vViewPosition); float c = clamp(dot(n, e), 0., 1.); f = 1. - c; f *= f*f*f*f; return inverseTransformDirection(reflect(-e, n), viewMatrix); }`;
 const CAR = 'uniform float uWear, uSeed, uDead, uRoof, uSeat; uniform vec2 uRake; uniform vec4 uDim, uCab; uniform vec3 uHead, uTail, uStop, uHelm;';
@@ -151,7 +153,8 @@ export class CarView extends THREE.Group {
     this.deadSide = this.uniforms.uDead.value = seed * 7 % 1 > 0.5 ? 1 : -1; this.wear = 0; this.fallen = PARTS.map(() => 0);
     this.paintMat = atmos(new THREE.MeshPhysicalMaterial({ roughness: 0.34, metalness: 0.42, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.45 }), {
       key: 'paint', uniforms: this.uniforms, vPars: VERT + CAR, vMain: PASS + DENTS, fPars: FRAG + CAR + SHINE + 'uniform sampler2D tLivery, tGap;', fColor: PAINT,
-      fRough: 'roughnessFactor = mix(roughnessFactor, .7 - .25*bare, rough);', fLights: 'material.clearcoat *= (1. - rough)*(1. - line)*smoothstep(.15, .5, vM.z);', fNormal: FLAKE + SOLID, fOut: SHADE + LACQUER,
+      fRough: 'roughnessFactor = mix(roughnessFactor, .7 - .25*bare, rough);', fLights: 'material.clearcoat *= (1. - rough)*(1. - line)*smoothstep(.15, .5, vM.z);', fNormal: FLAKE + SOLID, fOut: SHADE + 'if (uDark > .5) outgoingLight += diffuseColor.rgb*vec3(.030, .036, .048)*(.45 + .55*dot(normal, viewMatrix[1].xyz))*vM.z;' + LACQUER, // a breath of night sky, or the body is a hole in the picture
+     
     });
     this.glassMat = atmos(new THREE.MeshStandardMaterial({ color: '#000', roughness: 0.04, envMapIntensity: 0 }), { key: 'glass', uniforms: this.uniforms, vPars: VERT + 'varying vec3 vEye;', vMain: PASS + 'vEye = (cameraPosition - modelMatrix[3].xyz)*mat3(modelMatrix);', fPars: FRAG + CAR + SHINE + 'varying vec3 vEye;' + CABIN, fRough: LAMPS,
       fEmissive: `if (id > .5) totalEmissiveRadiance += lampCol; else { vec3 d = normalize(vO - vEye); totalEmissiveRadiance += cabin(vO, d, normalize(vWPos - cameraPosition), length(vViewPosition)*.0012); ${CRACK} }`, fOut: 'if (id > .5) outgoingLight = totalEmissiveRadiance; else { float f; vec3 r = mirrorOf(normal, f); outgoingLight = mix(outgoingLight, shine(r, vWPos, 0.)*mix(.3, 1., bk.y), .10 + .90*f); }' });

@@ -14,7 +14,9 @@ const LOOK = {
 };
 export const LAMP_GAP = 64;
 /** Signs that only shine when your headlights are on them. */
-export const RETRO = 'totalEmissiveRadiance *= .015 + 2.6*beamAt(vWPos);';
+export const RETRO = 'totalEmissiveRadiance *= .015 + 1.15*min(beamAt(vWPos), 1.);';
+// and its print hardly answers the lamps in any other way, or the whole board burns out white
+export const MATTE = 'material.diffuseColor *= .1; material.specularColor = vec3(.001); material.roughness = 1.;';
 
 /** Sweep a cross-section [[lateral, height], ...] along part of the track. */
 export function sweep(t, from, count, section, opts = {}) {
@@ -184,7 +186,7 @@ export function buildRoad(course, t, terrain) {
         c.fill(); c.stroke();
       }
     });
-    const sm = atmos(new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#fff', emissiveIntensity: course.beams ? 0.95 : 1.45, roughness: 0.6 }), { key: 'chev' + !!course.dark, fEmissive: course.dark ? RETRO : '' });
+    const sm = atmos(new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#fff', emissiveIntensity: course.beams ? 0.95 : 1.45, roughness: 0.6 }), { key: 'chev' + !!course.dark, fEmissive: course.dark ? RETRO : '', fLights: course.dark ? MATTE : '' });
     group.add(...instanced(new THREE.BoxGeometry(3.2, 1.6, 0.1), sm, list));
     group.add(...instanced(merge([-1, 1].map(side => box(0.12, 2.1, 0.12, '#3b4250', side, -1.66, -0.12))), solid, list));
   }
