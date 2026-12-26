@@ -62,13 +62,13 @@ const curve = (a, b, bend, r0, r1, n) => Array.from({ length: n + 1 }, (_, i) =>
 /** Leaves over a set of lobes [x, y, z, rx, ry]. Sprays grow from points on the lobes' outer side, darker towards the inside and
     underneath. Returns where they grow, so branches can lead there. */
 function crown(m, r, level, lobes, o) {
-  const dark = o.dark ?? 0.34, lo = Math.min(...lobes.map(b => b[1] - b[4])), hi = Math.max(...lobes.map(b => b[1] + b[4])), mid = [0, 1, 2].map(k => lobes.reduce((s, b) => s + b[k], 0) / lobes.length), tints = o.tints.map(t => mul(rgb(t), o.gain ?? 2.1));
+  const dark = o.dark ?? 0.34, lo = Math.min(...lobes.map(b => b[1] - b[4])), hi = Math.max(...lobes.map(b => b[1] + b[4])), mid = [0, 1, 2].map(k => lobes.reduce((s, b) => s + b[k], 0) / lobes.length), tints = o.tints.map(t => mul(rgb(t), o.gain ?? (o.cell === 'jungle' ? 1.45 : 1.8)));
   const area = lobes.map(b => b[3] * (b[3] + b[4])), all = area.reduce((a, b) => a + b, 0), nodes = [];
   const inside = p => { let k = 0; for (const b of lobes) k = Math.max(k, 1 - Math.hypot((p[0] - b[0]) / b[3], (p[1] - b[1]) / b[4], (p[2] - b[2]) / b[3])); return k; };
   lobes.forEach((b, i) => { const n = Math.max(2, Math.round(o.nodes * area[i] / all)); for (let k = 0; k < n; k++) { let d, p, best = -1; for (let j = 0; j < 5; j++) { // the most open of a few tries
     const e = ball(r); if (e[1] < (o.under ?? -0.55)) e[1] = -e[1]; const q = 0.62 + 0.3 * r(), at = [b[0] + e[0] * b[3] * q, b[1] + e[1] * b[4] * q, b[2] + e[2] * b[3] * q]; let near = 9; for (const a of nodes) near = Math.min(near, Math.hypot(...sub(a.p, at))); near -= inside(at) * 2.2; if (near > best || !d) { best = near; d = e; p = at; } }
     nodes.push({ p, d: norm(add(d, norm(sub(p, mid)), 0.5)), b, tone: r(), leaf: r(), seed: (r() * 1e9) | 0 }); } });
-  const each = level === 2 ? o.each ?? 6 : 1, grow = level === 2 ? 1 : level === 1 ? o.grow ?? 1.75 : 2.6, step = level ? 1 : o.skip ?? 3;
+  const each = level === 2 ? o.each ?? 6 : 1, grow = level === 2 ? 1 : level === 1 ? o.grow ?? 1.75 : 3, step = level ? 1 : o.skip ?? 4;
   nodes.forEach((q, i) => {
     if (i % step) return; const a = rng(q.seed), base = mix(tints[0], tints[1], clamp(q.tone)), c0 = q.leaf < (o.odd ?? 0) ? tints[2] : base;
     for (let k = 0; k < each; k++) {
@@ -84,7 +84,7 @@ function crown(m, r, level, lobes, o) {
 function limbs(m, level, from, lobes, nodes, o) {
   const tint = rgb(o.tint), seg = level === 2 ? 6 : 3;
   lobes.forEach((b, i) => {
-    const start = from[i % from.length], to = [b[0], b[1] - b[4] * 0.25, b[2]], L = Math.hypot(...sub(to, start)); if (L < 0.4) return;
+    if (!level && i % 3) return; const start = from[i % from.length], to = [b[0], b[1] - b[4] * 0.25, b[2]], L = Math.hypot(...sub(to, start)); if (L < 0.4) return;
     m.wood(curve(start, to, [0, -L * (o.sag ?? 0.08), 0], Math.min(o.r, start[3] * 0.8), o.r * 0.32, level === 2 ? 3 : 2), o.bark, tint, seg);
     if (level === 2) for (const q of nodes.filter((n, k) => n.b === b && k % (o.twigs ?? 2) === 0)) m.wood(curve(to, q.p, [0, 0, 0], o.r * 0.3, o.r * 0.1, 1), o.bark, tint, 3);
   });
@@ -124,7 +124,7 @@ export const TREES = {
   },
   pine(m, r, level) { // umbrella pine
     const H = 7.6 + r() * 1.8, t = stem(r, H, 0.34, 0.2, 1.3, 7), top = at(t, 1), lobes = ring(r, 8, 2.7, H + 0.7, 1.4, 0.56, 0.16).concat(ring(r, 5, 1.15, H + 1.25, 1.6, 0.6)).map(b => [b[0] + top[0], b[1], b[2] + top[2], b[3], b[4]]);
-    trunk(m, level, t, { bark: BARK.brown, tint: '#94705c', tile: 0.1 }); const n = crown(m, r, level, lobes, { nodes: 156, each: 5, size: 0.98, cell: 'pine', tints: ['#a9b48a', '#e4e2a8', '#d8c890'], odd: 0.08, dark: 0.3, under: -0.3, lift: 0.75, loose: 0.8 }); limbs(m, level, [at(t, 0.74), at(t, 0.84), at(t, 0.94)], lobes, n, { bark: BARK.brown, tint: '#84614f', r: 0.13, sag: 0.1 });
+    trunk(m, level, t, { bark: BARK.brown, tint: '#94705c', tile: 0.1 }); const n = crown(m, r, level, lobes, { nodes: 190, each: 5, size: 0.8, cell: 'pine', tints: ['#a9b48a', '#e4e2a8', '#d8c890'], odd: 0.08, dark: 0.3, under: -0.3, lift: 0.75, loose: 0.8 }); limbs(m, level, [at(t, 0.74), at(t, 0.84), at(t, 0.94)], lobes, n, { bark: BARK.brown, tint: '#84614f', r: 0.13, sag: 0.1 });
   },
   cypress(m, r, level) { // a flame: sprays all point up, around a dark heart
     const H = 9.5 + r() * 2.5, w = 0.95 + r() * 0.2, wide = t => w * Math.pow(Math.sin(Math.PI * (0.13 + 0.87 * t)), 0.8) * (1 + 0.1 * Math.sin(t * 19)), c = ['#a8ac7c', '#dedcae'].map(t => mul(rgb(t), 2.3)), core = rgb('#39431f'), N = level === 2 ? 760 : level ? 130 : 44, a0 = r() * TAU, k0 = r();
@@ -150,22 +150,22 @@ export const TREES = {
   },
   palm(m, r, level, o = {}) {
     const H = (o.h ?? 5.5) + r() * (o.more ?? 3.5), a0 = r() * TAU, L = 1 + r() * 1.6, X = Math.cos(a0) * L, Z = Math.sin(a0) * L, n = 9, t = Array.from({ length: n }, (_, i) => { const k = i / (n - 1), b = k * k; return [X * b, -0.6 + k * (H + 0.6), Z * b, lerp(0.17, 0.105, k) * (1 + 0.7 * Math.exp(-k * 12)) * (i % 2 ? 1.05 : 0.97)]; });
-    trunk(m, level, t, { bark: BARK.pale, tint: '#b8aa92', seg: 7, tile: 0.35 }); const N = level === 2 ? 25 : level ? 14 : 9, green = ['#b0b880', '#e6eaa8'].map(t => mul(rgb(t), 1.7)), dry = mul(rgb('#d0a878'), 1.5), top = [X, H, Z];
+    trunk(m, level, t, { bark: BARK.pale, tint: '#b8aa92', seg: 7, tile: 0.35 }); const N = level === 2 ? 25 : level ? 14 : 9, green = ['#b0b880', '#e6eaa8'].map(t => mul(rgb(t), 1.4)), dry = mul(rgb('#d0a878'), 1.5), top = [X, H, Z];
     for (let i = 0; i < N; i++) { const k = i / N, dead = k < 0.1, a = i * 2.399963 + r() * 0.3, len = (o.frond ?? 3.1) * (0.85 + r() * 0.3) * (dead ? 0.8 : 1), v = 0.75 + r() * 0.35, col = dead ? dry : mix(green[0], green[1], clamp(k + r() * 0.3)); m.blade(add(top, [0, 0.12 * k, 0]), a, len, dead ? -0.6 : lerp(0.05, 1.25, Math.pow(k, 1.2)), lerp(0.85, 0.72, k), len * (level === 2 ? 0.42 : 0.5), 0.55, 'frond', level === 2 ? 6 : level ? 3 : 2, (p, q) => mul(col, v * lerp(0.4, 1.05, smooth(0, 0.4, q))), { roll: (r() - 0.5) * 0.7 }); }
     if (o.nuts && level === 2) for (let i = 0; i < 6; i++) { const a = i * 1.05; m.core([X + Math.cos(a) * 0.2, H - 0.14, Z + Math.sin(a) * 0.2], 0.12, 0.15, 0.12, rgb('#7c8a3a'), 5); }
   },
   banana(m, r, level) {
-    const n = level === 2 ? 10 : level ? 7 : 5, H = 0.9 + r() * 0.7, c = ['#cdd2a0', '#f6f8c8'].map(t => mul(rgb(t), 1.25)); m.wood([[0, -0.4, 0, 0.13], [0, H * 0.6, 0, 0.11], [0.03, H, 0, 0.07]], BARK.pale, rgb('#a6b070'), level === 2 ? 7 : 3);
+    const n = level === 2 ? 10 : level ? 7 : 5, H = 0.9 + r() * 0.7, c = ['#cdd2a0', '#f6f8c8'].map(t => mul(rgb(t), 0.95)); m.wood([[0, -0.4, 0, 0.13], [0, H * 0.6, 0, 0.11], [0.03, H, 0, 0.07]], BARK.pale, rgb('#a6b070'), level === 2 ? 7 : 3);
     for (let i = 0; i < n; i++) { const k = i / n, len = 1.7 + r() * 0.9, v = 0.78 + r() * 0.32, col = mix(c[0], c[1], r()); m.blade([0, H * (0.72 + 0.3 * k), 0], i * 2.4 + r() * 0.5, len, lerp(0.55, 1.7, k), lerp(0.75, 1.15, k), len * 0.36, 0.32, 'banana', level === 2 ? 6 : 3, (p, q) => mul(col, v * lerp(0.45, 1.05, smooth(0, 0.5, q))), { roll: (r() - 0.5) * 0.9 }); }
   },
   fern(m, r, level) {
-    const tree = r() < 0.5, H = tree ? 1.9 + r() * 0.8 : 0.05, n = level === 2 ? 24 : level ? 12 : 7, c = ['#c4d0a0', '#f2f6c4'].map(t => mul(rgb(t), 1.9)); if (tree) m.wood([[0, -0.4, 0, 0.11], [0.05, H * 0.5, 0, 0.08], [0, H, 0, 0.07]], BARK.grey, rgb('#5a4636'), level === 2 ? 6 : 3);
+    const tree = r() < 0.5, H = tree ? 1.9 + r() * 0.8 : 0.05, n = level === 2 ? 24 : level ? 12 : 7, c = ['#c4d0a0', '#f2f6c4'].map(t => mul(rgb(t), 1.35)); if (tree) m.wood([[0, -0.4, 0, 0.11], [0.05, H * 0.5, 0, 0.08], [0, H, 0, 0.07]], BARK.grey, rgb('#5a4636'), level === 2 ? 6 : 3);
     for (let i = 0; i < n; i++) { const k = i / n, len = 1.35 + r() * 0.6, v = 0.75 + r() * 0.4, col = mix(c[0], c[1], r()); m.blade([0, H, 0], i * 2.4 + r() * 0.4, len, lerp(0.55, 1.7, k), lerp(0.85, 1.1, k), len * 0.5, 0.25, 'fern', level === 2 ? 5 : 2, (p, q) => mul(col, v * lerp(0.35, 1.05, smooth(0, 0.45, q))), { roll: (r() - 0.5) * 0.6 }); }
   },
   /** Shrubs of every kind: what they carry is in `o`. */
   bush(m, r, level, o = {}) {
     const lobes = [[0, 0.42, 0, 0.78, 0.6], ...ring(r, 4, 0.62, 0.34, 0.55, 0.85)], c = mul(rgb(o.heart || '#7c8a58'), 2); if (o.dense) for (const b of lobes) m.core([b[0], b[1] * 0.9, b[2]], b[3] * 0.56, b[4] * 0.6, b[3] * 0.56, c, level === 2 ? 7 : 4);
-    const n = crown(m, r, level, lobes, { nodes: level ? 52 : 34, each: 5, size: 0.52, cell: o.cell || 'broad', far: o.far, tints: o.tints || ['#a8b08a', '#dfe2aa', '#ffffff'], odd: 0, under: -0.3, dark: 0.42, lift: 0.4, skip: 2, ...o.leaf });
+    const n = crown(m, r, level, lobes, { nodes: level ? 52 : 34, each: 5, size: 0.52, cell: o.cell || 'broad', far: o.far, tints: o.tints || ['#a8b08a', '#dfe2aa', '#ffffff'], odd: 0, under: -0.3, dark: 0.42, lift: 0.4, skip: 3, ...o.leaf });
     if (level === 2) for (let i = 0; i < n.length; i += 5) m.wood(curve([0, -0.1, 0], n[i].p, [0, 0.05, 0], 0.03, 0.01, 2), BARK.grey, rgb('#7a6450'), 3);
     if (o.flower) { const f = o.flower, col = f.tints.map(rgb), N = level === 2 ? f.count : level ? f.count / 4 | 0 : 0; for (let i = 0; i < N; i++) { const q = n[(r() * n.length) | 0], d = norm(add(q.d, ball(r), 0.5)), s = f.size * (0.7 + r() * 0.6) * (level === 2 ? 1 : 2), v = 0.8 + r() * 0.3, k = mul(col[(r() * col.length) | 0], v), p = add(q.p, d, 0.3 + r() * 0.12), up = norm(cross(d, ball(r))); m.card(add(p, up, -s * 0.5), up, d, s, s, f.cell, norm(add(d, [0, 0.4, 0])), () => k, { root: 0 }); } }
   },

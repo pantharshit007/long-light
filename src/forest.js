@@ -33,7 +33,7 @@ struct LambertMaterial { vec3 diffuseColor; float specularStrength; };
 void RE_Direct_Lambert(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight){
   float nl = dot(geometryNormal, directLight.direction), wrap = .38*leafThin, front = max(0., nl + wrap)/((1. + wrap)*(1. + wrap));
   float toSun = max(dot(-geometryViewDir, directLight.direction), 0.), s2 = toSun*toSun; vec3 c = material.diffuseColor;
-  vec3 glow = c*mix(vec3(1.), c/max(max(c.r, max(c.g, c.b)), .001), .85)*leafThin*(.16*max(0., -nl) + .20*s2 + 1.15*s2*s2*s2);
+  vec3 glow = c*mix(vec3(1.), c/max(max(c.r, max(c.g, c.b)), .001), .85)*leafThin*(.16*max(0., -nl) + .20*s2 + 0.85*s2*s2*s2);
   reflectedLight.directDiffuse += directLight.color*RECIPROCAL_PI*(c*front + glow);
 }
 void RE_IndirectDiffuse_Lambert(const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight){ reflectedLight.indirectDiffuse += irradiance*BRDF_Lambert(material.diffuseColor); }
@@ -71,14 +71,14 @@ function plantMaterial(map, level, edge, lift) {
     fPars: `varying vec2 vLeaf; varying float vFade; ${DITHER}`,
     // vFade < 0: going out, > 0: coming in. The two sides of a hand-over keep opposite pixels.
     map: `{ float dz = dith(gl_FragCoord.xy); if (vFade < 0. ? dz < -vFade : dz >= vFade + step(vFade, 0.)) discard; }
-      vec4 lt = texture2D(map, vMapUv); lt.rgb *= lt.rgb; ${LOD} lt.a = vLeaf.x > .01 ? lt.a*(1. + lod*.22) : 1.; diffuseColor *= lt; leafThin = vLeaf.x;`,
+      vec4 lt = texture2D(map, vMapUv); lt.rgb *= lt.rgb; ${LOD} lt.a = vLeaf.x > .01 ? lt.a*(1. + lod*.15) : 1.; diffuseColor *= lt; leafThin = vLeaf.x;`,
   }, 'uLift');
 }
 function depthMaterial(map) {
   const m = new THREE.MeshDepthMaterial({ map, alphaTest: 0.42, side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'plantdepth';
   m.onBeforeCompile = sh => { sh.uniforms.uTime = U.uTime;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime; attribute vec2 leaf; varying float vThin; ${WIND}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvThin = leaf.y;\n#ifdef USE_INSTANCING\ntransformed += sway(position, instanceMatrix[3].xyz, leaf.x);\n#endif');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin;').replace('#include <map_fragment>', `vec4 lt = texture2D(map, vMapUv); ${LOD} diffuseColor.a = vThin > .01 ? lt.a*(1. + lod*.22) : 1.;`); };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin;').replace('#include <map_fragment>', `vec4 lt = texture2D(map, vMapUv); ${LOD} diffuseColor.a = vThin > .01 ? lt.a*(1. + lod*.15) : 1.;`); };
   return m;
 }
 
