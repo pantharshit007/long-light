@@ -9,7 +9,7 @@ import cutout from './art/leaves-a.webp';
    itself: the full model, a middle one, or an impostor, which is a photograph of the full model taken at load time from
    eight sides. Neighbouring pictures overlap for a few metres and trade pixels, so nothing pops. */
 
-const CELL = 40, VIEWS = 8, NEAR = 60;
+const CELL = 40, VIEWS = 8, NEAR = 60, STONES = 230; // a boulder one metre high is gone at this distance
 const eye = { value: new THREE.Vector3() }, everything = { value: 0 };
 const DITHER = 'float dith(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(.06711056, .00583715)))); }';
 
@@ -84,7 +84,8 @@ function depthMaterial(map) {
 
 /** Boulders: `tint` is the stone, `crust` what settles on top (moss, dust or snow) and how much of it. */
 export const stoneMaterial = (tint, crust, much) => atmos(new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, envMapIntensity: 0.35 }), {
-  key: 'stone', uniforms: { uStone: { value: new THREE.Color(tint) }, uCrust: { value: new THREE.Color(crust) }, uMuch: { value: much } }, vPars: 'varying vec3 vStone;', vMain: 'vStone = normal;\n#ifdef USE_INSTANCING\nvStone = normalize(mat3(instanceMatrix)*normal);\n#endif', fPars: 'varying vec3 vStone; uniform vec3 uStone, uCrust; uniform float uMuch;',
+  key: 'stone', uniforms: { uStone: { value: new THREE.Color(tint) }, uCrust: { value: new THREE.Color(crust) }, uMuch: { value: much }, uEye: eye, uReach: { value: STONES } }, vPars: 'varying vec3 vStone; uniform vec3 uEye; uniform float uReach;',
+  vMain: 'vStone = normal;\n#ifdef USE_INSTANCING\nvStone = normalize(mat3(instanceMatrix)*normal); float sr = uReach*length(instanceMatrix[0].xyz); transformed *= 1. - smoothstep(sr*.6, sr, distance(uEye.xz, instanceMatrix[3].xz)); // far ones sink away\n#endif', fPars: 'varying vec3 vStone; uniform vec3 uStone, uCrust; uniform float uMuch;',
   fColor: `{ vec3 n = vStone/max(length(vStone), .01), a = abs(n); vec2 q = a.y > max(a.x, a.z) ? vWPos.xz : vec2(vWPos.x + vWPos.z, vWPos.y*1.7); vec4 l = nz(q*.11), s = nz(q*.42 + .3), g = grain(vWPos, n, .55), h = grain(vWPos, n, .17);
     float crack = smoothstep(.30, .46, s.r)*smoothstep(.2, .42, l.a); diffuseColor.rgb *= uStone*(.62 + .55*l.r + .25*(s.g - .5))*mix(.5, 1., crack)*(.7 + .22*g.a + .2*h.a);
     float top = smoothstep(.62 - uMuch*.7, .95 - uMuch*.55, n.y + (l.g - .5)*.5 + (s.r - .5)*.4); diffuseColor.rgb = mix(diffuseColor.rgb, uCrust*(.72 + .4*g.a)*(.8 + .4*s.g), top); }`,
@@ -144,8 +145,8 @@ export function plantForest(renderer, map, kinds, quality) {
     k.matrix = new Float32Array(k.items.length * 16); k.tints = new Float32Array(k.items.length * 3);
     k.items.forEach((t, i) => {
       const c = k.tint?.(i) || [1, 1, 1]; M.compose(P.set(t[0], t[1], t[2]), Q.setFromAxisAngle(Y, t[3]), Z.set(t[4], t[5] ?? t[4], t[4])).toArray(k.matrix, i * 16); k.tints.set(c, i * 3);
-      const cx = Math.floor(t[0] / CELL), cz = Math.floor(t[2] / CELL), id = cx * 4096 + cz; let s = cells.get(id); if (!s) cells.set(id, s = { x: (cx + 0.5) * CELL, z: (cz + 0.5) * CELL, lo: 1e9, hi: -1e9, plants: [], far: [] }); s.lo = Math.min(s.lo, t[1]); s.hi = Math.max(s.hi, t[1] + tall * (t[5] ?? t[4])); s.plants.push([k, i]); total++;
-      if (!k.rock) s.far.push(t[0], t[1], t[2], t[3], row, t[4], t[5] ?? t[4], c.map(v => Math.round(THREE.MathUtils.clamp(v * 160, 0, 255))).reduce((a, v, j) => a + v * 256 ** j, 0));
+      const cx = Math.floor(t[0] / CELL), cz = Math.floor(t[2] / CELL), id = cx * 4096 + cz; let s = cells.get(id); if (!s) cells.set(id, s = { x: (cx + 0.5) * CELL, z: (cz + 0.5) * CELL, lo: 1e9, hi: -1e9, plants: [], far: [], rocks: [] }); s.lo = Math.min(s.lo, t[1]); s.hi = Math.max(s.hi, t[1] + tall * (t[5] ?? t[4])); s.plants.push([k, i]); total++;
+      if (k.rock) s.rocks.push([k, i]); else s.far.push(t[0], t[1], t[2], t[3], row, t[4], t[5] ?? t[4], c.map(v => Math.round(THREE.MathUtils.clamp(v * 160, 0, 255))).reduce((a, v, j) => a + v * 256 ** j, 0));
     });
   }
   const list = [...cells.values()]; for (const s of list) { s.far = new Float32Array(s.far); s.n = s.far.length / 8; s.out = Math.max(0, ...s.plants.map(([k]) => k.edge.w)); s.r = Math.hypot(CELL * 0.71, (s.hi - s.lo) / 2) + 6; s.y = (s.lo + s.hi) / 2; }
@@ -159,6 +160,7 @@ export function plantForest(renderer, map, kinds, quality) {
   const send = m => { for (const a of [m.instanceMatrix, m.instanceColor]) { a.clearUpdateRanges(); a.addUpdateRange(0, m.fill * a.itemSize); a.needsUpdate = m.fill > 0; } };
   const last = new THREE.Vector3(1e9, 0, 0), look = new THREE.Quaternion(), frustum = new THREE.Frustum(), sides = [0, 1, 2, 3], ball = new THREE.Sphere(), seen = []; let fov = 0, aspect = 0, far = 0, all = 0, mirrored = false;
   const PAD = 7, TURN = 0.07; // how far the camera may move and turn before the lists are made again
+  const stone = (k, i, d) => { const size = k.items[i][4]; if (d < STONES * size + PAD) give(d < 24 * reach * size + PAD ? k.full : k.mid, k, i); }; // solid stone cannot fade, so it changes over where its size on screen is the same for all
   group.userData.update = camera => {
     eye.value.copy(camera.position);
     if (Math.abs(fov - camera.fov) < 1.5 && Math.abs(aspect - camera.aspect) < 0.01 && last.distanceToSquared(camera.position) < PAD * PAD && look.angleTo(camera.quaternion) < TURN) return;
@@ -170,12 +172,13 @@ export function plantForest(renderer, map, kinds, quality) {
     }
     seen.sort((a, b) => a.d - b.d); let n = 0, A = data.array; const close = [];
     for (const s of seen) {
-      if (s.d > s.out + CELL * 0.71 + PAD) { A.set(s.far, n * 8); n += s.n; continue; }
+      if (s.d > s.out + CELL * 0.71 + PAD) { A.set(s.far, n * 8); n += s.n; if (s.d < STONES * 2.4 + CELL) for (const [k, i] of s.rocks) stone(k, i, Math.hypot(k.items[i][0] - X, k.items[i][2] - Zz)); continue; }
       let c = -1; for (const [k, i] of s.plants) {
         const o = i * 16 + 12, x = k.matrix[o] - X, z = k.matrix[o + 2] - Zz, d = Math.hypot(x, z); if (!k.rock) c++; if (d > k.range + PAD) continue;
         ball.center.set(k.matrix[o], k.matrix[o + 1] + k.size * 0.5, k.matrix[o + 2]); ball.radius = k.size * 1.4 + PAD + d * (TURN + 0.03); if (frustum.planes[0].distanceToPoint(ball.center) < -ball.radius || frustum.planes[1].distanceToPoint(ball.center) < -ball.radius) continue;
-        if (d < k.edge.y + PAD) give(k.full, k, i); if (d > k.edge.x - PAD && (d < k.edge.w + PAD || k.rock)) if (!k.rock || d > k.edge.y + PAD) give(k.mid, k, i);
-        if (!k.rock) { if (d > k.edge.z - PAD) { for (let q = 0; q < 8; q++) A[n * 8 + q] = s.far[c * 8 + q]; n++; } else close.push(s, c); }
+        if (k.rock) { stone(k, i, d); continue; }
+        if (d < k.edge.y + PAD) give(k.full, k, i); if (d > k.edge.x - PAD && d < k.edge.w + PAD) give(k.mid, k, i);
+        if (d > k.edge.z - PAD) { for (let q = 0; q < 8; q++) A[n * 8 + q] = s.far[c * 8 + q]; n++; } else close.push(s, c);
       }
     }
     far = n; for (let j = 0; j < close.length; j += 2) { const s = close[j], c = close[j + 1]; for (let q = 0; q < 8; q++) A[n * 8 + q] = s.far[c * 8 + q]; n++; } all = n; // the rest is for the mirror only
