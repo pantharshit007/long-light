@@ -11,7 +11,8 @@ import cutout from './art/leaves-a.webp';
 
 const CELL = 40, VIEWS = 8, NEAR = 60, STONES = 230; // a boulder one metre high is gone at this distance
 const eye = { value: new THREE.Vector3() }, everything = { value: 0 };
-const DITHER = 'float dith(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(.06711056, .00583715)))); }';
+// The pattern moves on every frame, so the temporal filter turns it into a real blend. Standing still it would show as a screen door.
+const DITHER = 'float dith(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(.06711056, .00583715))) + uFrame); }';
 
 /* ---------- the leaf atlas ---------- */
 const picture = url => new Promise((ok, no) => new THREE.TextureLoader().load(url, ok, undefined, no));
