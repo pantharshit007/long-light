@@ -21,11 +21,11 @@ export const COURSES = [
     ],
     jumps: [[1.9, 1.9, 19], [19.2, 2.2, 20]],
     width: 7.2, shoulder: 2.4, barrier: 'lacquer', water: 14, bridges: [],
-    sun: { az: 118, el: 9, color: '#ffc39a', power: 5 },
-    sky: { zenith: '#4a6fb5', mid: '#c3a7cf', horizon: '#ffcdb4', glow: '#ff9a66', k: [5, 1.5], cloudLit: '#ffd9cf', cloudShade: '#a18bb8',
+    sun: { az: 118, el: 9, color: '#ffd0a8', power: 4.8 },
+    sky: { zenith: '#4a7fc4', mid: '#a6c2e2', horizon: '#f6d8c8', glow: '#ffae80', k: [5, 1.5], cloudLit: '#ffe6da', cloudShade: '#a5a9c6',
       clouds: { at: [0.1, 0.62], base: 480, top: 760, cover: 0.62, size: 1500, cell: 8000, dens: 0.07, tower: 0.5, ragged: 1.2, high: 0.8, stretch: 2.6, turn: -25, lit: 0.95, far: 9000, wind: 4, under: 0.02 } },
-    hemi: ['#b9bfe8', '#8a6f78', 1.25], fog: [0.00125, 22, 0.05, 0.0028], shafts: 0.55, exposure: 1.32,
-    grade: { lift: '#2b1a3c', liftAmt: 0.05, gain: '#fff3ee', sat: 1.08, contrast: 1.04 },
+    hemi: ['#b4caec', '#8a7a74', 1.25], fog: [0.00112, 20, 0.06, 0.0020], shafts: 0.45, exposure: 1.2,
+    grade: { lift: '#1f1e3a', liftAmt: 0.022, gain: '#fffaf7', sat: 1.04, contrast: 1.07 },
     weather: { type: 'petal', count: 420 },
     height(x, z, d, ry, n) {
       const lakeD = Math.hypot((x - 60) / 1.35, z - 110);
@@ -64,7 +64,7 @@ export const COURSES = [
     sky: { zenith: '#1262b8', mid: '#4fa3dc', horizon: '#cfe4e6', glow: '#fff0c8', k: [4.2, 1.3], cloudLit: '#ffffff', cloudShade: '#8fa9c4',
       clouds: { at: [0.3, 0.1], base: 1500, top: 2700, cover: 0.44, size: 2700, cell: 15000, dens: 0.085, tower: 0.95, ragged: 1, high: 0.3, stretch: 3.4, turn: 35, lit: 1.35, far: 24000, wind: 8 } },
     hemi: ['#a8d0f2', '#b8683c', 1.35], fog: [0.0007, 10, 0.02, 0.0005], shafts: 0.12, exposure: 1.0,
-    grade: { lift: '#3a1a10', liftAmt: 0.03, gain: '#fffaf0', sat: 1.12, contrast: 1.06 },
+    grade: { lift: '#2a1a14', liftAmt: 0.012, gain: '#fffcf6', sat: 1.05, contrast: 1.08 },
     weather: { type: 'dust', count: 260 },
     height(x, z, d, ry, n) {
       const open = smooth(-0.15, 0.45, n(x * 0.0042 + 9, z * 0.0042));
@@ -107,11 +107,11 @@ export const COURSES = [
     ],
     jumps: [[1.6, 2, 19], [20.3, 2.6, 21]],
     width: 7.2, shoulder: 2, barrier: 'stone', water: 0, bridges: [[4.15, 6.4]], gallery: [[15.65, 16.95]], tunnel: true,
-    sun: { az: 28, el: 7.5, color: '#ffa65a', power: 6.4 },
-    sky: { zenith: '#34508f', mid: '#d08a8c', horizon: '#ffb263', glow: '#ff6a1f', k: [6.5, 1.7], cloudLit: '#ffa266', cloudShade: '#64507f',
+    sun: { az: 28, el: 7.5, color: '#ffb478', power: 6.2 },
+    sky: { zenith: '#2f63ad', mid: '#93b2d4', horizon: '#f8cd9a', glow: '#ff8c3c', k: [6, 1.7], cloudLit: '#ffbf8a', cloudShade: '#7c83a4',
       clouds: { at: [0.3, 0.75], base: 1500, top: 3500, cover: 0.42, size: 3300, cell: 17000, dens: 0.06, tower: 1, ragged: 1, high: 0.75, stretch: 2.8, turn: 60, lit: 1.25, air: 0.85, iceLit: 1.1, far: 26000, wind: 7, under: -0.03 } },
-    hemi: ['#a3a9e0', '#a86c48', 1.75], fog: [0.00095, 4, 0.03, 0.001], shafts: 0.55, exposure: 1.36,
-    grade: { lift: '#1c1440', liftAmt: 0.055, gain: '#fff4e4', sat: 1.1, contrast: 1.06 },
+    hemi: ['#a9c1e8', '#a88058', 1.6], fog: [0.00095, 4, 0.03, 0.001], shafts: 0.45, exposure: 1.24,
+    grade: { lift: '#16183a', liftAmt: 0.02, gain: '#fffaf1', sat: 1.05, contrast: 1.08 },
     weather: { type: 'mote', count: 220 },
     height(x, z, d, ry, n) {
       const coast = 392 + n(x * 0.006, 3.1) * 26 - 150 * Math.exp(-(((x - 235) / 62) ** 2)) + 26 * Math.exp(-(((x - 520) / 70) ** 2));
@@ -154,8 +154,8 @@ export const COURSES = [
     sun: { az: 300, el: 34, color: '#9dbcff', power: 1.05 }, moon: true, lamps: true, beams: true,
     sky: { zenith: '#030b20', mid: '#0a2446', horizon: '#1e4a66', glow: '#2f6f8a', k: [3.2, 1.2], cloudLit: '#29506e', cloudShade: '#0c1c33', stars: 1, aurora: 1,
       clouds: { at: [0.8, 0.4], base: 2300, top: 2620, cover: 0.44, size: 2300, cell: 16000, dens: 0.016, tower: 0.3, ragged: 1, high: 0.45, stretch: 3, turn: 15, lit: 2.4, iceLit: 1.4, far: 26000, wind: 10 } },
-    hemi: ['#3f7f9c', '#26405c', 1.15], fog: [0.0013, 28, 0.03, 0.0012], shafts: 0.0, exposure: 1.3,
-    grade: { lift: '#041a33', liftAmt: 0.05, gain: '#eefaff', sat: 1.1, contrast: 1.03 },
+    hemi: ['#4a7298', '#2a3a52', 1.15], fog: [0.0013, 28, 0.03, 0.0012], shafts: 0.0, exposure: 1.3,
+    grade: { lift: '#061a30', liftAmt: 0.022, gain: '#f8fcff', sat: 1.04, contrast: 1.07 },
     weather: { type: 'snow', count: 1500 },
     height(x, z, d, ry, n) {
       const lakeD = Math.hypot((x + 170) / 1.2, z - 170);
@@ -198,10 +198,10 @@ export const ALL_COURSES = [
     jumps: [[1.15, 2.6, 22], [2.6, 3, 24], [20.8, 2, 22]],
     width: 8.6, shoulder: 3, barrier: 'rail', water: null, bridges: [],
     sun: { az: 253, el: 19, color: '#ffd09f', power: 5.3 },
-    sky: { zenith: '#384e91', mid: '#a59cc4', horizon: '#ffcf99', glow: '#ff904a', k: [5, 1.6], cloudLit: '#ffdfbc', cloudShade: '#937598',
+    sky: { zenith: '#2f66b0', mid: '#8fb6da', horizon: '#f5dcb8', glow: '#ffa860', k: [5, 1.6], cloudLit: '#fff0dc', cloudShade: '#8f98b4',
       clouds: { at: [0.42, 0.9], base: 2000, top: 2500, cover: 0.34, size: 2300, cell: 15000, dens: 0.04, tower: 0.7, ragged: 1.1, high: 0.85, stretch: 3.6, turn: 75, lit: 1.35, iceLit: 1.05, far: 24000, wind: 9 } },
-    hemi: ['#bfbeed', '#c88058', 1.45], fog: [0.00086, 18, 0.03, 0.0006], shafts: 0.32, exposure: 1.12,
-    grade: { lift: '#361835', liftAmt: 0.04, gain: '#fff5e6', sat: 1.06, contrast: 1.06 },
+    hemi: ['#b6cef0', '#b98a66', 1.4], fog: [0.00086, 18, 0.03, 0.0006], shafts: 0.32, exposure: 1.12,
+    grade: { lift: '#241c30', liftAmt: 0.014, gain: '#fffbf3', sat: 1.04, contrast: 1.08 },
     weather: { type: 'dust', count: 320 },
     height(x, z, d, ry, n) {
       const rim = smooth(0, 480, 240 - z + 45 * n(x * 0.006, z * 0.006));
@@ -245,7 +245,7 @@ export const ALL_COURSES = [
     sky: { zenith: '#2364a7', mid: '#79c5e4', horizon: '#fff3d9', glow: '#ffdeac', k: [4, 1.4], cloudLit: '#fffdf3', cloudShade: '#8eacc7',
       clouds: { at: [0.7, 0.05], base: 950, top: 1550, cover: 0.52, size: 2200, cell: 10000, dens: 0.05, tower: 0.7, ragged: 1, high: 0.4, stretch: 3, turn: -40, lit: 1.15, far: 15000, wind: 8 } },
     hemi: ['#bde3ff', '#71957b', 1.4], fog: [0.00105, 21, 0.065, 0.002], shafts: 0.26, exposure: 1.07,
-    grade: { lift: '#123550', liftAmt: 0.035, gain: '#f6ffff', sat: 1.08, contrast: 1.04 },
+    grade: { lift: '#122c40', liftAmt: 0.016, gain: '#fbfffd', sat: 1.04, contrast: 1.07 },
     weather: { type: 'petal', count: 240 },
     height(x, z, d, ry, n) {
       const shore = Math.abs(x) + 22 * n(z * 0.008, 4);
@@ -288,7 +288,7 @@ export const ALL_COURSES = [
     sky: { zenith: '#1872b1', mid: '#5ac8e6', horizon: '#cfeaf0', glow: '#fff3bf', k: [5, 1.5], cloudLit: '#ffffff', cloudShade: '#83b3c7',
       clouds: { at: [0.15, 0.33], base: 850, top: 2000, cover: 0.44, size: 1900, cell: 10500, dens: 0.09, tower: 1, ragged: 1.05, high: 0.2, stretch: 3, turn: 20, lit: 1.3, far: 22000, wind: 11 } },
     hemi: ['#c3f4ff', '#88ad96', 1.45], fog: [0.0006, 12, 0.045, 0.0007], mist: 0.002, shafts: 0.17, exposure: 1.06,
-    grade: { lift: '#094354', liftAmt: 0.032, gain: '#fffbe9', sat: 1.1, contrast: 1.06 },
+    grade: { lift: '#0c3040', liftAmt: 0.014, gain: '#fffdf4', sat: 1.06, contrast: 1.07 },
     weather: { type: 'mote', count: 140 },
     height(x, z, d, ry, n) {
       const reef = n.fbm(x * 0.005, z * 0.005, 4);
@@ -327,7 +327,7 @@ export const ALL_COURSES = [
     sky: { zenith: '#2f7f9c', mid: '#9ccfbe', horizon: '#e4ead0', glow: '#fff2b8', k: [4, 1.5], cloudLit: '#fffdf0', cloudShade: '#8ea5a8',
       clouds: { steps: 0.9, at: [0.9, 0.7], base: 1000, top: 3900, cover: 0.52, size: 3400, cell: 14000, dens: 0.06, tower: 1, ragged: 0.95, high: 0.15, stretch: 2, turn: 5, lit: 1.2, far: 12000, wind: 5 } },
     hemi: ['#b4dcc0', '#4f6a34', 1.05], fog: [0.0015, 16, 0.045, 0.0019], shafts: 0.6, exposure: 1.12,
-    grade: { lift: '#0c2f1f', liftAmt: 0.045, gain: '#fbffec', sat: 1.12, contrast: 1.07 },
+    grade: { lift: '#0c2a1e', liftAmt: 0.018, gain: '#fdfff6', sat: 1.05, contrast: 1.08 },
     weather: { type: 'leaf', count: 210 },
     height(x, z, d, ry, n) {
       const bank = 95 + 42 * Math.sin(x / 170) + 9 * n(x * 0.017, 3.3), w = Math.abs(z - bank), far = Math.hypot(x, z);
@@ -370,7 +370,7 @@ export const ALL_COURSES = [
     sky: { zenith: '#010204', mid: '#03060c', horizon: '#0b1018', glow: '#141c28', k: [5.5, 1.6], cloudLit: '#0a0f18', cloudShade: '#020306', stars: 0.35,
       clouds: { steps: 0.6, at: [0.62, 0.35], base: 700, top: 1700, cover: 0.95, fill: 0.06, size: 3200, cell: 11000, dens: 0.02, tower: 0.5, ragged: 0.9, lit: 1.6, air: 1.9, far: 20000, wind: 7 } },
     hemi: ['#31405e', '#14181d', 0.36], fog: [0.0024, 6, 0.06, 0.0032], shafts: 0, exposure: 1.5,
-    grade: { lift: '#0a1424', liftAmt: 0.028, gain: '#fff7ea', sat: 1.04, contrast: 1.05 },
+    grade: { lift: '#0a1424', liftAmt: 0.014, gain: '#fffaf2', sat: 1.02, contrast: 1.07 },
     weather: { type: 'mote', count: 300 },
     height(x, z, d, ry, n) {
       const wet = smooth(120, 250, z + 50 * n(x * 0.006, 2.2)) * smooth(760, 560, Math.abs(x) + z * 0.2);

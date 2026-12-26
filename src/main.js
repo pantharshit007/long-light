@@ -403,7 +403,7 @@ class Game {
   }
   /** A hurt engine smokes, white at first and then black, with a lick of flame near the end. */
   smoulder(c, s, you, dt) {
-    if (c.health > 55) return; const k = clamp((55 - c.health) / 55), fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), nose = s.L * 0.36, side = (0.65 + Math.random() * 0.18) * s.hw, vx = Math.sin(c.dir) * c.v, vz = Math.cos(c.dir) * c.v, x = c.x + fx * nose - fz * side, z = c.z + fz * nose + fx * side, y = c.y + s.top.at(-3)[1];
+    if (c.health > 55) return; const k = clamp((55 - c.health) / 55), fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), nose = s.L * 0.36, side = (0.65 + Math.random() * 0.18) * s.hw, vx = Math.sin(c.dir) * c.v, vz = Math.cos(c.dir) * c.v, x = c.x + fx * nose - fz * side, z = c.z + fz * nose + fx * side, y = c.y + s.roofY * 0.62;
     for (let n = (8 + k * 38) * dt; n > Math.random(); n--) { const g = lerp(0.62, 0.07, smooth(0.15, 0.85, k)); this.parts.add({ x, y, z, vx: vx * 0.94 - fz * 1.3, vy: 2.8 + Math.random() * 1.6, vz: vz * 0.94 + fx * 1.3, s: 0.26, grow: 1.5 + k, life: 0.6 + Math.random() * 0.5, r: g, g, b: g * 1.04, a: (0.45 + k * 0.45) * (you && S.cam < 2 ? 0.85 : you ? 0.3 : 1), drag: 0.35, grav: -1.2 }); /* up and off to one side, clear of the camera behind */ }
     if (c.health < 22 && Math.random() < 26 * dt) this.parts.add({ x, y: y - 0.05, z, vx: vx * 0.97, vy: 2.2 + Math.random(), vz: vz * 0.97, s: 0.29, grow: -0.2, life: 0.24 + Math.random() * 0.16, r: 6, g: 1.9, b: 0.25, a: 0.8, add: 1, drag: 0.4 });
   }
