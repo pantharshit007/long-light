@@ -8,7 +8,7 @@ export const reflective = o => { o.traverse(x => x.layers.enable(REFLECTS)); ret
 const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true;
 
 export class Mirror {
-  constructor() {
+  constructor() { // `swap(on)` lets the world show simpler trees while the reflection is drawn
     this.cam = new THREE.PerspectiveCamera(); this.cam.layers.set(REFLECTS); this.rt = null; this.n = new THREE.Vector3(0, 1, 0); this.p = new THREE.Vector3();
     this.a = new THREE.Vector3(); this.b = new THREE.Vector3(); this.plane = new THREE.Plane(); this.clip = new THREE.Vector4(); this.q = new THREE.Vector4(); this.off();
   }
@@ -31,7 +31,7 @@ export class Mirror {
     q.set((Math.sign(clip.x) + e[8]) / e[0], (Math.sign(clip.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); clip.multiplyScalar(2 / clip.dot(q));
     e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1; e[14] = clip.w; c.projectionMatrixInverse.copy(m).invert();
     const auto = r.shadowMap.autoUpdate, alpha = r.getClearAlpha(), mw = scene.matrixWorldAutoUpdate;
-    U.tMirror.value = blank; U.uMirror.value.set(0, 0); r.shadowMap.autoUpdate = false; scene.matrixWorldAutoUpdate = false; r.setClearAlpha(0); r.setRenderTarget(this.rt); r.clear(); r.render(scene, c);
+    U.tMirror.value = blank; U.uMirror.value.set(0, 0); r.shadowMap.autoUpdate = false; scene.matrixWorldAutoUpdate = false; r.setClearAlpha(0); r.setRenderTarget(this.rt); r.clear(); this.swap?.(true); r.render(scene, c); this.swap?.(false);
     r.shadowMap.autoUpdate = auto; scene.matrixWorldAutoUpdate = mw; r.setClearAlpha(alpha);
     this.lit = true; U.tMirror.value = this.rt.texture; U.uMirror.value.set(road ? 0 : 1, road ? 1 : 0); U.uMirrorP.value.set(n.x, n.y, n.z, -n.dot(p));
   }
