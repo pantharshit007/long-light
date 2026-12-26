@@ -27,6 +27,9 @@ const SQUEEZE = 'vec3 squeeze(vec3 c){ return c/(1. + max(c.r, max(c.g, c.b))); 
 const MOVERS = 8;
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 
+/* The order in which the 24 sub-pixel spots are visited. Taken in turn they climb by a third of a pixel a frame, and anything
+   drifting at that speed would show the same rows for ever. This order was searched for: no speed comes close to that. */
+const ORDER = [8, 1, 5, 2, 4, 6, 3, 7, 11, 14, 15, 12, 10, 9, 16, 13, 24, 19, 20, 18, 22, 21, 23, 17];
 export class Post {
   constructor(renderer, mobile = false) {
     this.mobile = mobile; this.r = renderer; this.fsq = new FullScreenQuad(); this.down = []; this.up = []; this.frame = 0; this.movers = []; this.was = new WeakMap(); this.shutter = 0;
@@ -76,7 +79,7 @@ export class Post {
         if (uFx.z > 0.) col += texture(tShaft, vUv).rgb;
         vec3 p = mat3(uCamW)*at(vUv, z); vec4 b = uPrev*vec4(p, 1.); float fresh = 0.;
         // A car's shadow travels over the road, so what was seen there a moment ago is worth little. Look from the ground towards the sun and see whether a car is in the way.
-        if (z < 170.) for (int i = 0; i < uMovers; i++) { vec3 o = (uBoxI[i]*vec4(p, 1.)).xyz, q = abs(o); if (max(q.x, max(q.y, q.z)) < 1.) { b = uBoxP[i]*vec4(p, 1.); break; }
+        if (z < 170.) for (int i = 0; i < uMovers; i++) { vec3 o = (uBoxI[i]*vec4(p, 1.)).xyz, q = abs(o); if (max(q.x, max(q.y, q.z)) < 1.) { b = uBoxP[i]*vec4(p, 1.); fresh = 0.; break; }
           if (z < 45. && q.x < 9. && q.z < 4.5) { vec3 d = mat3(uBoxI[i])*uSunDir, g = (vec3(1.08) - o*sign(d))/max(abs(d), 1e-4), e = (vec3(-1.08) - o*sign(d))/max(abs(d), 1e-4); if (min(g.x, min(g.y, g.z)) > max(max(e.x, max(e.y, e.z)), 0.)) fresh = .5; } }
         vec2 v = b.w > .01 ? vUv - uJit - (b.xy/b.w*.5 + .5) : vec2(0.);
         oC = vec4(col, z); oV = vec4(v, z, sky ? 1. : fresh);
@@ -161,7 +164,7 @@ export class Post {
     this.now.multiplyMatrices(P, camera.matrixWorldInverse); if (cut || !this.keep || v.copy(camera.position).sub(this.eye).length() > 14) { this.keep = false; this.then.copy(this.now); } this.eye.copy(camera.position);
     const eye = this.B.makeTranslation(camera.position.x, camera.position.y, camera.position.z), M = this.mMix.uniforms; M.uPrev.value.multiplyMatrices(this.then, eye); let n = 0;
     for (const { object, x, y, z } of this.movers) { if (n >= MOVERS) break; const m = object.matrixWorld, last = this.was.get(object), before = last?.frame === this.frame ? last : null, inv = this.A.copy(m).invert().multiply(eye); M.uBoxI.value[n].makeScale(1 / x, 2 / y, 1 / z).setPosition(0, -1, 0).multiply(inv); M.uBoxP.value[n].multiplyMatrices(this.then, before && this.keep ? before.m : m).multiply(inv); if (last) { last.m.copy(m); last.frame = (this.frame + 1) % 720; } else this.was.set(object, { m: m.clone(), frame: (this.frame + 1) % 720 }); n++; } M.uMovers.value = n;
-    const i = this.frame = (this.frame + 1) % 720, jx = halton(i % 24 + 1, 2) - 0.5, jy = halton(i % 24 + 1, 3) - 0.5, e8 = pe[8], e9 = pe[9]; pe[8] -= 2 * jx / w; pe[9] -= 2 * jy / h; camera.projectionMatrixInverse.copy(P).invert(); U.uFrame.value = i * 0.61803 % 1; U.uLod.value = Math.max(0.5, w / W * 0.95);
+    const i = this.frame = (this.frame + 1) % 720, jx = halton(ORDER[i % 24], 2) - 0.5, jy = halton(ORDER[i % 24], 3) - 0.5, e8 = pe[8], e9 = pe[9]; pe[8] -= 2 * jx / w; pe[9] -= 2 * jy / h; camera.projectionMatrixInverse.copy(P).invert(); U.uFrame.value = i * 0.61803 % 1; U.uLod.value = Math.max(0.5, w / W * 0.95);
     D.tDepth.value = null; r.setRenderTarget(this.main); r.render(scene, camera);
     const auto = r.shadowMap.autoUpdate, mw = scene.matrixWorldAutoUpdate, mask = camera.layers.mask, ca = r.getClearAlpha(); r.shadowMap.autoUpdate = false; scene.matrixWorldAutoUpdate = false; r.autoClear = false; r.setClearAlpha(0); camera.layers.set(FX); r.setRenderTarget(this.sprays); r.clear(true, false, false); r.render(scene, camera); camera.layers.mask = mask; r.setClearAlpha(ca); r.autoClear = true; scene.matrixWorldAutoUpdate = mw; r.shadowMap.autoUpdate = auto;
     D.tDepth.value = this.main.depthTexture; D.uProj.value.set(1 / pe[0], 1 / pe[5], pe[8], pe[9]); D.uNF.value.set(camera.near, camera.far);
