@@ -166,7 +166,18 @@ function buildBody(c) {
     if (c.wing === 'big') { foil(1.8, 0.34, 0.05, 0, yR + 0.34, -h + 0.2, 0.12, 0.05); both(s => { const e = new THREE.BoxGeometry(0.016, 0.13, 0.36); e.translate(s * 0.9, yR + 0.28, -h + 0.19); const p = new THREE.BoxGeometry(0.022, 0.38, 0.13); p.rotateX(0.3); p.translate(s * 0.46, yR + 0.19, -h + 0.3); T.push(paint(e, dk), paint(p, dk)); }); }
     if (c.wing === 'duck') foil(wR * 1.7, 0.26, 0.045, 0, yR + 0.055, -h + 0.16, 0.26, 0.03);
     if (c.wing === 'lip') foil(wR * 1.8, 0.2, 0.04, 0, yR + 0.115, -h + 0.16, 0.16, 0.03);
-    if (c.wing === 'hatch') { foil(1.2, 0.42, 0.05, 0, c.roofY + 0.035, c.rr - 0.14, 0.05, 0.05); both(s => { const e = new THREE.BoxGeometry(0.02, 0.16, 0.34); e.translate(s * 0.59, c.roofY - 0.04, c.rr - 0.16); T.push(paint(e, dk)); }); }
+    if (c.wing === 'hatch') {
+      // Leave daylight between the roof crown and the blade even from behind.
+      const y = c.roofY + 0.145, z = c.rr - 0.16;
+      foil(1.37, 0.35, 0.075, 0, y, z, 0.13, 0.026, '#26272e');
+      both(s => {
+        const mount = new THREE.BoxGeometry(0.048, 0.23, 0.12);
+        mount.rotateX(-0.45); mount.translate(s * 0.46, y - 0.105, z + 0.08);
+        const tip = new THREE.BoxGeometry(0.024, 0.10, 0.30);
+        tip.rotateX(0.13); tip.translate(s * 0.685, y - 0.03, z);
+        T.push(paint(mount, dk), paint(tip, dk));
+      });
+    }
   });
   const fin = new THREE.ConeGeometry(0.05, 0.1, 4); fin.scale(0.3, 0.6, 1.6); fin.translate(0, c.roofY + 0.045, c.rr + 0.16); if (c.look !== 2) T.push(paint(fin, dk));
   const mergeP = list => { const l = list.filter(Boolean).map(q => { q = q.index ? q.toNonIndexed() : q; for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); return q; }); return merge(l); };
