@@ -72,7 +72,7 @@ function weathered(c, sky) {
   const [far, base, fall, dens] = c.fog;
   if (sky === 'rain') return {
     ...c, sun: { ...c.sun, power: c.sun.power * 0.5, color: mix(c.sun.color, '#dfe6f2', 0.45) },
-    sky: { ...s, ...(c.dark ? { cloud: 0.92, stars: 0.08 } : { ...tint('#66738c', 0.5), cloud: 0.92, cloudLit: mix(s.cloudLit, '#aab4c6', 0.55), cloudShade: mix(s.cloudShade, '#4d566b', 0.6) }) },
+    sky: { ...s, ...(c.dark ? { stars: 0.08 } : { ...tint('#66738c', 0.5), cloudLit: mix(s.cloudLit, '#aab4c6', 0.55), cloudShade: mix(s.cloudShade, '#4d566b', 0.6) }) },
     hemi: [mix(c.hemi[0], '#aebbd2', c.dark ? 0.1 : 0.5), mix(c.hemi[1], '#6d7078', c.dark ? 0.08 : 0.35), c.hemi[2] * 1.2], fog: [far * 1.55, base, fall, dens * 1.5], shafts: c.shafts * 0.35,
     weather: { type: 'rain', count: 2400 },
   };

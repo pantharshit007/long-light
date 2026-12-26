@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Track } from './track.js';
 import { Terrain } from './terrain.js';
 import { Aurora } from './aurora.js';
+import { Sky } from './sky.js';
 import { U, makeSky, makeWater, setCourseLight, envScene } from './atmos.js';
 import { buildRoad } from './road.js';
 import { buildFlora, buildLandmarks } from './flora.js';
@@ -37,6 +38,7 @@ export async function buildWorld(renderer, course, quality, tell = () => {}) {
   /* With no moon the headlights are the main light, so they get the shadows instead. */
   lightsOff(); if (course.dark) { sun.castShadow = false; w.beam = new Headlights(g, quality); const m = reflectors(track, terrain); g.add(m); w.mirrored.push(m); } w.caster = w.beam ? w.beam.light : sun;
   if (course.lamps) { w.lamp = new THREE.PointLight('#ffa95a', 0, 26, 1.6); w.head = new THREE.SpotLight('#ffe6bf', 170, 95, 0.46, 0.75, 1.5); w.head.castShadow = false; g.add(w.lamp, w.head, w.head.target); }
+  await say(0.88, 'Drawing the clouds'); const sky = w.sky = new Sky(renderer, visual, quality); await sky.first(breathe);
   await say(0.92, 'Polishing the cars'); const aurora = U.uAurora.value ? new Aurora(renderer) : null, pm = new THREE.PMREMGenerator(renderer), es = envScene(course.hemi[1]); w.env = pm.fromScene(es, 0.01, 0.1, 100); pm.dispose(); es.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
   let texel; const R = new THREE.Vector3(), Up = new THREE.Vector3(), c = new THREE.Vector3(), D = U.uSunDir.value; R.crossVectors(new THREE.Vector3(0, 1, 0), D).normalize(); Up.crossVectors(D, R);
   w.shade = q => { // also runs when the Picture setting changes
@@ -48,8 +50,8 @@ export async function buildWorld(renderer, course, quality, tell = () => {}) {
   g.children.forEach(o => { if (o.isLight) o.layers.enable(REFLECTS); }); for (const o of w.mirrored) reflective(o);
   w.update = (time, focus, camVel, camera) => { // snap the shadow frustum to whole texels so edges do not crawl
     if (camera) flora.userData.update?.(camera);
-    aurora?.update(); lm.update(time); w.weather.userData.cv.copy(camVel); const a = Math.round(focus.dot(R) / texel) * texel, b = Math.round(focus.dot(Up) / texel) * texel, d = focus.dot(D); c.copy(R).multiplyScalar(a).addScaledVector(Up, b).addScaledVector(D, d); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(D, 200);
+    sky.update(time); aurora?.update(); lm.update(time); w.weather.userData.cv.copy(camVel); const a = Math.round(focus.dot(R) / texel) * texel, b = Math.round(focus.dot(Up) / texel) * texel, d = focus.dot(D); c.copy(R).multiplyScalar(a).addScaledVector(Up, b).addScaledVector(D, d); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(D, 200);
   };
-  w.dispose = () => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) for (const x of Array.isArray(m) ? m : [m]) { for (const k of ['map', 'emissiveMap']) x[k]?.dispose?.(); x.dispose(); } if (o.isInstancedMesh) o.dispose(); if (o.isLight) o.dispose?.(); }); w.road.userData.info.dispose(); terrain.bakeTex.dispose(); terrain.heightTex.dispose(); w.env.dispose(); aurora?.dispose(); w.beam?.dispose(); };
+  w.dispose = () => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) for (const x of Array.isArray(m) ? m : [m]) { for (const k of ['map', 'emissiveMap']) x[k]?.dispose?.(); x.dispose(); } if (o.isInstancedMesh) o.dispose(); if (o.isLight) o.dispose?.(); }); w.road.userData.info.dispose(); terrain.bakeTex.dispose(); terrain.heightTex.dispose(); w.env.dispose(); sky.dispose(); aurora?.dispose(); w.beam?.dispose(); };
   return w;
 }
