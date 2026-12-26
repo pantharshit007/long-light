@@ -125,7 +125,7 @@ export const TREES = {
   },
   pine(m, r, level) { // umbrella pine
     const H = 7.6 + r() * 1.8, t = stem(r, H, 0.34, 0.2, 1.3, 7), top = at(t, 1), lobes = ring(r, 8, 2.7, H + 0.7, 1.4, 0.56, 0.16).concat(ring(r, 5, 1.15, H + 1.25, 1.6, 0.6)).map(b => [b[0] + top[0], b[1], b[2] + top[2], b[3], b[4]]);
-    trunk(m, level, t, { bark: BARK.brown, tint: '#94705c', tile: 0.1 }); const n = crown(m, r, level, lobes, { nodes: 190, each: 5, size: 0.8, cell: 'pine', tints: ['#a9b48a', '#e4e2a8', '#d8c890'], odd: 0.08, dark: 0.3, under: -0.3, lift: 0.75, loose: 0.8 }); limbs(m, level, [at(t, 0.74), at(t, 0.84), at(t, 0.94)], lobes, n, { bark: BARK.brown, tint: '#84614f', r: 0.13, sag: 0.1 });
+    trunk(m, level, t, { bark: BARK.brown, tint: '#80685a', tile: 0.1 }); const n = crown(m, r, level, lobes, { nodes: 230, each: 5, size: 0.74, cell: 'pine', tints: ['#a4b48a', '#d8dea8', '#d0c890'], odd: 0.06, dark: 0.42, under: -0.45, lift: 0.7, loose: 0.9, grow: 1.6 }); limbs(m, level, [at(t, 0.74), at(t, 0.84), at(t, 0.94)], lobes, n, { bark: BARK.brown, tint: '#6e5a4e', r: 0.12, sag: 0.1, twigs: 4 });
   },
   cypress(m, r, level) { // a flame: sprays all point up, around a dark heart
     const H = 9.5 + r() * 2.5, w = 0.95 + r() * 0.2, wide = t => w * Math.pow(Math.sin(Math.PI * (0.13 + 0.87 * t)), 0.8) * (1 + 0.1 * Math.sin(t * 19)), c = ['#a8ac7c', '#dedcae'].map(t => mul(rgb(t), 2.3)), core = rgb('#39431f'), N = level === 2 ? 760 : level ? 130 : 44, a0 = r() * TAU, k0 = r();
@@ -140,7 +140,7 @@ export const TREES = {
     for (let i = 0; i < tiers; i++) {
       const t = i / tiers, y = bare * H + t * (H * (1 - bare) - 0.2), len = W * Math.pow(1 - t, 0.78) + 0.32, n = level === 2 ? Math.round(lerp(9, 4, t)) : level ? 5 : 4;
       for (let k = 0; k < n; k++) { const a = (k + (i % 2) * 0.5) * TAU / n + i * 0.7 + (r() - 0.5) * 0.4, L = len * (0.8 + r() * 0.36), v = 0.75 + r() * 0.35, col = mix(tint[0], tint[1], r()), rise = lerp(0.12, 0.75, t);
-        m.blade([lean * t, y + (r() - 0.5) * 0.3, 0], a, L, rise, lerp(0.62, 0.5, t), L * (level === 2 ? 1.05 : level ? 1.35 : 1.6), 0.5, cell, level === 2 ? 3 : 1, (p, q) => mul(col, v * lerp(0.3, 1.05, smooth(0, 0.85, q)) * lerp(0.8, 1.05, t)), { lift: 0.5, thin: 0.25 }); }
+        m.blade([lean * t, y + (r() - 0.5) * 0.3, 0], a, L, rise, lerp(0.62, 0.5, t), L * (level === 2 ? 1.05 : level ? 1.35 : 1.6), 0.5, cell, level === 2 ? 3 : 1, (p, q) => mul(col, v * lerp(snow ? 0.5 : 0.3, snow ? 1.25 : 1.05, smooth(0, snow ? 0.6 : 0.85, q)) * lerp(0.8, 1.05, t)), { lift: snow ? 1.1 : 0.5, thin: 0.25 }); }
     }
     m.card([lean, H - 0.9, 0], [0, 1, 0], [0, 0, 1], 1.1, 0.5, cell, [0, 1, 0], () => tint[1]); if (level) m.card([lean, H - 0.9, 0], [0, 1, 0], [1, 0, 0], 1.1, 0.5, cell, [0, 1, 0], () => tint[1]);
   },

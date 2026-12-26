@@ -136,7 +136,7 @@ export function plantForest(renderer, map, kinds, quality) {
   const shots = photograph(renderer, map, leafy.map(k => k.models[2]), quality.mobile ? 96 : 128), frames = []; let total = 0;
   for (const [row, k] of kinds.entries()) {
     const box = k.models[2].boundingBox, tall = Math.max(box.max.y, box.max.x); k.size = tall; const big = THREE.MathUtils.clamp(tall / 9, 0.32, 1.9); // small things may change over sooner
-    const a = 30 * big * reach, b = 96 * Math.pow(big, 0.8) * reach; k.edge = new THREE.Vector4(a, a * 1.22 + 1, b, b * 1.15 + 2); k.range = (k.range || 9999) * (quality.mobile ? 0.8 : 1);
+    const a = 24 * big * reach, b = 96 * Math.pow(big, 0.8) * reach; k.edge = new THREE.Vector4(a, a * 1.22 + 1, b, b * 1.15 + 2); k.range = (k.range || 9999) * (quality.mobile ? 0.8 : 1);
     if (!k.rock) frames.push({ size: new THREE.Vector4(...k.models[2].userData.frame, k.range), edge: k.edge });
     const e = { value: k.edge }, mesh = (geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, 16); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.userData.grass = true; m.setColorAt(0, C.set('#fff')); group.add(m); return m; };
     k.mats = [2, 1].map(l => k.rock ? k.rock : plantMaterial(map, l, e, tall * 0.24)); k.full = mesh(k.models[2], k.mats[0]); k.mid = mesh(k.models[1], k.mats[1]);
