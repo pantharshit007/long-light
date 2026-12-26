@@ -68,6 +68,8 @@ uniform vec3 uSunDir, uSunCol, uZenith, uMid, uHorizon, uGlow, uBakeP, uCloudLit
 uniform vec2 uSkyK; uniform vec4 uFogP; uniform float uDark; uniform vec4 uBeamP, uBeamD;
 #define nz(p) texture2D(tNoise, p)
 /* How much of your headlights falls on a point, before anything stands in the way. */
+// 1 on the car the beam belongs to: its own hood and roof sit right behind the lamps and must not shine.
+float ownCar(vec3 p){ vec3 d = p - uBeamP.xyz; vec2 f = normalize(uBeamD.xz + vec2(0., 1e-5)); float a = dot(d.xz, f); return step(-1.95, d.y)*step(a, .5)*step(-5.6, a)*step(abs(d.x*f.y - d.z*f.x), 1.75); }
 float beamAt(vec3 p){ vec3 d = p - uBeamP.xyz; float l = length(d), c = dot(d, uBeamD.xyz)/max(l, .01); return uBeamP.w*smoothstep(.80, .985, c)*smoothstep(uBeamD.w*2.7, uBeamD.w*.6, l)*smoothstep(.2, 2., l); }
 vec3 skyBase(vec3 rd){
   float h = max(rd.y, 0.);
@@ -134,7 +136,7 @@ export function atmos(mat, o = {}) {
     f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       { float cs = uDark > .5 ? 1. : bk.x * cloudShade(vWPos); ${o.noShade ? 'cs = 1.;' : ''}
         if (uDark > .5) { // what the lamps scatter around the car itself, without a shine of its own
-          vec3 q = uBeamP.xyz + vec3(0., 1., 0.) - vWPos; float l = length(q); reflectedLight.directDiffuse += diffuseColor.rgb*vec3(1., .91, .78)*uBeamP.w*.24*(.4 + .6*max(dot(normal, normalize((viewMatrix*vec4(q, 0.)).xyz)), 0.))/(1. + l*l*.012)*smoothstep(30., 8., l); }
+          vec3 q = uBeamP.xyz + vec3(0., 1., 0.) - vWPos; float l = length(q); reflectedLight.directDiffuse += diffuseColor.rgb*vec3(1., .91, .78)*uBeamP.w*.24*(.4 + .6*max(dot(normal, normalize((viewMatrix*vec4(q, 0.)).xyz)), 0.))/(1. + l*l*.012)*smoothstep(30., 8., l)*(1. - .88*ownCar(vWPos)*smoothstep(.6, .95, dot(normal, viewMatrix[1].xyz))); }
         if (uDark > .5) reflectedLight.directDiffuse *= 1. + 3.4*smoothstep(.55, .95, dot(normal, viewMatrix[1].xyz)); // rough ground throws a low beam back far better than plain shading says
         reflectedLight.directDiffuse *= mix(1., cs, ${o.shadeMix || '1.'}); reflectedLight.directSpecular *= cs;
         reflectedLight.indirectDiffuse *= mix(.45, 1., bk.y); reflectedLight.indirectSpecular *= mix(.35, 1., bk.y); }`);
