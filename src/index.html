@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="180x180" href="/*ICON.PNG*/">
 <link rel="icon" type="image/svg+xml" sizes="any" href="/*ICON.SVG*/">
 <link rel="apple-touch-icon" href="/*ICON.PNG*/">
-<meta name="claude:search" content="Long Light is a 3D arcade racing game in the browser. Drive four original cars on seven roads from dawn to midnight, drift with the brake key, collect canisters and time your boosts. Low-poly landscapes, warm light, original music. LAN rooms for 2–8 drivers, single race, police chase, elimination, time trial and a four-race day; keyboard, gamepad or touch.">
-<meta name="description" content="Race seven roads from dawn to midnight in this 3D arcade racer. Take on rivals, beat the clock or host a LAN race.">
+<meta name="claude:search" content="Long Light is a 3D arcade racing game in the browser. Drive four original cars on nine roads from dawn to midnight, from a jungle with swinging logs to a fen with no light but your own, drift with the brake key, collect canisters and time your boosts. Low-poly landscapes, warm light, original music. LAN rooms for 2–8 drivers, single race, police chase, elimination, time trial and a four-race day; keyboard, gamepad or touch.">
+<meta name="description" content="Race nine roads from dawn to midnight in this 3D arcade racer. Take on rivals, beat the clock or host a LAN race.">
 <style>/*CSS*/</style>
 </head>
 <body data-screen="boot">
@@ -153,7 +153,7 @@
   </section>
 
   <section id="settings" class="screen veil">
-    <h2>Settings</h2>
+    <header><h2>Settings</h2><button id="closeBtn" data-go="closeSettings" aria-label="Close settings" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></header>
     <div class="fields" id="fields"></div>
     <div class="keys" id="guide"><div class="row tabs" aria-label="Guide"><button type="button" data-tab="drive">Controls</button><button type="button" data-tab="boost">Boost</button><button type="button" data-tab="road">Road</button><button type="button" data-tab="police">Police</button></div>
       <dl data-page="drive">
@@ -200,8 +200,7 @@
         </dl>
       </div>
     </div>
-    <nav class="menu inline"><button data-go="closeSettings">Done</button></nav>
-    <p class="note">Version /*VERSION*/</p>
+    <p class="note">Changes apply right away. Version /*VERSION*/</p>
   </section>
 
   <section id="photo" class="screen">

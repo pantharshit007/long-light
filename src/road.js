@@ -8,8 +8,12 @@ const LOOK = {
   noon: { a: '#5b5350', b: '#7a6d66', edge: '#fff6e2', mid: '#ffb21a', drift: '#c47a45', driftAmt: 0.6, kerbA: '#d8432a', kerbB: '#fff3dc' },
   dusk: { a: '#4a4346', b: '#6a5f60', edge: '#fff0da', mid: '#fff0da', drift: '#b58f62', driftAmt: 0.35, kerbA: '#1f5fa8', kerbB: '#fdf0dd' },
   night: { a: '#3a4654', b: '#5c6c7c', edge: '#ffb13d', mid: '#cfe0ee', drift: '#dfeaf6', driftAmt: 1.6, kerbA: '#d8372f', kerbB: '#eef6ff' },
+  jungle: { a: '#3b3d3a', b: '#5a5b52', edge: '#f1efdc', mid: '#f2c230', drift: '#8c4122', driftAmt: 0.8, kerbA: '#d8402b', kerbB: '#f4efdc' },
+  dark: { a: '#2b2c30', b: '#45474c', edge: '#f4f4ee', mid: '#f4f4ee', drift: '#33291d', driftAmt: 0.4, kerbA: '#c9332a', kerbB: '#f0f0ea' },
 };
 export const LAMP_GAP = 64;
+/** Signs that only shine when your headlights are on them. */
+export const RETRO = 'totalEmissiveRadiance *= .015 + 2.6*beamAt(vWPos);';
 
 /** Sweep a cross-section [[lateral, height], ...] along part of the track. */
 export function sweep(t, from, count, section, opts = {}) {
@@ -104,7 +108,8 @@ export function buildRoad(course, t, terrain) {
       vec4 mr = mirrored(vWPos, wn.xz*.05, mix(.55, .03, film)); outgoingLight = mix(outgoingLight, mr.rgb, clamp(mr.a*fr*m*uMirror.y, 0., 1.)); }`,
     fNormal: 'normal = normalize((viewMatrix*vec4(bump(gN, vWPos, mix(.35, 1.8, off)*clamp(1. - px*.8, 0., 1.)*(1. - film)) + vec3(gr.r - .5, 0., gr.g - .5)*.34*gk*(1. - film*.97)*(1. - damp*.5), 0.)).xyz);',
     fEmissive: `if (uRd.z > 0.) { float cell = s/uRd.z, side = mod(floor(cell), 2.)*2. - 1.; vec2 q = vec2(x - side*(uE - 2.), (fract(cell) - .5)*uRd.z);
-        float pool = exp(-dot(q, q)*.0085) + inf.z*.55*(.7 + .3*cos(s*1.047)); totalEmissiveRadiance += diffuseColor.rgb*vec3(1., .62, .28)*pool*.5; }`,
+        float pool = exp(-dot(q, q)*.0085) + inf.z*.55*(.7 + .3*cos(s*1.047)); totalEmissiveRadiance += diffuseColor.rgb*vec3(1., .62, .28)*pool*.5; }${course.dark ? `
+      totalEmissiveRadiance += (uEdge*edge + uMidC*center)*wear*beamAt(vWPos)*.5*exp(-length(vWPos - uBeamP.xyz)*.011); // painted lines have glass beads in them` : ''}`,
   });
   const X = [-E - 4.5, -E - 0.2, -W - 0.5, -W, -W * 0.5, 0, W * 0.5, W, W + 0.5, E + 0.2, E + 4.5], H = [-3, -0.1, -0.03, 0.02, 0.04, 0.06, 0.04, 0.02, -0.03, -0.1, -3];
   chunks(t, 14, (a, n) => { const m = new THREE.Mesh(sweep(t, a, n, X.map((x, i) => [x, H[i]])), mat); m.receiveShadow = true; group.add(m); });
@@ -123,6 +128,13 @@ export function buildRoad(course, t, terrain) {
   } else if (B === 'rail') {
     strip([[0.06, 0.42], [-0.04, 0.48], [0.04, 0.58], [-0.04, 0.7], [0.06, 0.78]], '#b9bcc0', metal, { flat: true });
     group.add(...instanced(merge([box(0.12, 1.1, 0.16, '#77706a', 0, 0.2, 0), box(0.02, 0.1, 0.1, '#ff5a28', 0.09, 0.62, 0)]), solid, each(5, 0.16), true, 4));
+  } else if (B === 'post') { // a dull rail on white marker posts
+    strip([[0.06, 0.40], [-0.04, 0.46], [0.04, 0.55], [-0.04, 0.66], [0.06, 0.73]], '#6d7176', metal, { flat: true });
+    group.add(...instanced(merge([box(0.14, 1.15, 0.12, '#e4e4dc', 0, 0.3, 0), box(0.146, 0.2, 0.126, '#16171a', 0, 0.72, 0)]), solid, each(9, 0.14), true, 4));
+  } else if (B === 'bamboo') { // three thick canes lashed to posts
+    const cane = y => [0, 1, 2, 3, 4, 5, 6].map(k => [0.1 + Math.cos(k * Math.PI / 3) * 0.072, y + Math.sin(k * Math.PI / 3) * 0.072]), knot = (x, y, z) => { const k = noise(x * 0.35, z * 0.35 + y * 7); return (Math.abs(k) < 0.045 ? 0.62 : 0.92) + 0.22 * noise(x * 0.05, z * 0.05 + y * 3); };
+    for (const [y, c] of [[0.34, '#a88b45'], [0.63, '#c4a553'], [0.91, '#b59a4c']]) strip(cane(y), c, solid, { shade: knot });
+    group.add(...instanced(merge([cyl(0.1, 0.12, 1.5, 6, '#8f7a3c', 0, 0.45, 0), ...[0.34, 0.63, 0.91].map(y => box(0.27, 0.11, 0.24, '#4d3a22', 0.02, y, 0))]), solid, each(3.6, 0.22), true, 4));
   } else if (B === 'lacquer') {
     strip([[0, 0.72], [0, 0.88], [0.14, 0.88], [0.14, 0.72]], '#c3321f', solid, { flat: true, step: 2 });
     strip([[0.03, 0.34], [0.03, 0.46], [0.11, 0.46], [0.11, 0.34]], '#a52a1c', solid, { flat: true, step: 2 });
@@ -141,7 +153,7 @@ export function buildRoad(course, t, terrain) {
     const list = []; let last = -99;
     for (let i = 0; i < t.N; i++) if (t.k[i] * dir > 0.0125 && i - last > 7 && !t.gallery[i] && !t.gap(i, -dir)) { last = i; const p = t.pos(i, -dir * (E + 1.1), {}); list.push([p.px, p.py + 1.55, p.pz, p.yaw + Math.PI - dir * 0.35, 1]); }
     if (!list.length) continue;
-    const tex = arrow(dir), sm = atmos(new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: course.lamps ? 0.8 : 0.12, roughness: 0.6 }), { key: 'chev' });
+    const tex = arrow(dir), sm = atmos(new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: course.beams ? 0.8 : 0.12, roughness: 0.6 }), { key: 'chev' + !!course.dark, fEmissive: course.dark ? RETRO : '' });
     group.add(...instanced(new THREE.BoxGeometry(1.9, 0.95, 0.07), sm, list)); group.add(...instanced(box(0.09, 1.6, 0.09, '#5a5457', 0, -1.1, -0.06), solid, list));
   }
 
@@ -150,7 +162,7 @@ export function buildRoad(course, t, terrain) {
     if (!t.bridge[i0] || t.bridge[mod(i0 - 1, t.N)]) continue;
     const parts = [];
     let n = 0; while (t.bridge[(i0 + n) % t.N]) n++;
-    const cream = '#e9d3b2', sh = (x, y, z) => 0.82 + 0.3 * noise(x * 0.4, z * 0.4 + y * 0.5);
+    const cream = { jungle: '#8f8e74', dark: '#56585c' }[course.id] || '#e9d3b2', sh = (x, y, z) => 0.82 + 0.3 * noise(x * 0.4, z * 0.4 + y * 0.5);
     parts.push(paint(sweep(t, i0 - 6, n + 12, [[-E - 0.9, 0.05], [-E - 0.9, -1.5], [-E + 0.4, -2.1], [E - 0.4, -2.1], [E + 0.9, -1.5], [E + 0.9, 0.05]], { flat: true }), cream, sh));
     const span = 11, bays = Math.floor(n / span);
     for (let b = 0; b <= bays; b++) {
@@ -201,7 +213,7 @@ function gantry(course, t, solid) {
     c.fillRect(0, H - 14, W, 14);
   });
   for (const s of [-1, 1]) {
-    const b = new THREE.Mesh(new THREE.PlaneGeometry(w - 1.2, 2.2), atmos(new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#fff', emissiveIntensity: course.lamps ? 0.55 : 0.08, roughness: 0.7 }), { key: 'banner' }));
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(w - 1.2, 2.2), atmos(new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#fff', emissiveIntensity: course.beams ? 0.55 : 0.08, roughness: 0.7 }), { key: 'banner' }));
     b.position.set(0, 7.4, s * 0.62); if (s < 0) b.rotation.y = Math.PI; g.add(b);
   }
   const lights = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.24, 0.24, 0.12, 20).rotateX(Math.PI / 2), new THREE.ShaderMaterial({

@@ -48,6 +48,7 @@ export const U = {
   uCloud: { value: 0.5 }, uCloudScale: { value: 0.6 }, uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() },
   uStars: { value: 0 }, uAurora: { value: 0 }, uMoon: { value: 0 }, uWet: { value: 0 }, uThaw: { value: 1 }, uMist: { value: 0 },
   tGrain: { value: null }, tAurora: { value: white }, tMirror: { value: white }, uMirror: { value: new THREE.Vector2() }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorP: { value: new THREE.Vector4(0, 1, 0, 0) },
+  uDark: { value: 0 }, uBeamP: { value: new THREE.Vector4() }, uBeamD: { value: new THREE.Vector4(0, 0, 1, 1) }, // your headlights: where they are and how strong, where they point and how far
 };
 export const initAtmos = () => { U.tNoise.value = noiseTexture(); U.tGrain.value = grainTexture(); softenShadows(); };
 
@@ -57,15 +58,19 @@ export function setCourseLight(c) {
   U.uSunCol.value.set(c.sun.color); U.uZenith.value.set(s.zenith); U.uMid.value.set(s.mid); U.uHorizon.value.set(s.horizon); U.uGlow.value.set(s.glow);
   U.uSkyK.value.set(...s.k); U.uFogP.value.set(...c.fog); U.uCloud.value = s.cloud; U.uCloudScale.value = s.cloudScale;
   U.uCloudLit.value.set(s.cloudLit); U.uCloudShade.value.set(s.cloudShade); U.uStars.value = s.stars || 0; U.uAurora.value = s.aurora || 0;
-  U.uMoon.value = c.moon ? 1 : 0; U.uCloudShadow.value = c.moon ? 0.15 : 0.55;
+  U.uMoon.value = c.moon ? 1 : 0; U.uDark.value = c.dark ? 1 : 0; U.uCloudShadow.value = c.moon ? 0.15 : 0.55;
 }
 
 export const PARS = `
 uniform float uTime, uCloudShadow, uCloud, uCloudScale, uStars, uAurora, uMoon;
 uniform sampler2D tNoise, tBake, tGrain, tMirror, tAurora; uniform float uWet, uThaw; uniform vec2 uMirror; uniform mat4 uMirrorM; uniform vec4 uMirrorP;
 uniform vec3 uSunDir, uSunCol, uZenith, uMid, uHorizon, uGlow, uBakeP, uCloudLit, uCloudShade;
-uniform vec2 uSkyK; uniform vec4 uFogP;
+uniform vec2 uSkyK; uniform vec4 uFogP; uniform float uDark; uniform vec4 uBeamP, uBeamD;
 #define nz(p) texture2D(tNoise, p)
+/* How much of your headlights falls on a point, before anything stands in the way. */
+// 1 on the car the beam belongs to: its own hood and roof sit right behind the lamps and must not shine.
+float ownCar(vec3 p){ vec3 d = p - uBeamP.xyz; vec2 f = normalize(uBeamD.xz + vec2(0., 1e-5)); float a = dot(d.xz, f); return step(-1.95, d.y)*step(a, .5)*step(-5.6, a)*step(abs(d.x*f.y - d.z*f.x), 1.75); }
+float beamAt(vec3 p){ vec3 d = p - uBeamP.xyz; float l = length(d), c = dot(d, uBeamD.xyz)/max(l, .01); return uBeamP.w*smoothstep(.80, .985, c)*smoothstep(uBeamD.w*2.7, uBeamD.w*.6, l)*smoothstep(.2, 2., l); }
 vec3 skyBase(vec3 rd){
   float h = max(rd.y, 0.);
   vec3 c = mix(uHorizon, uMid, 1. - exp(-h*uSkyK.x));
@@ -129,7 +134,10 @@ export function atmos(mat, o = {}) {
     if (o.fLights) f = f.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + o.fLights);
     if (o.fEmissive) f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + o.fEmissive);
     f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-      { float cs = bk.x * cloudShade(vWPos); ${o.noShade ? 'cs = 1.;' : ''}
+      { float cs = uDark > .5 ? 1. : bk.x * cloudShade(vWPos); ${o.noShade ? 'cs = 1.;' : ''}
+        if (uDark > .5) { // what the lamps scatter around the car itself, without a shine of its own
+          vec3 q = uBeamP.xyz + vec3(0., 1., 0.) - vWPos; float l = length(q); reflectedLight.directDiffuse += diffuseColor.rgb*vec3(1., .91, .78)*uBeamP.w*.24*(.4 + .6*max(dot(normal, normalize((viewMatrix*vec4(q, 0.)).xyz)), 0.))/(1. + l*l*.012)*smoothstep(30., 8., l)*(1. - .88*ownCar(vWPos)*smoothstep(.6, .95, dot(normal, viewMatrix[1].xyz))); }
+        if (uDark > .5) reflectedLight.directDiffuse *= 1. + 3.4*smoothstep(.55, .95, dot(normal, viewMatrix[1].xyz)); // rough ground throws a low beam back far better than plain shading says
         reflectedLight.directDiffuse *= mix(1., cs, ${o.shadeMix || '1.'}); reflectedLight.directSpecular *= cs;
         reflectedLight.indirectDiffuse *= mix(.45, 1., bk.y); reflectedLight.indirectSpecular *= mix(.35, 1., bk.y); }`);
     f = f.replace('#include <opaque_fragment>', (o.fOut || '') + '\n#include <opaque_fragment>');
@@ -164,12 +172,13 @@ vec3 skyFull(vec3 rd, bool disc){
     vec3 g = rd*190.; vec3 ip = floor(g), fp = fract(g) - .5;
     float h = fract(sin(dot(ip, vec3(127.1, 311.7, 74.7)))*43758.5453);
     float tw = .6 + .4*sin(uTime*2.5 + h*90.);
-    c += step(.988, h)*smoothstep(.34, .0, length(fp))*tw*vec3(.8, .9, 1.)*1.5*smoothstep(.02, .3, rd.y);
+    c += step(.988, h)*smoothstep(.34, .0, length(fp))*tw*vec3(.8, .9, 1.)*1.5*uStars*smoothstep(.02, .3, rd.y);
   }
   if (uAurora > 0.) c += aurora(rd);
   float s = dot(rd, uSunDir);
   if (disc){
-    if (uMoon > .5){
+    if (uDark > .5) { /* a new moon: nothing up there */ }
+    else if (uMoon > .5){
       float r = acos(clamp(s, -1., 1.))/.034;
       c = mix(c, vec3(2.4, 2.6, 2.8)*(.72 + .5*nz(rd.xy*2.3).r), smoothstep(1., .93, r)); c += vec3(.25, .4, .55)*exp(-r*.55)*.5;
     } else c += uSunCol*smoothstep(.99945, .9997, s)*26.;
@@ -219,12 +228,12 @@ export function makeWater(level, heightTex, bakeP) {
         if (uMirror.x > 0.) { vec4 mr = mirrored(vW, N.xz*vec2(.22, .45)*min(1., 30./dist + .12), .10); refl = mix(refl, mr.rgb, mr.a*uMirror.x); }
         vec3 deep = mix(uZenith*.16 + vec3(0., .018, .03), uHorizon*.10, .3), shal = mix(vec3(.05, .34, .33), uMid, .25)*(.25 + .75*(1. - uMoon*.85));
         vec3 body = mix(shal, deep, 1. - exp(-max(depth, 0.)*.16));
-        vec2 b = baked(vec3(vW.x, uLevel, vW.z)); body *= mix(.6, 1., b.x);
+        vec2 b = baked(vec3(vW.x, uLevel, vW.z)); body *= mix(.6, 1., b.x); if (uDark > .5) body *= .03 + .5*beamAt(vW)*exp(-length(vW - uBeamP.xyz)*.02);
         vec3 c = mix(body, refl, fr);
         float sp = pow(max(dot(normalize(r), uSunDir), 0.), 420.); c += uSunCol*sp*22.*b.x*(1. - uMoon*.7);
         float wave = sin(depth*2.3 - t*1.1 + nz(p*.03).r*9.)*.5 + .5;
         float foam = smoothstep(2.6, .0, depth)*smoothstep(.42, .75, nz(p*.11 + t*.01).g*.7 + wave*.5) + smoothstep(.45, .0, depth)*.8;
-        c = mix(c, (uHorizon*.6 + uSunCol*.35*b.x)*(1. - uMoon*.7), clamp(foam, 0., 1.)*.75*in01);
+        c = mix(c, (uHorizon*.6 + uSunCol*.35*b.x)*(1. - uMoon*.7), clamp(foam, 0., 1.)*(uDark > .5 ? .12 : .75)*in01);
         gl_FragColor = vec4(haze(c, vW), 1.);
       }`,
   }));

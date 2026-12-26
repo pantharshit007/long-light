@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { clamp, lerp, smooth } from './util.js';
 
 const PX = 256, CELL = 64, MOST = 60;
+/** The sheet of water a puddle throws over the windscreen, in seconds: how fast it lands, how long it stays whole, and how long it takes to run off. */
+export const SHEET = { land: 0.12, hold: 0.9, clear: 2.6 };
 
 /** One mark, drawn once. Water stores which way its surface leans in red and green, so the last pass can bend the
     view through it. Dirt stores how thick it is in blue, as a blot with specks thrown around it. */
@@ -19,20 +21,26 @@ function mark(dirt) {
 
 /** Water and dirt on the windscreen. Positions run from -1 to 1 up the screen, and by the same measure across it. */
 export class Glass {
-  constructor() { this.drops = []; this.wide = 1; }
+  constructor() { this.drops = []; this.wide = 1; this.sheet = 0; this.age = 9; this.flow = 0; }
   /** Dry again, also in the picture: nothing calls update() once you have left the car. */
-  clear(u) { this.drops.length = 0; u.wet.value = 0; }
+  clear(u) { this.drops.length = 0; this.sheet = 0; u.wet.value = u.film.value.x = 0; }
   add(dirt, k, wait = 0) {
     if (this.drops.length >= MOST) return; const x = (Math.random() < 0.5 ? -1 : 1) * Math.random() ** 0.7 * this.wide, big = Math.random() ** 2.2;
     this.drops.push({ dirt, x, y: Math.random() * 1.9 - 0.95, r: (dirt ? 0.035 + big * 0.065 : 0.026 + big * 0.1) * (0.75 + 0.35 * k) * lerp(0.5, 1, clamp(Math.abs(x) / (this.wide * 0.55))) /* the middle stays clear enough to drive by */, wait, t: 0, hold: 0.35 + Math.random() * 0.95, go: 0.6 + Math.random() * 0.8, beat: Math.random() * 6, run: 0, pic: Math.floor(Math.random() * 4) });
   }
   /** The car has just driven into water, `k` from 0 to 1. */
-  hit(k) { for (let n = Math.round(8 + 14 * k); n > 0; n--) this.add(false, k, Math.random() * 0.2); for (let n = Math.round(3 + 6 * k); n > 0; n--) this.add(true, k, 0.03 + Math.random() * 0.2); }
+  hit(k) {
+    const now = this.cover(); this.sheet = Math.max(now, lerp(0.5, 1, smooth(0, 0.7, k))); this.age = now > 0.05 ? SHEET.land : 0; this.flow = Math.random() * 10; // a second puddle tops the water up, it never piles higher
+    for (let n = Math.round(8 + 14 * k); n > 0; n--) this.add(false, k, Math.random() * 0.2); for (let n = Math.round(3 + 6 * k); n > 0; n--) this.add(true, k, 0.03 + Math.random() * 0.2);
+  }
+  /** How much of the sheet is on the glass now, 0 to 1. At 1 about half of the view is lost. */
+  cover() { const t = this.age - SHEET.land; return this.sheet * (t < 0 ? this.age / SHEET.land : 1 - smooth(SHEET.hold, SHEET.hold + SHEET.clear, t)); }
   /** It is still in the water. */
   spray(k, dt) { if (Math.random() < 9 * k * dt) this.add(Math.random() < 0.25, k); }
   /** The air pushes the drops up and out, and takes the last of them about two and a half seconds after they land. A parked car keeps them. */
   update(dt, v, seen, wide, u) {
-    this.wide = wide; const air = clamp(Math.abs(v) / 14), push = 0.12 + 0.95 * clamp(Math.abs(v) / 60); let k = 0;
+    this.wide = wide; this.age += dt * lerp(0.4, 1, clamp(Math.abs(v) / 14)); this.flow += dt * (0.1 + 0.5 * clamp(Math.abs(v) / 60)); const film = this.cover(); if (film < 0.004 && this.age > SHEET.land) this.sheet = 0; u.film.value.set(seen ? film : 0, this.flow, wide);
+    const air = clamp(Math.abs(v) / 14), push = 0.12 + 0.95 * clamp(Math.abs(v) / 60); let k = 0;
     for (const d of this.drops) {
       if (d.wait > 0) { d.wait -= dt; this.drops[k++] = d; continue; } d.t += dt * air; d.left = 1 - smooth(d.hold, d.hold + 1.15, d.t);
       const jerk = 0.55 + 0.45 * Math.sin(d.t * 9 + d.beat), s = d.dirt ? 0.35 : 1, l = Math.hypot(d.x * 0.7, 1); d.run = push * air * d.go * s * jerk * smooth(d.hold * 0.4, d.hold + 0.5, d.t); d.ux = d.x * 0.7 / l; d.uy = 1 / l;

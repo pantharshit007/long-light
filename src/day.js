@@ -10,7 +10,7 @@ export const SKIES = {
   frost: { name: 'Frost', tip: 'Ice in the bends melts a little every lap.' },
   sand: { name: 'Blown sand', tip: 'Drifts lie on one side of the road and slow you down.' },
 };
-const CLIMATE = { dawn: ['rain', 'frost'], noon: ['sand', 'rain'], dusk: ['rain', 'sand'], night: ['frost'], sol: ['sand', 'rain'], haku: ['rain', 'frost'], keys: ['rain', 'sand'] };
+const CLIMATE = { dawn: ['rain', 'frost'], noon: ['sand', 'rain'], dusk: ['rain', 'sand'], night: ['frost'], sol: ['sand', 'rain'], haku: ['rain', 'frost'], keys: ['rain', 'sand'], jungle: ['rain'], dark: ['rain', 'frost'] };
 
 export const GOALS = {
   clean: { need: 1, text: () => 'Finish without damage' },
@@ -72,13 +72,13 @@ function weathered(c, sky) {
   const [far, base, fall, dens] = c.fog;
   if (sky === 'rain') return {
     ...c, sun: { ...c.sun, power: c.sun.power * 0.5, color: mix(c.sun.color, '#dfe6f2', 0.45) },
-    sky: { ...s, ...tint('#66738c', 0.5), cloud: 0.92, cloudLit: mix(s.cloudLit, '#aab4c6', 0.55), cloudShade: mix(s.cloudShade, '#4d566b', 0.6) },
-    hemi: [mix(c.hemi[0], '#aebbd2', 0.5), mix(c.hemi[1], '#6d7078', 0.35), c.hemi[2] * 1.2], fog: [far * 1.55, base, fall, dens * 1.5], shafts: c.shafts * 0.35,
+    sky: { ...s, ...(c.dark ? { cloud: 0.92, stars: 0.08 } : { ...tint('#66738c', 0.5), cloud: 0.92, cloudLit: mix(s.cloudLit, '#aab4c6', 0.55), cloudShade: mix(s.cloudShade, '#4d566b', 0.6) }) },
+    hemi: [mix(c.hemi[0], '#aebbd2', c.dark ? 0.1 : 0.5), mix(c.hemi[1], '#6d7078', c.dark ? 0.08 : 0.35), c.hemi[2] * 1.2], fog: [far * 1.55, base, fall, dens * 1.5], shafts: c.shafts * 0.35,
     weather: { type: 'rain', count: 2400 },
   };
   if (sky === 'frost') return {
-    ...c, sun: { ...c.sun, color: mix(c.sun.color, '#eef4ff', 0.35) }, sky: { ...s, ...tint('#cfe2f5', c.moon ? 0.08 : 0.26) },
-    hemi: [mix(c.hemi[0], '#d5e6fb', 0.4), mix(c.hemi[1], '#9db0c4', 0.4), c.hemi[2]], fog: [far * 1.2, base, fall, dens * 1.35],
+    ...c, sun: { ...c.sun, color: mix(c.sun.color, '#eef4ff', 0.35) }, sky: { ...s, ...tint('#cfe2f5', c.dark ? 0.01 : c.moon ? 0.08 : 0.26) },
+    hemi: [mix(c.hemi[0], '#d5e6fb', c.dark ? 0.12 : 0.4), mix(c.hemi[1], '#9db0c4', c.dark ? 0.12 : 0.4), c.hemi[2]], fog: [far * 1.2, base, fall, dens * 1.35],
     weather: c.moon ? c.weather : { type: 'snow', count: 520 },
     ground: c.moon ? c.ground : c.ground + `
       float ice = smoothstep(.42,.62, nz(p.xz*.031).g*.6 + nz(p.xz*.008).r*.5)*smoothstep(.55,.85,n.y); c = mix(c, vec3(.74,.80,.88), ice*.72); rough = mix(rough, .62, ice);`,
@@ -98,7 +98,7 @@ export function courseFor(course, day) {
 
 /* ---------- three suns a road ---------- */
 export const SUNS = { win: 'Win a race', lap: 'Beat the target lap', goal: 'Complete a goal' };
-const TARGET = { dawn: [52, 49.5], noon: [62, 59], dusk: [54.5, 51.5], night: [58, 54.5], sol: [54.5, 51.5], haku: [60, 57], keys: [59.5, 56] }, SLOWER = { clear: 1, rain: 1.02, frost: 1.035, sand: 1.02 };
+const TARGET = { dawn: [52, 49.5], noon: [62, 59], dusk: [54.5, 51.5], night: [58, 54.5], sol: [54.5, 51.5], haku: [60, 57], keys: [59.5, 56], jungle: [54, 51], dark: [59.5, 56.5] }, SLOWER = { clear: 1, rain: 1.02, frost: 1.035, sand: 1.02 };
 /** Lap times to beat: one for the sun, and a harder one shown only after it. */
 export const targets = (id, d) => TARGET[id].map(t => Math.round(t * SLOWER[d.sky] * 10) / 10);
 export const sunCount = suns => Object.values(suns).reduce((n, s) => n + Object.keys(SUNS).filter(k => s[k]).length, 0);
