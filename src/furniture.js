@@ -1,16 +1,17 @@
 import * as THREE from 'three';
 import { TAU, clamp, mod, makeNoise, merge, paint, canvasTex, rng } from './util.js';
 import { atmos } from './atmos.js';
-import { K, Kit, archMat, tone } from './arch.js';
+import { K, Kit, archMat, roadId, tone } from './arch.js';
 import { instanced, place } from './road.js';
 
 /* What stands along the road: walls, rails, boards, lamps, bridges, tunnels and the start. Every 150 m or so is one mesh. */
+const XY = p => [p[0], p[1]], HIGH = p => [p[0], p[1] + 40]; // a pattern laid straight across several faces; HIGH is out of reach of the mud
 const { PAINT, RUBBLE, WOOD, CONCRETE, SNOW, METAL, GLOW, OLD, COPE, CANE, CHEVRON, LINING, PLASTER, GLASS } = K;
 const LAMP = [1, 0.54, 0.22], STEEL = '#a3a8ab';
 
 export function furnish(course, t, terrain, group, lampGap) {
-  const E = t.edge, noise = makeNoise(course.seed + 5), mat = archMat(), id = { 'Marea Keys': 'keys', 'Sol Basin': 'sol', 'Haku Sound': 'haku' }[course.name] || course.id, made = [], n0 = Math.round(t.length / 150), kits = Array.from({ length: n0 }, () => new Kit());
-  const start = c => Math.floor(c * t.N / n0), kitAt = f => kits[Math.min(n0 - 1, Math.floor(mod(f, t.N) * n0 / t.N))], add = (kit, change = 45, cast = true) => { if (kit.empty) return; const m = kit.mesh(mat, cast, change); group.add(m); made.push(m); return m; };
+  const E = t.edge, noise = makeNoise(course.seed + 5), mat = archMat(), id = roadId(course), made = [], n0 = Math.round(t.length / 150), kits = Array.from({ length: n0 }, () => new Kit());
+  const start = c => Math.floor(c * t.N / n0), kitAt = f => kits[Math.min(n0 - 1, Math.floor(mod(f, t.N) * n0 / t.N))], add = (kit, change = 28, cast = true) => { if (kit.empty) return; const m = kit.mesh(mat, cast, change); group.add(m); made.push(m); return m; };
   group.userData.detail = camera => { for (const m of made) m.userData.detail(camera.position); };
   /** Stretches of barrier in each piece, stopping where a side road leaves. */
   const each = fn => kits.forEach((k, c) => { for (const sd of [-1, 1]) { let from = null; const a = start(c), b = start(c + 1); for (let i = a; i <= b; i++) { const shut = i < b && !t.gap(i, sd); if (shut) from ??= i; else if (from != null) { if (i - from > 0) fn(k, sd, from, i - from, from > a, i < b); from = null; } } } });
@@ -23,7 +24,7 @@ export function furnish(course, t, terrain, group, lampGap) {
   if (B === 'stone') {
     const keys = id === 'keys', c = keys ? '#dcd6c6' : '#c0a47c', top = keys ? '#e9e4d8' : '#cdb48e', wob = (f, q) => 0.035 * noise(f * 0.83, q * 3.1) + 0.03 * noise(f * 0.11, 5);
     each((k, sd, a, n, open, shut) => {
-      strip(k, sd, a, n, [[-0.03, -0.5], [0.03, 0.74]], RUBBLE, c); strip(k, sd, a, n, [[0.47, 0.74], [0.56, -1.9]], RUBBLE, c); strip(k, sd, a, n, [[-0.02, 0.70], [-0.06, 0.78], [-0.02, 0.86], [0.10, 0.915], [0.25, 0.93], [0.40, 0.915], [0.52, 0.86], [0.56, 0.78], [0.52, 0.70]], COPE, top, { jag: wob });
+      strip(k, sd, a, n, [[-0.03, -0.5], [0.03, 0.74]], RUBBLE, c); strip(k, sd, a, n, [[0.47, 0.74], [0.56, -0.7]], RUBBLE, c); strip(k, sd, a, n, [[-0.02, 0.70], [-0.06, 0.78], [-0.02, 0.86], [0.10, 0.915], [0.25, 0.93], [0.40, 0.915], [0.52, 0.86], [0.56, 0.78], [0.52, 0.70]], COPE, top, { jag: wob });
       for (const [on, f] of [[open, a], [shut, a + n]]) if (on) { const p = t.pos(f, sd * (E + 0.25), {}); k.at(p.px, p.py, p.pz, p.yaw, () => k.box(0, -0.9, 0, 0.8, 1.95, 0.8, RUBBLE, c, { b: 0.06, v0: -0.9 }).box(0, 1.05, 0, 0.96, 0.17, 0.96, COPE, top, { b: 0.06, skip: '' })); }
     });
   } else if (B === 'rail' || B === 'post') { // W-beam: a folded steel band bolted to posts through a spacer
@@ -66,9 +67,9 @@ export function furnish(course, t, terrain, group, lampGap) {
         if (b < bays) { const a = Math.round(f), m = Math.round(f + len) - a; k.sweep(t, a, m, [[-E + 0.4, -0.76], [E - 0.4, -0.76]], CONCRETE, tone(c, 0.8)); k.sweep(t, a, m, [[-0.5, -0.75], [-0.4, -2.0], [0.4, -2.0], [0.5, -0.75]], CONCRETE, tone(c, 0.9)); }
         k.at(p.x, p.y0, p.z, p.yaw, () => { k.at(0, 0, 0, 0, () => { const X = E + 0.2, a = -2.18, m = -2.7, q = -3.5; for (const z of [0.85, -0.85]) k.at(0, 0, 0, z > 0 ? 0 : Math.PI, () => k.face([[-X * 0.62, q, 0.85], [X * 0.62, q, 0.85], [X, m, 0.85], [X, a, 0.85], [-X, a, 0.85], [-X, m, 0.85]], CONCRETE, c, 0, 1.2)); k.face([[-X, a, 0.85], [X, a, 0.85], [X, a, -0.85], [-X, a, -0.85]], CONCRETE, c); for (const s of [-1, 1]) k.at(0, 0, 0, s > 0 ? 0 : Math.PI, () => k.face([[X, m, 0.85], [X, m, -0.85], [X, a, -0.85], [X, a, 0.85]], CONCRETE, c, 0, 1).face([[X * 0.62, q, 0.85], [X * 0.62, q, -0.85], [X, m, -0.85], [X, m, 0.85]], CONCRETE, tone(c, 0.8), 0, 1)); k.near(() => { for (const x of [-E + 1.3, 0, E - 1.3]) k.box(x, -2.18, 0, 0.7, 0.18, 0.6, PAINT, '#33332f', { skip: '' }); for (const s of [-1, 1]) k.box(s * (E + 0.955), -0.6, 0, 0.02, 0.66, 0.07, PAINT, '#1d1c1b', { skip: '' }).lathe(s * (E + 0.7), -1.5, 1.6, [[0.05, 0], [0.05, 0.8]], 6, METAL, '#6f7274'); }); }, 1, 0, -Math.atan(p.slope)); for (const s of [-1, 1]) k.lathe(s * E * 0.5, -H, 0, [[0.78, 0], [0.78, H - 3.3]], 16, CONCRETE, c); if (course.water != null && terrain.at(p.x, p.z) < course.water) k.box(0, course.water - p.y0 - 0.9, 0, E * 1.5, 1.7, 3.4, CONCRETE, tone(c, 0.85), { b: 0.25 }); });
       } else {
-        k.at(p.x, p.y0, p.z, p.yaw, () => { k.box(0, -H, 0, 2 * E + 1.4, H - 1, 2.5, kind, c, { b: 0.35, v0: 2, skip: 'bt' }); for (const y of [-7.7]) k.box(0, y, 0, 2 * E + 1.8, 0.4, 2.9, PAINT, tone(c, 1.05), { b: 0.12, skip: '' }); });
-        if (b < bays) { const a = t.pos(f + len / 2, 0, {}), half = len * t.ds / 2 - 1.1, Z = E + 0.66, yc = -1.6 - Math.min(half, 6.4), rise = Math.min(half, 6.4), N = 14; k.at(a.x, a.y0, a.z, a.yaw + Math.PI / 2, () => {
-          const at = i => { const q = Math.PI * (1 - i / N); return [Math.cos(q) * half, yc + Math.sin(q) * rise]; }; for (const s of [0, 1]) k.at(0, 0, 0, s * Math.PI, () => { for (let i = 0; i < N; i++) { const [x0, y0] = at(i), [x1, y1] = at(i + 1); k.face([[x0, y0, Z], [x1, y1, Z], [x1, -0.3, Z], [x0, -0.3, Z]], kind, c); k.near(() => { const g = (x, y, q) => { const d = Math.hypot(x / half, (y - yc) / rise) || 1; return [x * (1 + q / half), y + q * (y - yc) / rise / d]; }, [u0, w0] = g(x0, y0, 0.55), [u1, w1] = g(x1, y1, 0.55); k.face([[x0, y0, Z + 0.05], [x1, y1, Z + 0.05], [u1, w1, Z + 0.05], [u0, w0, Z + 0.05]], PAINT, tone(c, 0.9 + 0.25 * Math.abs(Math.sin(i * 7 + b)))); }); } }); // a ring of cut stones round the arch
+        k.at(p.x, p.y0, p.z, p.yaw, () => { k.box(0, -H, 0, 2 * E + 1.4, H - 1, 2.5, kind, c, { b: 0.12, v0: 2, skip: 'bt' }); for (const y of [-7.7]) k.box(0, y, 0, 2 * E + 1.8, 0.4, 2.9, PAINT, tone(c, 1.05), { b: 0.12, skip: '' }); });
+        if (b < bays) { const a = t.pos(f + len / 2, 0, {}), half = len * t.ds / 2 - 0.75, Z = E + 0.66, yc = -1.6 - Math.min(half, 6.4), rise = Math.min(half, 6.4), N = 14; k.at(a.x, a.y0, a.z, a.yaw + Math.PI / 2, () => {
+          const at = i => { const q = Math.PI * (1 - i / N); return [Math.cos(q) * half, yc + Math.sin(q) * rise]; }; for (const s of [0, 1]) k.at(0, 0, 0, s * Math.PI, () => { for (let i = 0; i < N; i++) { const [x0, y0] = at(i), [x1, y1] = at(i + 1); k.over(HIGH, () => k.face([[x0, y0, Z], [x1, y1, Z], [x1, -0.3, Z], [x0, -0.3, Z]], kind, c)); k.near(() => { const g = (x, y, q) => { const d = Math.hypot(x / half, (y - yc) / rise) || 1; return [x * (1 + q / half), y + q * (y - yc) / rise / d]; }, [u0, w0] = g(x0, y0, 0.55), [u1, w1] = g(x1, y1, 0.55); k.face([[x0, y0, Z + 0.05], [x1, y1, Z + 0.05], [u1, w1, Z + 0.05], [u0, w0, Z + 0.05]], PAINT, tone(c, 0.9 + 0.25 * Math.abs(Math.sin(i * 7 + b)))); }); } }); // a ring of cut stones round the arch
           k.sheet(N, 1, (i, j) => { const [x, y] = at(i); return [x, y, j ? -Z : Z, i, j * 2 * Z]; }, kind, tone(c, 0.72)); }); }
       }
       if (b % 3 === 2 || b === bays) { add(k, 60); k = new Kit(); }
@@ -95,7 +96,7 @@ export function furnish(course, t, terrain, group, lampGap) {
       k.sweep(t, a, m, line.map(([x, y]) => [x * 1.12, y * 1.17 - 0.6]).reverse(), CONCRETE, tone(face, 0.8)); add(k, 80); }
     for (const [end, f] of [[0, i], [1, i + n]]) { const p = t.pos(f, 0, {}), k = new Kit(); k.at(p.x, p.y0, p.z, p.yaw + (end ? 0 : Math.PI), () => {
       const b = (x, y) => [x, y + clamp(x, -E - 1, E + 1) * p.slope * (end ? -1 : 1)], w = X + 5, top = 11.6, outer = [[w, -3], [w, 5.2], [w - 2.4, 8.4], [w - 4.6, 9.6], [4, top], [-4, top], [4.6 - w, 9.6], [2.4 - w, 8.4], [-w, 5.2], [-w, -3]], inner = line.map(([x, y], j) => b(x, j === 0 || j === 9 ? -3 : y));
-      for (let j = 0; j < 9; j++) { const A = inner[j], B0 = inner[j + 1], C = outer[j + 1], D = outer[j]; k.face([[A[0], A[1], 1], [D[0], D[1], 1], [C[0], C[1], 1], [B0[0], B0[1], 1]], fk, face); }
+      k.over(XY, () => { for (let j = 0; j < 9; j++) { const A = inner[j], B0 = inner[j + 1], C = outer[j + 1], D = outer[j]; k.face([[A[0], A[1], 1], [D[0], D[1], 1], [C[0], C[1], 1], [B0[0], B0[1], 1]], fk, face); } });
       const put = (pts, z0, z1, kind, col) => { for (let j = 0; j + 1 < pts.length; j++) { const [x0, y0] = pts[j], [x1, y1] = pts[j + 1]; k.face([[x0, y0, z1], [x1, y1, z1], [x1, y1, z0], [x0, y0, z0]], kind, col); } };
       for (let j = 0; j < 9; j++) { const A = inner[j], B0 = inner[j + 1], g = 0.09, C = [B0[0] * (1 + g * 0.6), B0[1] * (1 + g)], D = [A[0] * (1 + g * 0.6), A[1] * (1 + g)]; k.face([[A[0], A[1], 1.22], [D[0], D[1], 1.22], [C[0], C[1], 1.22], [B0[0], B0[1], 1.22]], CONCRETE, '#bdb6a6'); put([D, C], 1, 1.22, CONCRETE, '#bdb6a6'); } put(inner, -0.4, 1.22, CONCRETE, '#a59f91'); put(outer, -5, 1, fk, tone(face, 0.85));
       const lip = outer.map(([x, y]) => [x * 1.02, y + 0.42]); for (let j = 1; j < 8; j++) { const A = outer[j], B0 = outer[j + 1], C = lip[j + 1], D = lip[j]; k.face([[A[0], A[1], 1.35], [D[0], D[1], 1.35], [C[0], C[1], 1.35], [B0[0], B0[1], 1.35]], CONCRETE, '#cbc3b1'); put([D, C], -0.2, 1.35, CONCRETE, '#cbc3b1'); put([B0, A], 1, 1.35, CONCRETE, '#8f887a'); }

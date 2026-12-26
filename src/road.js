@@ -24,7 +24,7 @@ export function sweep(t, from, count, section, opts = {}) {
   for (let r = 0; r < rows; r++) {
     const i = mod(from + r * step, t.N), s = (from + r * step) * t.ds;
     section.forEach(([l, h], k) => {
-      const jag = opts.jag ? opts.jag(i, k) : 0, ll = l + jag * Math.sign(l) * 0.5, cl = clamp(ll, -t.edge - 1, t.edge + 1);
+      if (opts.shape) [l, h] = opts.shape(i, k, l, h); const jag = opts.jag ? opts.jag(i, k) : 0, ll = l + jag * Math.sign(l) * 0.5, cl = clamp(ll, -t.edge - 1, t.edge + 1);
       P.push(t.x[i] + t.rx[i] * ll, t.y[i] + cl * t.slope[i] + h + jag, t.z[i] + t.rz[i] * ll); uv.push(opts.wall ? h + 4 + Math.abs(l) : ll, s);
     });
   }
@@ -123,7 +123,7 @@ export function buildRoad(course, t, terrain) {
       totalEmissiveRadiance += (uEdge*edge + uMidC*center)*wear*beamAt(vWPos)*.5*exp(-length(vWPos - uBeamP.xyz)*.011); // painted lines have glass beads in them` : ''}`,
   });
   const X = [-E - 4.5, -E - 0.2, -W - 0.5, -W, -W * 0.5, 0, W * 0.5, W, W + 0.5, E + 0.2, E + 4.5], H = [-3, -0.1, -0.03, 0.02, 0.04, 0.06, 0.04, 0.02, -0.03, -0.1, -3];
-  chunks(t, 14, (a, n) => { const m = new THREE.Mesh(sweep(t, a, n, X.map((x, i) => [x, H[i]])), mat); m.receiveShadow = true; group.add(m); });
+  chunks(t, 14, (a, n) => { const m = new THREE.Mesh(sweep(t, a, n, X.map((x, i) => [x, H[i]]), { shape: (i, k, l, h) => (t.bridge[i] && (k === 0 || k === 10) ? [Math.sign(l) * (E + 0.5), -0.3] : [l, h]) }), mat); m.receiveShadow = true; group.add(m); });
   group.userData.roadMat = mat; group.userData.info = infoTex;
 
   furnish(course, t, terrain, group, lampGap);

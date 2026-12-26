@@ -23,10 +23,10 @@ const FN = `flat varying int vK; varying vec3 vC; varying vec2 vS; uniform vec2 
 const LOOK = `vec4 wear; vec3 pore; vec2 lean = vec2(0.); vec3 glow = vec3(0.); float shiny = .84, metal = 0., px, gk; {
   vec3 dx = dFdx(vWPos), dy = dFdy(vWPos), fn = cross(dx, dy), a = abs(fn); vec2 sx = dFdx(vS), sy = dFdy(vS); px = length(sx) + length(sy); gk = smoothstep(75., 8., length(vWPos - cameraPosition));
   bool up = a.y > max(a.x, a.z), sideways = a.x > a.z; vec2 u = up ? vWPos.xz : sideways ? vWPos.zy : vWPos.xy; vec4 d = vec4(dFdx(u), dFdy(u)); float ly = vK == ${K.SNOW} ? 6. : vK == ${K.TAR} ? ${ASPHALT}. : vK == ${K.OLD} || vK == ${K.RUBBLE} || vK == ${K.COPE} ? 4. : 3.;
-  wear = scan(u, ly, d, .42); vec4 big = scan(u.yx, ly, d.yxwz, .09); wear.r = mix(big.r, wear.r*.7 + big.r*.3, gk); vec2 l = (wear.gb - .5)*gk; pore = (up ? vec3(l.x, 0., l.y) : sideways ? vec3(0., l.y, l.x) : vec3(l.x, l.y, 0.))*.5;
+  vec4 big = scan(u.yx, ly, d.yxwz, .09); wear = big; if (gk > 0.) { wear = scan(u, ly, d, .42); wear.r = mix(big.r, wear.r*.7 + big.r*.3, gk); } vec2 l = (wear.gb - .5)*gk; pore = (up ? vec3(l.x, 0., l.y) : sideways ? vec3(0., l.y, l.x) : vec3(l.x, l.y, 0.))*.5;
   vec3 c = vC; vec4 n1 = nz(vS*.045 + .1), n2 = nz(vS*.31); float foot = 0.;
   if (vK == ${K.PLASTER}) { // limewash: clouds of old repairs, rain stains running down, and stone showing where a patch has dropped off
-    float run = nz(vec2(vS.x*.55, vS.y*.035)).g, off = smoothstep(.60, .68, n1.a*.62 + n2.r*.30 + .12*smoothstep(1.4, 0., vS.y)) ; c *= (.80 + .34*n1.r)*(.88 + .26*wear.r)*(1. - .34*smoothstep(.54, .82, run)*smoothstep(-.5, 2.5, vS.y)); c = mix(c, vC*vec3(.60, .52, .44)*(.55 + .8*wear.r), off*.85); foot = 1.; pore *= .5; }
+    float run = nz(vec2(vS.x*.19, vS.y*.012)).g*.6 + nz(vec2(vS.x*.045, vS.y*.02)).r*.4, off = smoothstep(.60, .68, n1.a*.62 + n2.r*.30 + .12*smoothstep(1.4, 0., vS.y)) ; c *= (.80 + .34*n1.r)*(.88 + .26*wear.r)*(1. - .30*smoothstep(.48, .74, run)*smoothstep(-.5, 2.5, vS.y)); c = mix(c, vC*vec3(.60, .52, .44)*(.55 + .8*wear.r), off*.85); foot = 1.; pore *= .5; }
   else if (vK == ${K.TILE}) { // half-round clay tiles in overlapping rows
     float w = .23, x = vS.x/w, id = floor(x + .5), y = vS.y/.36 + .22*hs(vec2(id, 5.)), r = floor(y), f = y - r, one = hs(vec2(id, r)), far = smoothstep(.05, .20, px); float roll = cos(x*6.2832);
     vec3 t = c*mix(vec3(.74, .66, .62), vec3(1.22, 1.14, 1.02), one); t = mix(t, c*vec3(.62, .66, .58), smoothstep(.55, .75, n2.a)*.6); c = mix(t*(.42 + .58*smoothstep(-.9, .5, roll))*(1. - .55*smoothstep(.80, 1., f))*(1. + .18*smoothstep(.10, .0, f)), c*.70, far)*(.72 + .5*wear.r)*(.82 + .36*n1.r); lean = vec2(-1.05*sin(x*6.2832), -.16)*(1. - far); shiny = .78; }
@@ -46,8 +46,8 @@ const LOOK = `vec4 wear; vec3 pore; vec2 lean = vec2(0.); vec3 glow = vec3(0.); 
     else { float in1 = paper ? .75 + .25*n1.r : .45 + .75*smoothstep(1.3, .1, length(vec2(fract(one*7.)*1.4 + .3, 1.1) - vS*.7)); glow = vec3(1., .56, .22)*in1*(1. - bar)*(paper ? .9 : 1.5)*uShine.x; c = mix(vec3(.3, .22, .14), frame, bar); shiny = .7; } }
   else if (vK == ${K.CONCRETE} || vK == ${K.LINING}) { // cast in panels, with tie holes, a weathered face and rain marks
     vec2 q = vS/vec2(2.7, 1.35), f = (fract(q) - .5)*vec2(2.7, 1.35), i = floor(q); float show = smoothstep(.16, .03, px), j = max(soft(abs(f.x) - 1.35, .008, .010 + px), soft(abs(f.y) - .675, .006, .010 + px)), hole = smoothstep(.034 + px, .026, length(abs(f) - vec2(.75, .36))); float run = nz(vec2(vS.x*.42, vS.y*.022)).a, run2 = nz(vec2(vS.x*1.9, vS.y*.05)).g;
-    c *= (.90 + .16*mix(.5, hs(i), show))*(1. - (j*.42 + hole*.6)*show)*(.66 + .60*wear.r)*(.80 + .4*n1.r)*(1. - .42*smoothstep(.50, .74, run*.7 + run2*.3)); foot = 1.; shiny = .9;
-    if (vK == ${K.LINING}) { glow = c*vec3(1., .60, .27)*(.55 + .45*cos(vS.x*.785))*smoothstep(-1., 6., vS.y)*.55; foot = 0.; } } // the lamps of a tunnel or gallery wash its walls
+    c *= (.90 + .16*mix(.5, hs(i), show))*(1. - (j*.42 + hole*.35)*show)*(.66 + .60*wear.r)*(.80 + .4*n1.r)*(1. - (up ? .12 : .42)*smoothstep(.50, .74, run*.7 + run2*.3)); foot = 1.; shiny = .9;
+    if (vK == ${K.LINING}) { glow = c*vec3(1., .70, .42)*(.72 + .28*cos(vS.x*.785))*.55; foot = 0.; } } // the lamps of a tunnel or gallery wash its walls
   else if (vK == ${K.SNOW}) { c *= .80 + .26*wear.r + .10*n1.r; pore *= 1.3; shiny = .72; }
   else if (vK == ${K.THATCH}) { float s = nz(vec2(vS.x*1.7, vS.y*.10)).g, t = nz(vec2(vS.x*.6, vS.y*.035)).a; c *= (.45 + .8*s)*(.6 + .8*t)*(.86 + .14*smoothstep(.0, .2, fract(vS.y/1.1 + n1.r))); c = mix(c, vec3(.075, .105, .03), smoothstep(.52, .68, n1.a)*.55); lean = vec2((s - .5)*1.4*gk, 0.); shiny = .95; }
   else if (vK == ${K.METAL}) { float s = nz(vec2(vS.x*2.2, vS.y*.03)).g, rust = smoothstep(.62, .76, n2.a*.55 + n1.r*.5); c *= (.72 + .42*wear.r)*(.82 + .36*s); c = mix(c, vec3(.17, .075, .035), rust*.55); shiny = .52 - (wear.r - .5)*.4 + rust*.3; metal = .72*(1. - rust); pore *= .3; }
@@ -61,8 +61,11 @@ const LOOK = `vec4 wear; vec3 pore; vec2 lean = vec2(0.); vec3 glow = vec3(0.); 
   diffuseColor.rgb = max(c, 0.);
   if (dot(lean, lean) > 1e-6) { float det = sx.x*sy.y - sy.x*sx.y; if (abs(det) > 1e-9) { vec3 T = (dx*sy.y - dy*sx.y)/det, B = (dy*sx.x - dx*sy.x)/det; pore -= (T/max(length(T), 1e-3)*lean.x + B/max(length(B), 1e-3)*lean.y); } } }`;
 
-const SHINE = new THREE.Vector2(1, 1);
-export const setShine = (windows, lamps) => SHINE.set(windows, lamps);
+const SHINE = new THREE.Vector2(1, 1), LIGHTS = { dusk: [0.55, 9], dawn: [0.5, 5], haku: [0.25, 3], night: [1.7, 12], dark: [1.5, 9] }; // how bright lit windows and lamps are at each hour
+/** Which road this is, also for the ones that borrow another's look. Sets its lights. */
+export function roadId(course) { const id = { 'Marea Keys': 'keys', 'Sol Basin': 'sol', 'Haku Sound': 'haku' }[course.name] || course.id; SHINE.set(...(LIGHTS[id] || [0.12, 4])); return id; }
+/** A lamp of exactly this brightness, whatever the hour. */
+export const glow = c => c.map(v => v / SHINE.y);
 export const archMat = () => atmos(new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, envMapIntensity: 0.6, side: THREE.DoubleSide }), {
   key: 'arch', uniforms: { uShine: { value: SHINE } }, vPars: 'attribute vec4 aC; attribute vec2 aS; flat varying int vK; varying vec3 vC; varying vec2 vS;', vMain: 'vK = int(aC.a*255. + .5); vC = aC.rgb*aC.rgb; vS = aS;',
   fPars: FN, fColor: LOOK, fRough: 'roughnessFactor = clamp(shiny + (.5 - wear.r)*.25, .06, 1.);', fNormal: 'metalnessFactor = metal; normal = normalize(normal + (viewMatrix*vec4(pore, 0.)).xyz);', fEmissive: 'totalEmissiveRadiance = glow;',
@@ -76,16 +79,18 @@ export const tone = (c, k, to, t = 0) => { const a = rgb(c), b = to ? rgb(to) : 
 
 /** Collects flat faces into one mesh. Faces made inside near() are only drawn close by, those inside far() only from a distance. */
 export class Kit {
-  constructor() { this.p = []; this.n = []; this.c = []; this.s = []; this.sets = [[], [], []]; this.i = this.sets[1]; this.m = new THREE.Matrix4(); }
+  constructor() { this.p = []; this.n = []; this.c = []; this.s = []; this.sets = [[], [], []]; this.i = this.sets[1]; this.m = new THREE.Matrix4(); this.map = null; }
   /** Work in a frame of its own: moved, turned and scaled. */
   at(x, y, z, ry, fn, s = 1, rx = 0, rz = 0) { const was = this.m; this.m = was.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(s, s, s))); fn(this); this.m = was; return this; }
+  /** Let the pattern run straight across several faces: `map` gives a point's place on it. */
+  over(map, fn) { const was = this.map; this.map = map; fn(this); this.map = was; return this; }
   near(fn) { const was = this.i; this.i = this.sets[2]; fn(this); this.i = was; return this; }
   far(fn) { const was = this.i; this.i = this.sets[0]; fn(this); this.i = was; return this; }
   put(p, n, k, c, s, t) { _v.set(p[0], p[1], p[2]).applyMatrix4(this.m); this.p.push(_v.x, _v.y, _v.z); this.n.push(n.x, n.y, n.z); this.c.push(c[0], c[1], c[2], k); this.s.push(s, t); return this.p.length / 3 - 1; }
   /** A flat convex face, corners anticlockwise from outside. Its first edge is its foot: the pattern runs along that edge and up from it. */
   face(pts, k, color, u0 = 0, v0 = 0, su = 1, sv = 1) {
     const c = rgb(color), o = pts[0]; _a.set(pts[1][0] - o[0], pts[1][1] - o[1], pts[1][2] - o[2]).normalize(); const q = pts[pts.length - 1]; _b.set(q[0] - o[0], q[1] - o[1], q[2] - o[2]); _n.crossVectors(_a, _b).normalize(); _b.crossVectors(_n, _a);
-    const ax = _a.x, ay = _a.y, az = _a.z, bx = _b.x, by = _b.y, bz = _b.z, n = _n.clone().transformDirection(this.m), id = pts.map(p => { const x = p[0] - o[0], y = p[1] - o[1], z = p[2] - o[2]; return this.put(p, n, k, c, u0 + (x * ax + y * ay + z * az) * su, v0 + (x * bx + y * by + z * bz) * sv); });
+    const ax = _a.x, ay = _a.y, az = _a.z, bx = _b.x, by = _b.y, bz = _b.z, n = _n.clone().transformDirection(this.m), id = pts.map(p => { const x = p[0] - o[0], y = p[1] - o[1], z = p[2] - o[2]; if (this.map) return this.put(p, n, k, c, ...this.map(p)); return this.put(p, n, k, c, u0 + (x * ax + y * ay + z * az) * su, v0 + (x * bx + y * by + z * bz) * sv); });
     for (let i = 2; i < id.length; i++) this.i.push(id[0], id[i - 1], id[i]); return this;
   }
   /** A box standing on (x, y, z). `b` cuts its edges back; `skip` leaves out faces nobody sees ('b' below, 't' above). */

@@ -1,19 +1,19 @@
 import * as THREE from 'three';
 import { TAU, rng } from './util.js';
 import { atmos } from './atmos.js';
-import { K, Kit, archMat, setShine, tone } from './arch.js';
+import { K, Kit, archMat, roadId } from './arch.js';
 import * as H from './houses.js';
 import { templeRuins, fenRuins } from './ruins.js';
 
 const { PLASTER, RUBBLE, WOOD, TIN, CONCRETE, METAL, PAINT, OLD, GLOW } = K;
 /** Buildings and other things worth looking at. Each group of them is one mesh, so what is out of sight costs nothing. */
 export function buildLandmarks(course, t, terrain) {
-  const group = new THREE.Group(), r = rng(course.seed + 77), mat = archMat(), E = t.edge, anim = [], id = { 'Marea Keys': 'keys', 'Sol Basin': 'sol', 'Haku Sound': 'haku' }[course.name] || course.id, water = course.water ?? -99, made = []; group.name = 'landmarks';
+  const group = new THREE.Group(), r = rng(course.seed + 77), mat = archMat(), E = t.edge, anim = [], id = roadId(course), water = course.water ?? -99, made = []; group.name = 'landmarks';
   for (const [x, z, w] of terrain.pitch || []) terrain.clear.push([x, z, w, w - 2]); // the tents at the start
-  setShine(...({ dusk: [0.55, 9], dawn: [0.5, 5], haku: [0.25, 3], night: [1.7, 12], dark: [1.5, 9] }[id] || [0.12, 4]));
   const spot = us => us.map(u => { u = course.flip ? course.flip - u : u; let i = 0; while (i < t.N - 1 && t.u[i] < u) i++; return i; });
   const add = (kit, cast = true, change) => { if (kit.empty) return; const m = kit.mesh(mat, cast, change); group.add(m); made.push(m); return m; };
   const low = (x, z, w) => Math.min(...[[-w, -w], [w, -w], [-w, w], [w, w], [0, 0]].map(([a, b]) => terrain.at(x + a, z + b)));
+  const high = (x, z, w) => Math.max(...[[-w, -w], [w, -w], [-w, w], [w, w], [0, 0]].map(([a, b]) => terrain.at(x + a, z + b)));
   const free = (x, z, w) => terrain.roadDist(x, z) > E + 2.5 + w && low(x, z, w) > water + 1 && !terrain.clear.some(c => c[3] && Math.hypot(c[0] - x, c[1] - z) < c[3] + w);
   const claim = (x, z, w, open = 2) => terrain.clear.push([x, z, w + open, w]); // the fourth number is how much the building itself takes up
 
@@ -21,20 +21,20 @@ export function buildLandmarks(course, t, terrain) {
      long it stays near the middle of the view, how near it is, and whether a hill stands in front of it. */
   const looks = []; for (let i = 0; i < t.N; i += 7) looks.push({ x: t.x[i], y: t.y[i] + 1.5, z: t.z[i], tx: t.tx[i], tz: t.tz[i], dim: t.gallery[i] });
   const seen = (x, y, z, near = 25, reach = 330) => { let s = 0, best = null, top = 0; for (const o of looks) { if (o.dim) continue; const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz); if (d < near || d > reach) continue; const c = (dx * o.tx + dz * o.tz) / d; if (c < 0.90) continue; let clear = true; for (let q = 0.15; q < 0.95 && clear; q += 0.1) clear = terrain.at(o.x + dx * q, o.z + dz * q) < o.y + (y + 4 - o.y) * q; if (!clear) continue; const v = ((c - 0.90) / 0.10) * (1 - d / reach) ; s += v; if (v > top) { top = v; best = o; } } return [s, best]; };
-  const sites = (count, { gap = 14, far = 70, w = 7, apart = 150, slope = 0.5, up = [-8, 40], open = 7, tries = 420 } = {}) => {
-    const all = []; for (let n = 0; n < tries; n++) { const p = t.pos(r() * t.N, (r() < 0.5 ? -1 : 1) * (E + gap + r() * (far - gap) + w), {}), x = p.px, z = p.pz; if (!free(x, z, w) || terrain.slopeAt(x, z) > slope) continue; const y = low(x, z, w * 0.7), dy = y - p.y0; if (dy < up[0] || dy > up[1]) continue; const [s, from] = seen(x, y, z); if (from) all.push({ x, y, z, s, from }); }
+  const sites = (count, { gap = 14, far = 70, w = 7, apart = 150, slope = 0.5, up = [-8, 40], open = 7, level = 99, tries = 420 } = {}) => {
+    const all = []; for (let n = 0; n < tries; n++) { const p = t.pos(r() * t.N, (r() < 0.5 ? -1 : 1) * (E + gap + r() * (far - gap) + w), {}), x = p.px, z = p.pz; if (!free(x, z, w) || terrain.slopeAt(x, z) > slope) continue; const [lo, hi] = [low(x, z, w * 0.6), high(x, z, w * 0.6)]; if (hi - lo > level) continue; const y = lo + (hi - lo) * (level < 9 ? 0.85 : 0.35), dy = y - p.y0; if (dy < up[0] || dy > up[1]) continue; const [s, from] = seen(x, y, z); if (from) all.push({ x, y, z, s, from }); }
     all.sort((a, b) => b.s - a.s); const out = []; for (const a of all) { if (out.length >= count) break; if (out.some(b => Math.hypot(a.x - b.x, a.z - b.z) < apart) || !free(a.x, a.z, w)) continue; out.push(a); claim(a.x, a.z, w, open); const dx = a.x - a.from.x, dz = a.z - a.from.z, d = Math.hypot(dx, dz); for (let q = d * 0.45; q < d - w; q += 7) terrain.clear.push([a.from.x + dx * q / d, a.from.z + dz * q / d, 4.5]); a.ry = Math.atan2(-dx, -dz); } return out; // keep trees out of the line of sight
   };
   const beside = (count, gap0, gap1, w, side) => { // plots facing the road
-    const list = []; let tries = 900; while (list.length < count && tries--) { const f = r() * t.N, sd = side || (r() < 0.5 ? -1 : 1), p = t.pos(f, sd * (E + gap0 + w * 0.5 + r() * (gap1 - gap0)), {}); if (terrain.roadDist(p.px, p.pz) < E + gap0 - 1.5 || t.gallery[Math.floor(f)]) continue; const y = low(p.px, p.pz, w * 0.7); if (y < water + 1.5 || terrain.slopeAt(p.px, p.pz) > 0.42) continue; if (list.some(q => Math.hypot(q[0] - p.px, q[2] - p.pz) < w * 2.6) || terrain.clear.some(c => c[3] && Math.hypot(c[0] - p.px, c[1] - p.pz) < c[3] + w)) continue; list.push([p.px, y, p.pz, p.yaw - sd * Math.PI / 2, 0.92 + r() * 0.2]); } return list; };
+    const list = []; let tries = 900; while (list.length < count && tries--) { const f = r() * t.N, sd = side || (r() < 0.5 ? -1 : 1), p = t.pos(f, sd * (E + gap0 + w * 0.5 + r() * (gap1 - gap0)), {}); if (terrain.roadDist(p.px, p.pz) < E + gap0 - 1.5 || t.gallery[Math.floor(f)]) continue; const lo = low(p.px, p.pz, w * 0.55), y = lo + (high(p.px, p.pz, w * 0.55) - lo) * 0.5; if (y < water + 1.5 || terrain.slopeAt(p.px, p.pz) > 0.42) continue; if (list.some(q => Math.hypot(q[0] - p.px, q[2] - p.pz) < w * 2.6) || terrain.clear.some(c => c[3] && Math.hypot(c[0] - p.px, c[1] - p.pz) < c[3] + w)) continue; list.push([p.px, y, p.pz, p.yaw - sd * Math.PI / 2, 0.92 + r() * 0.2]); } return list; };
   /** The same thing in several places: each stands in its own mesh, so far ones are left out when they are behind you. */
   const copies = (fn, list, change) => { for (const [x, y, z, ry, s = 1] of list) add(new Kit().at(x, y, z, ry, fn, s), true, change); };
   /** Many small things: gathered by the piece of the map they stand on. */
   const scatter = (fn, list, change = 60, cell = 220) => { const b = new Map(); for (const a of list) { const k = Math.round(a[0] / cell) * 99 + Math.round(a[2] / cell); (b.get(k) || b.set(k, new Kit()).get(k)).at(a[0], a[1], a[2], a[3], k => fn(k, a), a[4] ?? 1); } for (const k of b.values()) add(k, true, change); };
   /** A cluster of buildings on a slope. They face downhill, or the driver, and stand on terraces. */
-  const village = (site, n, make, { spread = 30, w = 6.5, walls } = {}) => {
-    const kit = new Kit(), at = []; let tries = 260; while (at.length < n && tries--) { const a = r() * TAU, d = at.length ? 9 + Math.sqrt(r()) * spread : 0, x = site.x + Math.sin(a) * d, z = site.z + Math.cos(a) * d; if (terrain.roadDist(x, z) < E + 3 + w || terrain.slopeAt(x, z) > 0.75 || low(x, z, w * 0.6) < water + 1 || at.some(b => Math.hypot(b[0] - x, b[2] - z) < w * 1.75)) continue;
-      const gx = terrain.at(x + 4, z) - terrain.at(x - 4, z), gz = terrain.at(x, z + 4) - terrain.at(x, z - 4), dx = site.from.x - x, dz = site.from.z - z, dl = Math.hypot(dx, dz) || 1, y = terrain.at(x, z) * 0.6 + low(x, z, w * 0.6) * 0.4, ry = Math.atan2(dx / dl - gx * 0.35, dz / dl - gz * 0.35) + (r() - 0.5) * 0.4; at.push([x, y, z]); claim(x, z, w, 0.5); kit.at(x, y, z, ry, () => { make(kit, at.length - 1); if (walls && r() < 0.7) kit.box((r() - 0.5) * 3, -4, w + 0.4, w * 2.1, 4.35, 0.5, RUBBLE, walls, { v0: -1, b: 0.09 }); }); }
+  const village = (site, n, make, { spread = 30, w = 6.5, walls, steep = 0.42 } = {}) => {
+    const kit = new Kit(), at = []; let tries = 260; while (at.length < n && tries--) { const a = r() * TAU, d = at.length ? 9 + Math.sqrt(r()) * spread : 0, x = site.x + Math.sin(a) * d, z = site.z + Math.cos(a) * d; if (terrain.roadDist(x, z) < E + 3 + w || terrain.slopeAt(x, z) > steep || low(x, z, w * 0.6) < water + 1 || at.some(b => Math.hypot(b[0] - x, b[2] - z) < w * 1.75)) continue;
+      const gx = terrain.at(x + 4, z) - terrain.at(x - 4, z), gz = terrain.at(x, z + 4) - terrain.at(x, z - 4), dx = site.from.x - x, dz = site.from.z - z, dl = Math.hypot(dx, dz) || 1, lo = low(x, z, w * 0.55), y = lo + (high(x, z, w * 0.55) - lo) * 0.62, ry = Math.atan2(dx / dl - gx * 0.35, dz / dl - gz * 0.35) + (r() - 0.5) * 0.4; at.push([x, y, z]); claim(x, z, w, 0.5); kit.at(x, y, z, ry, () => { make(kit, at.length - 1); if (walls && r() < 0.7) kit.box((r() - 0.5) * 3, -4, w + 0.4, w * 2.1, 4.35, 0.5, RUBBLE, walls, { v0: -1, b: 0.09 }); }); }
     add(kit, true, 110); return at; };
   /** Poles beside the road with three sagging wires. */
   const wires = (tint, opacity, bent = 0) => {
@@ -44,7 +44,7 @@ export function buildLandmarks(course, t, terrain) {
   const dry = tint => (k, a) => { for (let i = 0; i < 3; i++) k.box(0, -1.5, -i * 2.6, 13 - i * 1.5, 1.5 + 0.95 + i * 0.75, 0.6, RUBBLE, tint, { v0: -1.5, b: 0.12 }); };
 
   if (id === 'dusk') {
-    const places = sites(5, { gap: 12, far: 80, w: 9, apart: 210, up: [-3, 34] }); places.forEach((p, i) => { if (i < 3) copies(k => H.church(k, { c: ['#dcc193', '#cfae80', '#e3cda2'][i] }), [[p.x, p.y, p.z, p.ry, 1]], 140); village(p, i < 3 ? 13 : 8, k => H.villa(k, r), { walls: '#b79a70', spread: 34 }); });
+    const places = sites(5, { gap: 12, far: 80, w: 9, apart: 210, up: [-3, 34] }); places.forEach((p, i) => { if (i < 3) copies(k => H.church(k, { c: ['#dcc193', '#cfae80', '#e3cda2'][i] }), [[p.x, p.y, p.z, p.ry, 1]], 140); village(p, i < 3 ? 13 : 8, k => H.villa(k, r), { walls: '#b79a70', spread: 34, steep: 0.6 }); });
     copies(k => H.villa(k, r), beside(14, 7, 34, 6)); boats(); head(300, 150, {});
   }
   if (id === 'keys') { for (const p of sites(5, { gap: 8, far: 46, w: 8, apart: 190, up: [-6, 14] })) village(p, 7, k => H.conch(k, r), { spread: 34, w: 7 }); copies(k => H.conch(k, r), beside(12, 6, 26, 6.5)); boats(); head(300, 150, { band: '#c24434', body: '#f2efe6' }); }
@@ -73,8 +73,8 @@ export function buildLandmarks(course, t, terrain) {
       const _v = new THREE.Vector3(), n = terrain.noise, arch = (f, R, tube, seed) => { const g = new THREE.TorusGeometry(R, tube, 18, 60, Math.PI * 1.16), P = g.attributes.position; g.rotateZ(-Math.PI * 0.08); for (let i = 0; i < P.count; i++) { _v.fromBufferAttribute(P, i); const a = Math.atan2(_v.y, _v.x), cx = Math.cos(a) * R, cy = Math.sin(a) * R, k = 1 + 0.42 * n(a * 2.2 + seed, _v.z * 0.12) + 0.5 * Math.max(0, 0.45 - Math.sin(a)) + 0.12 * n(a * 9, _v.z * 0.5 + seed); P.setXYZ(i, cx + (_v.x - cx) * k * (Math.abs(cx + (_v.x - cx) * k) < E + 1.6 && _v.y < 7 ? 0.4 : 1), (cy + (_v.y - cy) * k) * 0.92, _v.z * k * 1.5); } const p = t.pos(f, 0, {}); g.rotateY(p.yaw); g.translate(p.x, p.y0 - 1.5, p.z); g.computeVertexNormals(); const m = new THREE.Mesh(g, terrain.material); m.castShadow = m.receiveShadow = true; group.add(m); };
       const [a1, a2, a3] = spot([9.6, 16.4, 26.5]); arch(a1, E + 9, 5.2, 1); arch(a2, E + 8.5, 4.6, 8); arch(a3, E + 10, 6, 15);
     }
-    if (id === 'noon') copies(k => H.pueblo(k, r), sites(3, { gap: 14, far: 60, w: 12, apart: 300, up: [-5, 26], slope: 0.34 }).map(p => [p.x, p.y, p.z, p.ry, 1.1]), 140); else { copies(k => H.motel(k, r), sites(1, { gap: 10, far: 30, w: 14, up: [-4, 8], slope: 0.25 }).map(p => [p.x, p.y, p.z, p.ry, 1]), 140); copies(k => H.barn(k), sites(3, { gap: 14, far: 60, w: 9, apart: 260, up: [-5, 14], slope: 0.3 }).map(p => [p.x, p.y, p.z, p.ry + 0.5, 1]), 140); }
-    copies(k => H.station(k), sites(id === 'noon' ? 1 : 2, { gap: 5, far: 24, w: 13, apart: 600, up: [-4, 8], slope: 0.3 }).map(p => { const f = {}; t.locate(p.x, p.z, null, f); return [p.x, p.y, p.z, f.yaw - Math.sign(f.lat) * Math.PI / 2, 1]; }), 150);
+    if (id === 'noon') copies(k => H.pueblo(k, r), sites(3, { gap: 14, far: 60, w: 12, apart: 300, up: [-5, 26], level: 3 }).map(p => [p.x, p.y, p.z, p.ry, 1.1]), 140); else { copies(k => H.motel(k, r), sites(1, { gap: 10, far: 30, w: 14, up: [-4, 8], level: 1.8 }).map(p => [p.x, p.y, p.z, p.ry, 1]), 140); copies(k => H.barn(k, { c: '#74463a' }), sites(3, { gap: 14, far: 60, w: 9, apart: 260, up: [-5, 14], slope: 0.3 }).map(p => [p.x, p.y, p.z, p.ry + 0.5, 1]), 140); }
+    copies(k => H.station(k), sites(id === 'noon' ? 1 : 2, { gap: 5, far: 24, w: 13, apart: 600, up: [-4, 8], level: 1.1 }).map(p => { const f = {}; t.locate(p.x, p.z, null, f); return [p.x, p.y, p.z, f.yaw - Math.sign(f.lat) * Math.PI / 2, 1]; }), 150);
     copies(k => H.waterTower(k), sites(3, { gap: 9, far: 34, w: 3.5, apart: 260, up: [-5, 20] }).map(p => [p.x, p.y, p.z, p.ry, 1])); copies(k => H.windpump(k), sites(id === 'noon' ? 2 : 4, { gap: 9, far: 40, w: 4, apart: 240, up: [-5, 20] }).map(p => [p.x, p.y, p.z, p.ry + 0.4, 1])); wires('#6a4a34', 0.55); balloons();
   }
   function balloons() {
