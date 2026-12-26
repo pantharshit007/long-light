@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { beams } from './headlights.js';
 import { clamp } from './util.js';
-import { atmos, U } from './atmos.js';
+import { atmos, U, SKY } from './atmos.js';
 import { frame, buildCar, PART_ORDER } from './car-body.js';
 import { unfold, gaps, livery } from './car-paint.js';
 import { WheelSet, wheelShape, TRACK } from './car-wheels.js';
@@ -83,19 +83,23 @@ const PAINT = `vec3 pc = texture2D(tLivery, vU).rgb, on = normalize(vON); float 
 const FLAKE = `if (far < 9.) { vec3 fa = abs(on); vec2 fq = (fa.y > max(fa.x, fa.z) ? vO.xz : fa.x > fa.z ? vO.zy : vO.xy)*11.; vec3 fl = vec3(nz(fq).g, nz(fq + .37).g, .5) - .5; normal = normalize(normal + fl*.22*smoothstep(9., 2.5, far)); }
   if (far < 14. && gap < .9) { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, nonPerturbedNormal), r2 = cross(nonPerturbedNormal, sx); float det = dot(sx, r1), k = smoothstep(.9, .3, gap)*.011*smoothstep(14., 8., far); vec3 gr = sign(det)*(dFdx(gap)*r1 + dFdy(gap)*r2); vec3 t = abs(det)*nonPerturbedNormal - k*gr; float tl = length(t); if (tl > 1e-12) nonPerturbedNormal = t/tl; }
   if (uWear > .004) { vec3 facet = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); normal = normalize(mix(normal, facet, clamp(uWear*1.5, 0., .9))); nonPerturbedNormal = normal; }`;
+/* Strong colours are candy over metal, which keeps them deep. White and grey stay solid. */
+const SOLID = 'float hi = max(max(pc.r, pc.g), max(pc.b, 1e-3)), sat = (hi - min(min(pc.r, pc.g), pc.b))/hi; metalnessFactor = mix(.12, .68, smoothstep(.25, .8, sat))*(1. - .5*rough);';
+/* The clear coat, with our own sharp picture in place of the soft one. */
+const LACQUER = `if (material.clearcoat > .01) { float f; vec3 r = mirrorOf(nonPerturbedNormal, f); outgoingLight = max(outgoingLight - clearcoatSpecularIndirect*material.clearcoat*vM.z, 0.); outgoingLight = mix(outgoingLight, shine(r, vWPos, uWear*.3)*mix(.3, 1., bk.y), (.075 + .92*f)*material.clearcoat*mix(.25, 1., vM.z)); }`;
 /* Behind the glass: seats, a driver, the steering wheel and a roll cage, worked out as flat cut-outs along the line of sight, and
    the world showing dimly through the windows on the other side. There is no cabin to draw and nothing see-through to sort. */
 const CABIN = `float sdR(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
   vec3 cabin(vec3 o, vec3 d, vec3 rd, float px){
     float tx = ((d.x > 0. ? uCab.w : -uCab.w) - o.x)/(abs(d.x) < 1e-4 ? 1e-4 : d.x), ty = ((d.y > 0. ? uRoof - .06 : uCab.z - .12) - o.y)/(abs(d.y) < 1e-4 ? 1e-4 : d.y), rk = d.z > 0. ? uRake.x : -uRake.y, dz = d.z + rk*d.y, tz = ((d.z > 0. ? uCab.x : uCab.y) - o.z - rk*(o.y - uCab.z))/(abs(dz) < 1e-4 ? 1e-4 : dz); if (tz < 0.) tz = 9.; // the screens lean
-    float t = max(min(max(tx, 0.), min(max(ty, 0.), max(tz, 0.))), 0.); vec3 e = o + d*t, air = uHorizon*.35 + uMid*.15; vec3 c = air*.012;
+    float t = max(min(max(tx, 0.), min(max(ty, 0.), max(tz, 0.))), 0.); vec3 e = o + d*t, air = uHorizon*.35 + uMid*.15; vec3 c = air*.03;
     float up = smoothstep(uCab.z + .02, uCab.z + .05, e.y)*smoothstep(uRoof - .07, uRoof - .11, e.y), hole = t == tx ? smoothstep(.10, .16, uCab.x - e.z - uRake.x*(e.y - uCab.z))*smoothstep(.40, .46, e.z - uCab.y - uRake.y*(e.y - uCab.z)) : smoothstep(.02, -.03, abs(e.x) - uCab.w*.92 + .25*(e.y - uCab.z));
     vec3 world = mix(uHorizon*.16 + uMid*.03, skyBase(vec3(rd.x, max(rd.y, 0.), rd.z)), smoothstep(-.015, .03, rd.y)); c = mix(c, world*.42, up*hole*step(ty, 1e3)*(t == ty ? 0. : 1.));
     if (abs(d.x) > .8) { // from the side they would be edge on: the seats and the driver in profile instead
       for (int i = 0; i < 2; i++) { float x = (i == 0) == (d.x > 0.) ? .36 : -.36, q = (x - o.x)/d.x; if (q < 0.) continue; vec2 p = o.zy + d.zy*q - vec2(uSeat, uCab.z); float f = min(sdR(p + vec2(.02 + p.y*.25, .1), vec2(.055, .26), .05), sdR(p + vec2(.03 + p.y*.2, -.17), vec2(.045, .08), .04)), h = x > 0. ? length(p - vec2(.06, .19)) - .125 : 1., w = px*1.5 + .003; c = mix(c, air*.045, smoothstep(w, -w, f)); c = mix(c, uHelm*air*(.10 + .2*smoothstep(-.02, .12, p.y - .12)), smoothstep(w, -w, h)); }
       return c; }
     // The cut-outs stand at three depths: wheel, seats, cage. Take them from the far one to the near one.
-    float zw = uSeat + .52, zs = uSeat, zc = uSeat - .34, s = d.z > 0. ? 1. : -1.; vec3 lit = air*(.035 + .05*uSunDir.y);
+    float zw = uSeat + .52, zs = uSeat, zc = uSeat - .34, s = d.z > 0. ? 1. : -1.; vec3 lit = air*(.10 + .10*uSunDir.y);
     for (int i = 0; i < 3; i++) {
       float z = i == 1 ? zs : (i == 0) == (s > 0.) ? zw : zc, tt = (z - o.z)/(abs(d.z) < 1e-4 ? 1e-4*s : d.z); if (tt < 0. || tt > t + .25) continue;
       vec2 p = o.xy + d.xy*tt; float y0 = uCab.z, f, w = px*(1. + tt) + .003; vec3 k = lit;
@@ -108,6 +112,14 @@ const CABIN = `float sdR(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; retu
 const CRACK = `if (uWear > .2) { vec2 p = vO.xy - vec2((fract(uSeed*5.) - .5)*.6, uRoof - .2); float r = length(p), w = max(.0035, fwidth(r)*.55), g = (atan(p.y, p.x)/6.2832 + .5)*13. + .025*sin(r*9. + uSeed*20.), id = floor(g), h1 = fract(sin(id*12.99 + uSeed*78.)*43758.5), side = abs(fract(g) - .5);
     float ray = smoothstep(w*1.6, w*.4, (.5 - side)*r*.483)*step(.03, r)*(1. - smoothstep(.16 + .30*h1, .22 + .42*h1, r)), q = r*(1. + .3*(side - .25)) + h1*.05, web = smoothstep(w*1.4, w*.3, abs(fract(q/.15) - .5)*.15)*step(.45, h1), k = max(ray, web*.75)*smoothstep(uWear*1.1, uWear*.5, r)*smoothstep(.12, .3, abs(normalize(vON).z));
     k = max(k, smoothstep(.035, .012, r)*.8); totalEmissiveRadiance += (uHorizon*.35 + .03)*k; }`;
+/* What lacquer and glass mirror, sharp where the environment map is soft: the sky with its clouds, a line of dark land that slides past
+   as you drive, and the road. The hard edge at the horizon is what makes paint look wet. */
+const SHINE = SKY + `
+  vec3 shine(vec3 r, vec3 p, float soft){
+    vec2 a = normalize(r.xz + vec2(1e-4, 0.)); float w = fwidth(r.y) + .012 + soft, land = .035 + .16*max(textureLod(tNoise, (p.xz + a*46.)*.0045, 0.).r - .28, 0.), day = max(uSunDir.y, 0.);
+    vec3 sky = skyMap(normalize(vec3(r.x, max(r.y, .004), r.z))), far = uHorizon*.13 + uMid*.07, road = (uHorizon*.30 + uMid*.18 + uSunCol*day*.16)*vec3(.20, .19, .185);
+    return mix(mix(road, far, smoothstep(-.10, .0, r.y)), sky, smoothstep(land - w, land + w, r.y)); }
+  vec3 mirrorOf(vec3 n, out float f){ vec3 e = normalize(vViewPosition); float c = clamp(dot(n, e), 0., 1.); f = 1. - c; f *= f*f*f*f; return inverseTransformDirection(reflect(-e, n), viewMatrix); }`;
 const CAR = 'uniform float uWear, uSeed, uDead, uRoof, uSeat; uniform vec2 uRake; uniform vec4 uDim, uCab; uniform vec3 uHead, uTail, uStop, uHelm;';
 
 let trimMat, blobMat, beamMat, flameGeo;
@@ -117,7 +129,7 @@ export const trimMaterial = () => trimMat ||= atmos(new THREE.MeshStandardMateri
 /** One plain material for a whole car that is some way off. */
 const farMaterial = u => atmos(new THREE.MeshStandardMaterial({ envMapIntensity: 1.25 }), { key: 'carfar', uniforms: u, vPars: VERT, vMain: PASS, fPars: FRAG + CAR + 'uniform sampler2D tLivery;', fColor: LAMPS + 'diffuseColor.rgb = id > .5 ? vec3(0.) : vC.a > .5 ? texture2D(tLivery, vU).rgb*(1. - .5*uWear) : vC.rgb*vC.rgb;', fRough: 'roughnessFactor = vC.a > .5 ? .24 + .4*uWear : vM.x;', fNormal: 'metalnessFactor = vC.a > .5 ? .3 : vM.y;', fEmissive: 'if (id > .5) totalEmissiveRadiance += lampCol;', fOut: SHADE });
 /** The dark patch under a car. */
-export const groundShadow = () => blobMat ||= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, vertexShader: 'varying vec2 v; void main(){ v = uv*2. - 1.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }', fragmentShader: 'varying vec2 v; void main(){ vec2 q = max(abs(v) - vec2(.52, .70), 0.)/vec2(.48, .30); gl_FragColor = vec4(0., 0., 0., .72*pow(max(1. - length(q), 0.), 1.4)); }' });
+export const groundShadow = () => blobMat ||= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, vertexShader: 'varying vec2 v; void main(){ v = uv*2. - 1.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }', fragmentShader: 'varying vec2 v; void main(){ vec2 q = max(abs(v) - vec2(.52, .70), 0.)/vec2(.48, .30); vec2 w = (abs(v) - vec2(.62, .50))/vec2(.17, .13); float t = max(1. - dot(w, w), 0.); gl_FragColor = vec4(0., 0., 0., max(.72*pow(max(1. - length(q), 0.), 1.4), .92*t)); }' });
 
 /** A mesh that throws a shadow and is never drawn itself. The renderer walks the scene in order and tells every LOD which camera is
     looking, which it does not do for shadows, so one on each side of the mesh hides it for just that moment. */
@@ -138,11 +150,11 @@ export class CarView extends THREE.Group {
       uDim: { value: new THREE.Vector4(F.h, spec.cowl, F.edge(F.h - 0.3), spec.sill) }, uCab: { value: new THREE.Vector4(cab.front - 0.12, cab.rear + 0.1, F.edge((spec.rf + spec.rr) / 2), cab.low - 0.10) }, uRake: { value: new THREE.Vector2(cab.front - cab.rf, cab.rr - cab.rear).divideScalar(spec.roofY - F.edge(0)) } };
     this.deadSide = this.uniforms.uDead.value = seed * 7 % 1 > 0.5 ? 1 : -1; this.wear = 0; this.fallen = PARTS.map(() => 0);
     this.paintMat = atmos(new THREE.MeshPhysicalMaterial({ roughness: 0.34, metalness: 0.42, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.45 }), {
-      key: 'paint', uniforms: this.uniforms, vPars: VERT + CAR, vMain: PASS + DENTS, fPars: FRAG + CAR + 'uniform sampler2D tLivery, tGap;', fColor: PAINT,
-      fRough: 'roughnessFactor = mix(roughnessFactor, .7 - .25*bare, rough);', fLights: 'material.clearcoat *= (1. - rough)*(1. - line)*smoothstep(.15, .5, vM.z);', fNormal: FLAKE, fOut: SHADE,
+      key: 'paint', uniforms: this.uniforms, vPars: VERT + CAR, vMain: PASS + DENTS, fPars: FRAG + CAR + SHINE + 'uniform sampler2D tLivery, tGap;', fColor: PAINT,
+      fRough: 'roughnessFactor = mix(roughnessFactor, .7 - .25*bare, rough);', fLights: 'material.clearcoat *= (1. - rough)*(1. - line)*smoothstep(.15, .5, vM.z);', fNormal: FLAKE + SOLID, fOut: SHADE + LACQUER,
     });
-    this.glassMat = atmos(new THREE.MeshStandardMaterial({ color: '#000', roughness: 0.04, envMapIntensity: 1.9 }), { key: 'glass', uniforms: this.uniforms, vPars: VERT + 'varying vec3 vEye;', vMain: PASS + 'vEye = (cameraPosition - modelMatrix[3].xyz)*mat3(modelMatrix);', fPars: FRAG + CAR + 'varying vec3 vEye;' + CABIN, fRough: LAMPS,
-      fEmissive: `if (id > .5) totalEmissiveRadiance += lampCol; else { vec3 d = normalize(vO - vEye); totalEmissiveRadiance += cabin(vO, d, normalize(vWPos - cameraPosition), length(vViewPosition)*.0012); ${CRACK} }`, fOut: 'if (id > .5) outgoingLight = totalEmissiveRadiance;' });
+    this.glassMat = atmos(new THREE.MeshStandardMaterial({ color: '#000', roughness: 0.04, envMapIntensity: 0 }), { key: 'glass', uniforms: this.uniforms, vPars: VERT + 'varying vec3 vEye;', vMain: PASS + 'vEye = (cameraPosition - modelMatrix[3].xyz)*mat3(modelMatrix);', fPars: FRAG + CAR + SHINE + 'varying vec3 vEye;' + CABIN, fRough: LAMPS,
+      fEmissive: `if (id > .5) totalEmissiveRadiance += lampCol; else { vec3 d = normalize(vO - vEye); totalEmissiveRadiance += cabin(vO, d, normalize(vWPos - cameraPosition), length(vViewPosition)*.0012); ${CRACK} }`, fOut: 'if (id > .5) outgoingLight = totalEmissiveRadiance; else { float f; vec3 r = mirrorOf(normal, f); outgoingLight = mix(outgoingLight, shine(r, vWPos, 0.)*mix(.3, 1., bk.y), .10 + .90*f); }' });
     this.farMat = farMaterial(this.uniforms);
     // Its own view of the shared meshes, so each car can lose its own parts. Handed back in `dispose`.
     const own = this.own = b.spare.pop() || b.levels.map(l => sub(l.geo)); own.forEach((g, i) => g.setDrawRange(0, b.levels[i].whole)); this.trim = own[0];

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { lerp, TAU } from './util.js';
-import { Skin, sheet, skinOf, finish, weld, RUBBER, DARK, PIT } from './skin.js';
+import { Skin, sheet, skinOf, finish, weld, DARK, PIT } from './skin.js';
+
+const RUBBER = { c: '#242427', r: 0.78 };
 
 /* Wheels in units of the tyre's radius, lying on the x axis with the outside at +x. One design per car, and one simple set for far off. */
 const HALF = 0.345, RIM = 0.77;
