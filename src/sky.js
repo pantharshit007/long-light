@@ -68,24 +68,25 @@ void main(){
   gl_FragColor = vec4(c*T + L, through*T*smoothstep(-.012, .004, rd.y));
 }`;
 
-/* Cloudscapes. `cover` is how much of the sky they fill and `size` the width of a billow in metres; the rest is explained at MARCH. */
-const FAIR = { at: [0, 0], fill: 0, high: 0, stretch: 3, turn: 0, air: 1, iceLit: 0.8 };
-const RAIN = { base: 650, top: 1900, cover: 1.2, fill: 0.24, size: 3000, cell: 9000, dens: 0.015, tower: 0.35, ragged: 1.1, high: 0, lit: 0.6, air: 0.72, far: 9000, wind: 13, under: null };
+/* Cloudscapes. `cover` is how much of the sky they fill and `size` the width of a billow in metres; the rest is explained at MARCH.
+   A soft closed deck costs most, since every ray runs through it, and shows least, so it gets fewer `steps` and smaller tiles. */
+const FAIR = { steps: 1, at: [0, 0], fill: 0, high: 0, stretch: 3, turn: 0, air: 1, iceLit: 0.8 };
+const RAIN = { steps: 0.36, base: 650, top: 1900, cover: 1.2, fill: 0.24, size: 3000, cell: 9000, dens: 0.015, tower: 0.35, ragged: 1.1, high: 0, lit: 0.6, air: 0.72, far: 9000, wind: 8, under: null };
 export const cloudsOf = c => ({ ...FAIR, ...c.sky.clouds, ...(c.day?.sky === 'rain' ? RAIN : null), ...(c.day?.sky === 'sand' && { high: 0.2, dens: 0.012, far: 9000 }) });
 
 export class Sky {
   /** From the picture settings: `sky` is the width of the panorama, and `still` keeps the first one for good (no work after loading, and no drift). */
   constructor(renderer, course, { mobile = false, still = false, sky = mobile ? 1536 : 2560 } = {}) {
-    this.r = renderer; this.still = still; const w = this.w = sky, h = this.h = sky / 4; this.steps = mobile ? 48 : 72;
-    const k = cloudsOf(course), a = THREE.MathUtils.degToRad(k.turn);
+    this.r = renderer; this.still = still; const w = this.w = sky, h = this.h = sky / 4;
+    const k = cloudsOf(course), steps = Math.round((mobile ? 48 : 72) * k.steps), a = THREE.MathUtils.degToRad(k.turn);
     U.uCov.value.set(1 / k.cell, 0.70 - k.cover * 0.5, 0.86 - k.cover * 0.5, (k.base + k.top) / 2); U.uWind.value.set(Math.cos(a), Math.sin(a)).multiplyScalar(k.wind);
     [U.uSunAz.value.z, U.uSunAz.value.w] = k.at; const lamp = U.uSunDir.value.clone(); if (k.under != null) lamp.setY(k.under).normalize();
-    this.uniforms = { ...U, tVol: { value: null }, uAt: { value: 0 }, uSteps: { value: this.steps }, uDeck: { value: new THREE.Vector4(k.base, k.top, k.dens, k.far) }, uForm: { value: new THREE.Vector4(1 / k.size, k.tower, k.ragged, k.fill) }, uHigh: { value: new THREE.Vector4(k.high, k.stretch, a, 7500) }, uLamp: { value: lamp }, uLitK: { value: new THREE.Vector3(k.lit, k.air, k.iceLit) } };
+    this.uniforms = { ...U, tVol: { value: null }, uAt: { value: 0 }, uSteps: { value: steps }, uDeck: { value: new THREE.Vector4(k.base, k.top, k.dens, k.far) }, uForm: { value: new THREE.Vector4(1 / k.size, k.tower, k.ragged, k.fill) }, uHigh: { value: new THREE.Vector4(k.high, k.stretch, a, 7500) }, uLamp: { value: lamp }, uLitK: { value: new THREE.Vector3(k.lit, k.air, k.iceLit) } };
     this.cam = new THREE.Camera(); this.scene = new THREE.Scene(); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.scene.add(this.quad);
     const mat = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader, uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
     this.mVol = mat(VOLUME, { uZ: { value: 0 } }); this.mat = mat(MARCH, this.uniforms);
     this.vol = new THREE.WebGL3DRenderTarget(VOL, VOL, VOL, { format: THREE.RGFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }); this.vol.texture.wrapR = THREE.RepeatWrapping; this.uniforms.tVol.value = this.vol.texture;
-    this.rts = [0, 1, 2].slice(still ? 2 : 0).map(() => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping })); this.at = [0, 0, 0];
+    this.rts = [0, 1, 2].slice(still ? 2 : 0).map(() => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping })); this.at = [0, 0, 0]; this.th = k.steps < 1 ? 32 : 64;
   }
   pass(m, target, layer) { const r = this.r, was = r.getRenderTarget(), clear = r.autoClear; r.autoClear = false; this.quad.material = m; r.setRenderTarget(target, layer); r.render(this.scene, this.cam); r.setRenderTarget(was); r.autoClear = clear; }
   tile(i, tw, th) { const t = this.rts[i], n = this.n++, cols = this.w / tw; t.scissorTest = true; t.scissor.set((n % cols) * tw, Math.floor(n / cols) * th, tw, th); this.uniforms.uAt.value = this.at[i]; this.pass(this.mat, t); return this.n >= cols * this.h / th; }
@@ -96,13 +97,13 @@ export class Sky {
     // The second picture starts out as the same one, and the third is on its way.
     this.a = 0; this.b = 0; this.c = 1; this.n = 0; this.last = time; this.wait = 0; this.show(time, 0); if (!this.still) this.plan(time);
   }
-  get tiles() { return (this.w / 64) * (this.h / 64); }
+  get tiles() { return (this.w / 64) * (this.h / this.th); }
   plan(time) { this.at[this.c] = time + 2 * this.tiles / 60; } // it fades in one round from now and is at its strongest two rounds from now
   show(time, k) { U.tSky.value = this.rts[this.a].texture; U.tSky2.value = this.rts[this.b].texture; if (this.still) U.uSkyT.value.set(0, 0, 0); else U.uSkyT.value.set(this.a === this.b ? 0 : k, time - this.at[this.a], time - this.at[this.b]); }
   /** One small tile at most sixty times a second. */
   update(time) {
     if (this.still) return; this.wait += Math.min(0.1, time - this.last); this.last = time;
-    if (this.wait > 0.0155) { this.wait = Math.min(this.wait - 0.0155, 0.0155); if (this.tile(this.c, 64, 64)) { this.a = this.b; this.b = this.c; this.c = [0, 1, 2].find(i => i !== this.a && i !== this.b); this.n = 0; this.plan(time); } }
+    if (this.wait > 0.0155) { this.wait = Math.min(this.wait - 0.0155, 0.0155); if (this.tile(this.c, 64, this.th)) { this.a = this.b; this.b = this.c; this.c = [0, 1, 2].find(i => i !== this.a && i !== this.b); this.n = 0; this.plan(time); } }
     const k = this.n / this.tiles; this.show(time, k * k * (3 - 2 * k));
   }
   dispose() { for (const t of this.rts) t.dispose(); this.vol.dispose(); this.mVol.dispose(); this.mat.dispose(); this.quad.geometry.dispose(); U.tSky.value = U.tSky2.value = null; }

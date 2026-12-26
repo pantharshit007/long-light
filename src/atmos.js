@@ -208,9 +208,9 @@ vec3 moon(vec3 rd, float mu, out float solid){
   float a = acos(clamp(mu, -1., 1.)); vec3 halo = vec3(.30, .46, .62)*(.42*exp(-a*17.) + .085*exp(-a*4.5)); // moonlight in thin ice
   if (solid <= 0.) return halo;
   vec2 q = mat2(.88, .47, -.47, .88)*p; float z = sqrt(max(1. - min(d*d, 1.), 0.));
-  float sea = smoothstep(.44, .64, textureLod(tNoise, q*.085 + vec2(.31, .62), 0.).r*.72 + textureLod(tNoise, q*.21 + .17, 0.).r*.28 + .13*smoothstep(.75, .1, length(q - vec2(-.28, .28))) - .16*smoothstep(-.1, -.7, q.y));
+  float sea = smoothstep(.36, .54, textureLod(tNoise, q*.085 + vec2(.31, .62), 0.).r*.72 + textureLod(tNoise, q*.21 + .17, 0.).r*.28 + .13*smoothstep(.75, .1, length(q - vec2(-.28, .28))) - .16*smoothstep(-.1, -.7, q.y));
   float rays = smoothstep(.55, .0, length(q - vec2(.12, -.68)))*.16, rough = textureLod(tNoise, q*.5, 0.).g - .5;
-  return mix(halo, vec3(1.02, 1.0, .94)*2.5*(mix(1., .52, sea) + rays + rough*.16)*(.72 + .28*z), solid);
+  return mix(halo, vec3(1.02, 1.0, .94)*1.15*(mix(1., .34, sea) + rays + rough*.16)*(.72 + .28*z), solid);
 }`;
 
 export function makeSky() {
