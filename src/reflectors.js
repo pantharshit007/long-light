@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { U, PARS } from './atmos.js';
+import { FAR_SHADOW } from './shadows.js';
 import { mod, rng } from './util.js';
 
 /* Things that throw your own light straight back: studs in the road, plates on the marker posts and the eyes of whatever is
@@ -25,7 +26,7 @@ export function reflectors(track, terrain) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   g.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(at), 4)); g.setAttribute('aC', new THREE.InstancedBufferAttribute(new Float32Array(tint), 4)); g.instanceCount = at.length / 4;
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, premultipliedAlpha: true, uniforms: U,
-    vertexShader: `attribute vec4 aP, aC; varying vec2 v; varying vec3 vC; ${PARS} void main(){
+    vertexShader: `attribute vec4 aP, aC; varying vec2 v; varying vec3 vC; ${PARS.replace(FAR_SHADOW, '')} void main(){ // that part only works in a fragment shader
       v = position.xy; vec4 e = viewMatrix*vec4(aP.xyz, 1.); float d = max(-e.z, .1), one = aP.w, shown = max(one, d*.00125); // never smaller than about a pixel, so they do not crawl
       float back = max(beamAt(aP.xyz), .16*min(1., uBeamP.w)*smoothstep(120., 40., d)), /* a little of the light goes everywhere, so a bend shows even past the edge of the beam */ near = 1.; if (aC.w > .5) { float s = fract(aC.w)*37.; near = smoothstep(13., 26., d)*step(.06, fract(uTime*(.17 + s*.004) + s)); } // eyes blink, and are gone before you get there
       vC = aC.rgb*back*near*min(1., 1.25*one/shown + .35)*exp(-d*uFogP.x*1.1)*9.; if (vC.r + vC.g + vC.b < .012) { gl_Position = vec4(2., 2., 2., 1.); return; }
