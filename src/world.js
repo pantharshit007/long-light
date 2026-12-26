@@ -28,7 +28,7 @@ export async function buildWorld(renderer, course, quality, tell = () => {}) {
   await say(0.58, 'Laying the road'); g.add(w.road = buildRoad(visual, track, terrain)); w.mirrored.push(...w.road.children.filter(o => o.material !== w.road.userData.roadMat));
   if (track.routes.length) { const v = routeView(track, terrain); solid.push(v); g.add(v); w.mirrored.push(v); }
   if (track.trails.length) { const v = trailView(visual, track); solid.push(v); g.add(v); w.mirrored.push(v); }
-  terrain.clear = []; await say(0.7, 'Opening the villages'); const lm = buildLandmarks(visual, track, terrain); solid.push(lm.group); g.add(lm.group); w.mirrored.push(lm.group);
+  terrain.clear = w.road.userData.crowd.userData.clear; await say(0.7, 'Opening the villages'); const lm = buildLandmarks(visual, track, terrain); solid.push(lm.group); g.add(lm.group); w.mirrored.push(lm.group);
   await say(0.84, 'Planting trees'); const flora = w.flora = await buildFlora(visual, track, terrain, quality, renderer); g.add(flora); w.mirrored.push(...flora.children.filter(o => !o.userData.grass)); // after the buildings, which keep some ground clear
   if (course.water != null) g.add(makeWater(course.water, terrain.heightTex, U.uBakeP.value));
   w.hazards = new Hazards(track);

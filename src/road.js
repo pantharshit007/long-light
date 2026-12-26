@@ -233,7 +233,7 @@ export function buildRoad(course, t, terrain) {
     const cm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, premultipliedAlpha: true, side: THREE.DoubleSide, vertexShader: 'varying float h; varying float f; void main(){ h = position.y/7.; vec4 w = modelMatrix*instanceMatrix*vec4(position, 1.); vec3 n = normalize(mat3(instanceMatrix)*normal); f = abs(dot(n, normalize(cameraPosition - w.xyz))); f *= smoothstep(260., 60., distance(cameraPosition, w.xyz)); gl_Position = projectionMatrix*viewMatrix*w; }', fragmentShader: 'varying float h; varying float f; void main(){ gl_FragColor = vec4(vec3(1., .62, .3)*pow(max(h, 0.), 2.2)*f*f*.32, 0.); }' });
     group.add(...instanced(cone, cm, list, false));
   }
-  group.add(...gantry(course, t, solid)); group.add(group.userData.crowd = crowd(course, t, terrain));
+  group.add(...gantry(course, t, solid)); group.add(group.userData.crowd = crowd(course, t, solid));
   return group;
 }
 
