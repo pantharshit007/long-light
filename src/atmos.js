@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { makeNoise, rng } from './util.js';
-import { softenShadows } from './shadows.js';
+import { softenShadows, FAR_SHADOW } from './shadows.js';
 
 /* One set of light, sky and haze uniforms shared by every material in the world, so the
    road, the trees and the horizon always agree about what time of day it is. */
@@ -48,6 +48,8 @@ export const U = {
   uCloud: { value: 0.5 }, uCloudScale: { value: 0.6 }, uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() },
   uStars: { value: 0 }, uAurora: { value: 0 }, uMoon: { value: 0 }, uWet: { value: 0 }, uThaw: { value: 1 }, uMist: { value: 0 },
   tGrain: { value: null }, tAurora: { value: white }, tMirror: { value: white }, uMirror: { value: new THREE.Vector2() }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorP: { value: new THREE.Vector4(0, 1, 0, 0) },
+  tGround: { value: null }, tMacro: { value: white }, tKind: { value: white }, uMacroP: { value: new THREE.Vector3(0, 0, 1) }, uLand: { value: new THREE.Vector4() }, uLod: { value: 1 }, uFrame: { value: 0 }, // see ground.js
+  tFar: { value: null }, uFarM: { value: new THREE.Matrix4() }, uFarK: { value: new THREE.Vector4() }, uNearM: { value: new THREE.Matrix4() }, // the shadow of everything that never moves: see shadows.js
   uDark: { value: 0 }, uBeamP: { value: new THREE.Vector4() }, uBeamD: { value: new THREE.Vector4(0, 0, 1, 1) }, // your headlights: where they are and how strong, where they point and how far
 };
 export const initAtmos = () => { U.tNoise.value = noiseTexture(); U.tGrain.value = grainTexture(); softenShadows(); };
@@ -103,7 +105,7 @@ vec2 baked(vec3 wp){
   vec2 q = (wp.xz - uBakeP.xy)*uBakeP.z;
   vec2 b = texture2D(tBake, q).rg; vec2 e = step(vec2(0.), q)*step(q, vec2(1.));
   return mix(vec2(1.), b, e.x*e.y);
-}`;
+}${FAR_SHADOW}`;
 
 const VERT_WP = `
 vec4 awp = vec4(transformed, 1.);
@@ -134,7 +136,7 @@ export function atmos(mat, o = {}) {
     if (o.fLights) f = f.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + o.fLights);
     if (o.fEmissive) f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + o.fEmissive);
     f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-      { float cs = uDark > .5 ? 1. : bk.x * cloudShade(vWPos); ${o.noShade ? 'cs = 1.;' : ''}
+      { float cs = uDark > .5 ? 1. : bk.x * cloudShade(vWPos) * farShadow(vWPos); ${o.noShade ? 'cs = 1.;' : ''}
         if (uDark > .5) { // what the lamps scatter around the car itself, without a shine of its own
           vec3 q = uBeamP.xyz + vec3(0., 1., 0.) - vWPos; float l = length(q); reflectedLight.directDiffuse += diffuseColor.rgb*vec3(1., .91, .78)*uBeamP.w*.24*(.4 + .6*max(dot(normal, normalize((viewMatrix*vec4(q, 0.)).xyz)), 0.))/(1. + l*l*.012)*smoothstep(30., 8., l)*(1. - .88*ownCar(vWPos)*smoothstep(.6, .95, dot(normal, viewMatrix[1].xyz))); }
         if (uDark > .5) reflectedLight.directDiffuse *= 1. + 3.4*smoothstep(.55, .95, dot(normal, viewMatrix[1].xyz)); // rough ground throws a low beam back far better than plain shading says

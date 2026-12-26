@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { clamp, mod, smooth, makeNoise, box, cyl, merge, paint, canvasTex, rng } from './util.js';
 import { atmos } from './atmos.js';
-import { GROUND_FN, BUMP } from './terrain.js';
+import { ASPHALT, GROUND } from './ground.js';
+import { tarTexture } from './tar.js';
 
 const LOOK = {
   dawn: { a: '#3a3a42', b: '#55525a', edge: '#f4e9e2', mid: '#f1c14e', drift: '#e8a3b0', driftAmt: 0.55, kerbA: '#c8352b', kerbB: '#f3e8e0' },
@@ -60,33 +61,33 @@ export function buildRoad(course, t, terrain) {
   const infoTex = new THREE.DataTexture(info, t.N, 2, THREE.RGBAFormat, THREE.FloatType); infoTex.wrapS = THREE.RepeatWrapping; infoTex.needsUpdate = true;
   const mat = atmos(new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, envMapIntensity: 0.8 }), {
     uniforms: {
-      tInfo: { value: infoTex }, uLen: { value: t.length }, uW: { value: W }, uE: { value: E }, uA: { value: C(L.a) }, uB: { value: C(L.b) }, uEdge: { value: C(L.edge) }, uMidC: { value: C(L.mid) },
+      tInfo: { value: infoTex }, tTar: { value: tarTexture() }, uLen: { value: t.length }, uW: { value: W }, uE: { value: E }, uA: { value: C(L.a) }, uB: { value: C(L.b) }, uEdge: { value: C(L.edge) }, uMidC: { value: C(L.mid) },
       uDrift: { value: C(L.drift) }, uRd: { value: new THREE.Vector4(L.driftAmt, sf.kind?.id || 0, course.lamps ? lampGap : 0, course.id === 'night' ? 1 : 0) }, uKA: { value: C(L.kerbA) }, uKB: { value: C(L.kerbB) },
     },
     dryRoad: true, vPars: 'varying vec2 vR; varying vec3 vN0;', vMain: 'vR = uv; vN0 = normal;',
     fPars: `varying vec2 vR; varying vec3 vN0; uniform sampler2D tInfo; uniform float uLen, uW, uE; uniform vec3 uA, uB, uEdge, uMidC, uDrift, uKA, uKB; uniform vec4 uRd;
-      ${GROUND_FN(course)} ${BUMP}
+      uniform sampler2D tTar; ${GROUND}
       float band(float x, float c, float w){ float a = fwidth(x) + .004; return smoothstep(w + a, w - a, abs(x - c)); }
       vec4 info(float s, int row){ float n = float(textureSize(tInfo, 0).x), f = s/uLen*n - .5, i = floor(f); vec4 a = texelFetch(tInfo, ivec2(int(mod(i, n)), row), 0), b = texelFetch(tInfo, ivec2(int(mod(i + 1., n)), row), 0); return mix(a, b, f - i); }`,
-    fColor: `float x = vR.x, s = vR.y, ax = abs(x); vec4 inf = info(s, 0); vec2 wp = vWPos.xz; float px = fwidth(s) + fwidth(x);
-      float n1 = nz(wp*.021).r, n2 = nz(wp*.13).g, n3 = nz(vec2(x*.09, s*.006)).a, fine = nz(wp*.71).g;
-      float gRough; vec3 gN = normalize(vN0); vec3 dirt = groundCol(vWPos, vec3(0., 1., 0.), gRough);
-      vec3 tar = mix(uA, uB, n1*.8 + n2*.4) * mix(1., .72 + fine*.56, clamp(1. - px*2., 0., 1.));
-      float seam = band(x, uW*.5*sign(x), .03)*.25 + band(fract(s/31.) - .5, 0., .0012)*.3; tar *= 1. - seam; vec4 gr = texture2D(tGrain, wp*.62), gw = texture2D(tGrain, wp*.137); float gk = smoothstep(90., 6., length(vWPos - cameraPosition)); tar *= mix(1., .72 + .40*gr.a, gk*.8)*mix(1., .84 + .24*gw.a, .8);
-      float patchy = smoothstep(.64, .66, nz(vec2(x*.018 + 3., s*.0035)).a)*.22; tar *= 1. - patchy;
-      float rub = exp(-pow((x - inf.x)/2.1, 2.))*(.35 + .65*n3); tar *= 1. - rub*.42*(1. - uRd.w);
-      float wear = .55 + .45*smoothstep(.3, .55, n2 + n1*.3);
-      float edge = band(ax, uW - .45, .09); float P = uLen/floor(uLen/12.); float dash = smoothstep(.02, .0, abs(fract(s/P) - .5) - .22);
-      float center = band(ax, 0., .08)*dash; tar = mix(tar, uEdge, edge*wear*.9); tar = mix(tar, uMidC, center*wear*.85);
+    fColor: `float x = vR.x, s = vR.y, ax = abs(x); vec4 inf = info(s, 0); vec2 wp = vWPos.xz; float px = fwidth(s) + fwidth(x), gd = length(vWPos - cameraPosition), gk = smoothstep(60., 9., gd);
+      vec4 N1 = nz(wp*.021), N2 = nz(wp*.13); float n1 = N1.r, n2 = N2.g, n3 = nz(vec2(x*.09, s*.006)).a; vec3 gN = normalize(vN0);
+      float off = smoothstep(uW - .15, uW + .35, ax + (n2 - .5)*.7), snowy = uRd.w; vec4 d = vec4(dFdx(wp), dFdy(wp)); vec4 gr = scan(wp, snowy > .5 ? 6. : ${ASPHALT}., d, .47), gw = scan(wp.yx, ${ASPHALT}., d.yxwz, .113), mac = vec4(0.), fl = vec4(0., 0., .5, .5);
+      if (off > 0. || uRd.x > 0.) { mac = macro(vWPos); if (off > 0.) fl = land(vWPos, mac.a, 1., gk); } vec3 dirt = mac.rgb*(.30 + 1.4*fl.z);
+      // Asphalt: stones worn pale on top and dark between, long patches from old repairs, tar run into the cracks, and rubber along the racing line.
+      vec3 tar = mix(uA, uB, clamp(n1*.8 + n2*.4, 0., 1.))*(.62 + .76*gw.r)*mix(1., .42 + 1.16*gr.r, gk*.85 + .1);
+      vec4 T = texture(tTar, vec2(x/(2.*uW + 2.) + .5, s/36.), -.5); float some = smoothstep(.40, .56, N1.a), seal = T.r*mix(.35, 1., some)*(1. - snowy), fix = (T.g - .5)*2.*(1. - some*.6);
+      tar *= 1. + fix*.34; float seam = band(x, uW*.5*sign(x), .025)*.22 + band(fract(s/31.) - .5, 0., .0012)*.3; tar *= 1. - seam;
+      float rub = exp(-pow((x - inf.x)/2.1, 2.))*(.35 + .65*n3); tar *= 1. - rub*.40*(1. - snowy); tar *= 1. - T.b*.45; tar = mix(tar, vec3(.010, .010, .012), seal*.86);
+      float edge = band(ax, uW - .45, .09); float P = uLen/floor(uLen/12.); float dash = smoothstep(.02, .0, abs(fract(s/P) - .5) - .22), worn = smoothstep(.12, .42, gr.a*gk + (1. - gk)*.5 + (n2 - .5)*.7 + (gw.a - .5)*.35 + .02), wear = .30 + .70*worn;
+      float center = band(ax, 0., .08)*dash; wear *= 1. - seal*.8; tar = mix(tar, uEdge*(.80 + .3*gw.r), edge*wear*.92); tar = mix(tar, uMidC*(.80 + .3*gw.r), center*wear*.9);
       float kIn = smoothstep(.24, .43, abs(inf.y)); float kb = smoothstep(uW - .1, uW, ax)*smoothstep(uW + 1.05, uW + .95, ax)*kIn;
-      vec3 kerb = mix(uKA, uKB, smoothstep(-.02, .02, sin(s*2.1)/max(px*3., 1.)))*(.7 + .3*n2);
-      float off = smoothstep(uW - .15, uW + .35, ax + (n2 - .5)*.7);
-      float drift = clamp(uRd.x*(smoothstep(uW*.35, uW, ax + (n1 - .5)*4.)*smoothstep(.46, .66, n2*.55 + n1*.5) + off*.35), 0., 1.);
-      vec3 col = tar; float rgh = clamp(mix(.86, .60, rub) + (gr.b - .56)*.75*mix(.3, 1., gk) + (gw.b - .56)*.55 - (1. - wear)*.08, .3, 1.);
+      vec3 kerb = mix(uKA, uKB, smoothstep(-.02, .02, sin(s*2.1)/max(px*3., 1.)))*(.55 + .3*n2 + .4*gw.r);
+      float drift = clamp(uRd.x*(smoothstep(uW*.35, uW, ax + (n1 - .5)*4.)*smoothstep(.46, .66, n2*.55 + n1*.5 + (gw.a - .5)*.25) + off*.35), 0., 1.);
+      vec3 col = tar; float rgh = clamp(mix(.80, .60, rub) - (gr.r - .5)*.30*gk - (gw.r - .5)*.22 - max(edge, center)*wear*.16 - fix*.10, .3, 1.); rgh = mix(rgh, .34, seal); float fine = gr.r;
       if (uRd.w > .5) { // packed snow with two worn ruts along the racing line
         float rut = exp(-pow((abs(x - inf.x) - 1.05)/.75, 2.)); float pack = clamp(1. - rut*(.55 + .5*n3) , 0., 1.)*(1. - inf.z*.85);
         vec3 snow = uDrift*(.62 + .32*n1 + .12*fine); col = mix(col, snow, pack*.93); col = mix(col, uEdge, edge*.55*(1. - inf.z*.3)); rgh = mix(.38, .82, pack); drift *= 1. - inf.z*.8; }
-      col = mix(col, mix(dirt, uDrift*(.6 + .5*n2), .35 + .4*uRd.w), max(drift*(1. - edge*.4), off*(1. - inf.w)));
+      col = mix(col, uDrift*(.55 + .5*n2)*(.7 + .6*gw.r), drift*(1. - edge*.4)*(1. - off)*.75); col = mix(col, dirt, off*(1. - inf.w)); rgh = mix(rgh, .95, off);
       col = mix(col, kerb, kb);
       // Paired tyre lines in corners, with gaps where the rubber wears thin.
       float tyre = band(abs(x - inf.x + (n3 - .5)*.6), .84, .17);
@@ -98,7 +99,7 @@ export function buildRoad(course, t, terrain) {
       /* what lies on the road today: the same shapes the tyres feel, with ragged edges */
       float damp = 0., film = 0., cov = 0.;
       if (uRd.y > .5) {
-        vec4 pt = info(s, 1); float ragged = (n2 - .5)*1.5 + (gw.b - .56)*1.2, w = pt.y*uThaw, d = abs(x - pt.x) + ragged; float e = .16 + px*.6;
+        vec4 pt = info(s, 1); float ragged = (n2 - .5)*1.5 + (gw.a - .5)*1.0, w = pt.y*uThaw, d = abs(x - pt.x) + ragged; float e = .16 + px*.6;
         cov = pt.z*smoothstep(w + e, w - e, d)*clamp(uThaw*4., 0., 1.)*step(.02, pt.z); cov = smoothstep(.12, .6, cov); float rim = cov*smoothstep(w - .75, w, d);
         if (uRd.y < 1.5) { damp = (1. - inf.z)*(.75 + .25*n1); film = cov; col *= mix(1., .58, damp); col = mix(col, col*.42 + vec3(.012, .016, .022), film); rgh = mix(mix(rgh, rgh*.52, damp), .035, film); }
         else if (uRd.y < 2.5) {
@@ -110,7 +111,7 @@ export function buildRoad(course, t, terrain) {
     fRough: 'roughnessFactor = rgh;',
     fOut: `if (uMirror.y > 0. && damp + film > 0.) { vec3 vd = normalize(cameraPosition - vWPos), wn = normalize((vec4(normal, 0.)*viewMatrix).xyz); float m = max(film, damp*.62), fr = .03 + .97*pow(1. - clamp(dot(vd, wn), 0., 1.), 5.);
       vec4 mr = mirrored(vWPos, wn.xz*.05, mix(.55, .03, film)); outgoingLight = mix(outgoingLight, mr.rgb, clamp(mr.a*fr*m*uMirror.y, 0., 1.)); }`,
-    fNormal: 'normal = normalize((viewMatrix*vec4(bump(gN, vWPos, mix(.35, 1.8, off)*clamp(1. - px*.8, 0., 1.)*(1. - film)) + vec3(gr.r - .5, 0., gr.g - .5)*.34*gk*(1. - film*.97)*(1. - damp*.5), 0.)).xyz);',
+    fNormal: 'normal = normalize((viewMatrix*vec4(gN + (vec3(gr.g - .5, 0., gr.b - .5)*mix(.25, .9, gk) + vec3(gw.b - .5, 0., gw.g - .5)*.35)*(1. - film*.97)*(1. - damp*.5)*(1. - seal*.8)*(1. - off) + vec3(fl.x, 0., fl.y)*off, 0.)).xyz);',
     fEmissive: `${course.tunnel ? 'totalEmissiveRadiance += inf.z*vec3(1., .52, .16)*(.05 + .04*cos(s*.785))*smoothstep(1., uW, ax);' : ''}
       if (uRd.z > 0.) { float cell = s/uRd.z, side = mod(floor(cell), 2.)*2. - 1.; vec2 q = vec2(x - side*(uE - 2.), (fract(cell) - .5)*uRd.z);
         float pool = exp(-dot(q, q)*.0085) + inf.z*.55*(.7 + .3*cos(s*1.047)); totalEmissiveRadiance += diffuseColor.rgb*vec3(1., .62, .28)*pool*.5; }${course.dark ? `
