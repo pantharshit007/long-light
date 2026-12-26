@@ -107,7 +107,7 @@ vec3 skyBase(vec3 rd){
   float away = max(-x, 0.)*uGlowK.z; away *= away;               // opposite a low sun the earth's own shadow, and a pink belt above it
   c = mix(c, c*vec3(.70, .78, 1.02), away*exp(-h*h*160.)); c = mix(c, c*vec3(1.16, .95, 1.02), away*exp(-(h - .17)*(h - .17)*70.));
   float a = 1./(1.5625 - 1.5*mu*.8333), b = 1./(1.9025 - 1.9*mu); // dust throws light forwards: a wide lobe and a tight one
-  return c + uGlow*uGlowK.x*(a*sqrt(a)*.105*exp(-h*2.2) + b*sqrt(b)*.0010);
+  return c + uGlow*uGlowK.x*(a*sqrt(a)*.062*exp(-h*2.2) + b*sqrt(b)*.0010);
 }
 /* How much cloud stands over a point (metres, at cloud height). The panorama grows its clouds from this and the ground takes its shade from it. */
 float overcast(vec2 p, float t){ return smoothstep(uCov.y, uCov.z, textureLod(tNoise, (p - uWind*t)*uCov.x + uSunAz.zw, 0.).r); }

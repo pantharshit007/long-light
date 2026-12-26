@@ -5,7 +5,7 @@ import { U, PARS, PANO } from './atmos.js';
    up. Three pictures take turns: two finished ones fade into each other while the third is drawn a small tile at a
    time, each for the moment it will be seen. The lookup slides them along with the wind in between (see skyAt). */
 
-const VOL = 128, NOISE = `
+const VOL = 96, NOISE = `
 uvec3 pcg(uvec3 v){ v = v*1664525u + 1013904223u; v.x += v.y*v.z; v.y += v.z*v.x; v.z += v.x*v.y; v ^= v >> 16u; v.x += v.y*v.z; v.y += v.z*v.x; v.z += v.x*v.y; return v; }
 vec3 h3(ivec3 p, int n, uint k){ p = ((p % n) + n) % n; return vec3(pcg(uvec3(p) + uvec3(k, k*7u, k*13u)) >> 8u)/16777216.; }
 float worley(vec3 p, int n, uint k){ p *= float(n); ivec3 i = ivec3(floor(p)); vec3 f = fract(p); float m = 1.; for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { ivec3 o = ivec3(x, y, z); vec3 d = vec3(o) + h3(i + o, n, k) - f; m = min(m, dot(d, d)); } return 1. - sqrt(m); }
@@ -16,7 +16,7 @@ float perlin(vec3 p, int n, uint k){ p *= float(n); ivec3 i = ivec3(floor(p)); v
 const VOLUME = `varying vec2 v; uniform float uZ; ${NOISE}
 void main(){ vec3 p = vec3(v, uZ);
   float a = perlin(p, 4, 3u) + perlin(p, 8, 5u)*.5 + perlin(p, 16, 9u)*.25, w = worley(p, 4, 11u)*.6 + worley(p, 9, 17u)*.28 + worley(p, 18, 23u)*.12;
-  float c = worley(p, 8, 31u)*.56 + worley(p, 16, 37u)*.29 + worley(p, 32, 41u)*.15;
+  float c = worley(p, 8, 31u)*.56 + worley(p, 16, 37u)*.29 + worley(p, 27, 41u)*.15;
   gl_FragColor = vec4(clamp((a*.62 + .5)*.42 + w*.78 - .02, 0., 1.), c, 0., 1.); }`;
 
 const MARCH = `varying vec2 v; precision highp sampler3D; uniform sampler3D tVol; uniform float uAt; uniform int uSteps; uniform vec4 uDeck, uForm, uHigh; uniform vec3 uLamp, uLitK; ${PARS} ${PANO}
@@ -70,13 +70,13 @@ void main(){
 
 /* Cloudscapes. `cover` is how much of the sky they fill and `size` the width of a billow in metres; the rest is explained at MARCH. */
 const FAIR = { at: [0, 0], fill: 0, high: 0, stretch: 3, turn: 0, air: 1, iceLit: 0.8 };
-const RAIN = { base: 650, top: 1900, cover: 1.15, fill: 0.2, size: 3600, cell: 11000, dens: 0.013, tower: 0.35, ragged: 1.1, high: 0, lit: 0.85, air: 0.8, far: 9000, wind: 13, under: null };
+const RAIN = { base: 650, top: 1900, cover: 1.2, fill: 0.3, size: 3600, cell: 11000, dens: 0.013, tower: 0.35, ragged: 1.1, high: 0, lit: 0.6, air: 0.72, far: 9000, wind: 13, under: null };
 export const cloudsOf = c => ({ ...FAIR, ...c.sky.clouds, ...(c.day?.sky === 'rain' ? RAIN : null), ...(c.day?.sky === 'sand' && { high: 0.2, dens: 0.012, far: 9000 }) });
 
 export class Sky {
-  /** `still` keeps the first picture for good: no work after loading, and no drift. */
-  constructor(renderer, course, { mobile = false, still = false } = {}) {
-    this.r = renderer; this.still = still; const w = this.w = mobile ? 1536 : 3072, h = this.h = mobile ? 384 : 768; this.steps = mobile ? 48 : 72;
+  /** From the picture settings: `sky` is the width of the panorama, and `still` keeps the first one for good (no work after loading, and no drift). */
+  constructor(renderer, course, { mobile = false, still = false, sky = mobile ? 1536 : 2560 } = {}) {
+    this.r = renderer; this.still = still; const w = this.w = sky, h = this.h = sky / 4; this.steps = mobile ? 48 : 72;
     const k = cloudsOf(course), a = THREE.MathUtils.degToRad(k.turn);
     U.uCov.value.set(1 / k.cell, 0.70 - k.cover * 0.5, 0.86 - k.cover * 0.5, (k.base + k.top) / 2); U.uWind.value.set(Math.cos(a), Math.sin(a)).multiplyScalar(k.wind);
     [U.uSunAz.value.z, U.uSunAz.value.w] = k.at; const lamp = U.uSunDir.value.clone(); if (k.under != null) lamp.setY(k.under).normalize();
@@ -92,7 +92,7 @@ export class Sky {
   /** Draw the first pictures while the loading screen is up. `breathe` lets the browser draw in between. */
   async first(breathe, time = U.uTime.value) {
     for (let z = 0; z < VOL; z++) { this.mVol.uniforms.uZ.value = (z + 0.5) / VOL; this.pass(this.mVol, this.vol, z); if (z % 32 === 31) await breathe(); }
-    this.n = 0; this.at[0] = time; while (!this.tile(0, this.w / 8, this.h / 6)) await breathe();
+    this.n = 0; this.at[0] = time; while (!this.tile(0, this.w / 8, this.h / 4)) await breathe();
     // The second picture starts out as the same one, and the third is on its way.
     this.a = 0; this.b = 0; this.c = 1; this.n = 0; this.last = time; this.wait = 0; this.show(time, 0); if (!this.still) this.plan(time);
   }
