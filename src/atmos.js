@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { makeNoise, rng } from './util.js';
-import { softenShadows } from './shadows.js';
+import { softenShadows, FAR_SHADOW } from './shadows.js';
 
 /* One set of light, sky and haze uniforms shared by every material in the world, so the
    road, the trees and the horizon always agree about what time of day it is. */
@@ -45,51 +45,84 @@ export const U = {
   uZenith: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() },
   uSkyK: { value: new THREE.Vector2(5, 1.5) }, uFogP: { value: new THREE.Vector4() }, uCloudShadow: { value: 0.5 },
   tBake: { value: white }, uBakeP: { value: new THREE.Vector3(0, 0, 1) },
-  uCloud: { value: 0.5 }, uCloudScale: { value: 0.6 }, uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() },
+  uSunAz: { value: new THREE.Vector4() }, uSkyL: { value: new THREE.Vector3() }, uSkyQ: { value: new THREE.Vector3() }, uGlowK: { value: new THREE.Vector3(1, 1, 0) }, // see skyBase
+  tSky: { value: null }, tSky2: { value: null }, uSkyT: { value: new THREE.Vector3() }, // two finished panoramas: how far the fade has come, and the seconds each one is behind (see sky.js)
+  uCov: { value: new THREE.Vector4(4e-5, 0.4, 0.6, 1500) }, uWind: { value: new THREE.Vector2(6, 3) }, // where clouds stand: size of the pattern, clear and full, height above the ground
+  uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() },
   uStars: { value: 0 }, uAurora: { value: 0 }, uMoon: { value: 0 }, uWet: { value: 0 }, uThaw: { value: 1 }, uMist: { value: 0 },
   tGrain: { value: null }, tAurora: { value: white }, tMirror: { value: white }, uMirror: { value: new THREE.Vector2() }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorP: { value: new THREE.Vector4(0, 1, 0, 0) },
+  tGround: { value: null }, tMacro: { value: white }, tKind: { value: white }, uMacroP: { value: new THREE.Vector3(0, 0, 1) }, uLand: { value: new THREE.Vector4() }, uLod: { value: 1 }, uFrame: { value: 0 }, // see ground.js
+  tFar: { value: null }, uFarM: { value: new THREE.Matrix4() }, uFarK: { value: new THREE.Vector4() }, uNearM: { value: new THREE.Matrix4() }, // the shadow of everything that never moves: see shadows.js
   uDark: { value: 0 }, uBeamP: { value: new THREE.Vector4() }, uBeamD: { value: new THREE.Vector4(0, 0, 1, 1) }, // your headlights: where they are and how strong, where they point and how far
 };
 export const initAtmos = () => { U.tNoise.value = noiseTexture(); U.tGrain.value = grainTexture(); softenShadows(); };
+
+/* How sunlight scatters in clean air (Rayleigh), dust (Mie) and ozone along one line of sight, as a colour. The
+   shader only needs a few ratios of it: how the horizon towards, beside and away from the sun compare. */
+const RAY = [5.8e-3, 13.5e-3, 33.1e-3], OZONE = [0.65e-3, 1.88e-3, 0.085e-3], MIE = 5e-3, EARTH = 6360;
+function depths(h, y) { // air, dust and ozone (in km of sea-level air) from height h out to space
+  let a = 0, m = 0, o = 0; const R = EARTH + h, top = EARTH + 60, L = -R * y + Math.sqrt(Math.max(0, R * R * (y * y - 1) + top * top)), N = 24;
+  for (let i = 0; i < N; i++) { const u = (i + 0.5) / N, t = L * u * u, dt = L * 2 * u / N, z = Math.sqrt(R * R + t * t + 2 * R * t * y) - EARTH; if (z < 0) return null; a += Math.exp(-z / 8) * dt; m += Math.exp(-z / 1.2) * dt; o += Math.max(0, 1 - Math.abs(z - 25) / 15) * dt; }
+  return [a, m, o];
+}
+function scatter(d, sun) {
+  const mu = d[0] * sun[0] + d[1] * sun[1] + d[2] * sun[2], pr = 0.0597 * (1 + mu * mu), g = 0.76, pm = 0.0796 * (1 - g * g) / (1 + g * g - 2 * g * mu) ** 1.5, c = [0, 0, 0], N = 32; let a = 0, m = 0, o = 0;
+  const L = -EARTH * d[1] + Math.sqrt(EARTH * EARTH * (d[1] * d[1] - 1) + (EARTH + 60) ** 2);
+  for (let i = 0; i < N; i++) {
+    const u = (i + 0.5) / N, t = L * u * u, dt = L * 2 * u / N, x = d[0] * t, y = d[1] * t + EARTH, z = d[2] * t, r = Math.hypot(x, y, z), h = r - EARTH, da = Math.exp(-h / 8) * dt, dm = Math.exp(-h / 1.2) * dt; a += da; m += dm; o += Math.max(0, 1 - Math.abs(h - 25) / 15) * dt;
+    const s = depths(h, (x * sun[0] + y * sun[1] + z * sun[2]) / r); if (s) for (let k = 0; k < 3; k++) c[k] += (RAY[k] * pr * da + MIE * pm * dm) * Math.exp(-RAY[k] * (a + s[0]) - MIE * 1.1 * (m + s[1]) - OZONE[k] * (o + s[2]));
+  }
+  return c;
+}
 
 export function setCourseLight(c) {
   const el = THREE.MathUtils.degToRad(c.sun.el), az = THREE.MathUtils.degToRad(c.sun.az), s = c.sky;
   U.uSunDir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
   U.uSunCol.value.set(c.sun.color); U.uZenith.value.set(s.zenith); U.uMid.value.set(s.mid); U.uHorizon.value.set(s.horizon); U.uGlow.value.set(s.glow);
-  U.uSkyK.value.set(...s.k); U.uFogP.value.set(...c.fog); U.uCloud.value = s.cloud; U.uCloudScale.value = s.cloudScale;
+  U.uSkyK.value.set(...s.k); U.uFogP.value.set(...c.fog);
   U.uCloudLit.value.set(s.cloudLit); U.uCloudShade.value.set(s.cloudShade); U.uStars.value = s.stars || 0; U.uAurora.value = s.aurora || 0;
-  U.uMoon.value = c.moon ? 1 : 0; U.uDark.value = c.dark ? 1 : 0; U.uCloudShadow.value = c.moon ? 0.15 : 0.55;
+  U.uMoon.value = c.moon ? 1 : 0; U.uDark.value = c.dark ? 1 : 0; U.uCloudShadow.value = c.moon ? 0.15 : c.day?.sky === 'rain' ? 0.25 : 0.55; // a full deck has no edges to cast
+  // The course picks the colours; the physics says how they change around the horizon. Under a deck of rain cloud no side is special.
+  const veil = c.day?.sky === 'rain' ? 0.25 : 1, k = (c.dark ? 0 : c.moon ? 0.35 : 0.62) * veil, sun = [0, Math.sin(el), Math.cos(el)], y = 0.05, h = Math.sqrt(1 - y * y), [to, by, off] = [[0, y, h], [h, y, 0], [0, y, -h]].map(d => scatter(d, sun)), L = [], Q = [];
+  for (let i = 0; i < 3; i++) { const f = v => Math.min(1.75, Math.max(0.5, (v[i] / by[i]) ** k)), a = f(to), b = f(off); L.push((a - b) / 2); Q.push((a + b) / 2 - 1); }
+  U.uSkyL.value.set(...L); U.uSkyQ.value.set(...Q); U.uSunAz.value.set(Math.sin(az), Math.cos(az), U.uSunAz.value.z, U.uSunAz.value.w); // zw: which part of the cloud pattern this road has, set in sky.js
+  U.uGlowK.value.set(c.moon ? 0.25 : veil, c.moon ? 0 : veil * 0.16, c.moon ? 0 : veil * THREE.MathUtils.smoothstep(16 - c.sun.el, 0, 9)); // dust glow, clean-air phase, earth shadow
 }
 
 export const PARS = `
-uniform float uTime, uCloudShadow, uCloud, uCloudScale, uStars, uAurora, uMoon;
+uniform float uTime, uCloudShadow, uStars, uAurora, uMoon;
 uniform sampler2D tNoise, tBake, tGrain, tMirror, tAurora; uniform float uWet, uThaw; uniform vec2 uMirror; uniform mat4 uMirrorM; uniform vec4 uMirrorP;
 uniform vec3 uSunDir, uSunCol, uZenith, uMid, uHorizon, uGlow, uBakeP, uCloudLit, uCloudShade;
-uniform vec2 uSkyK; uniform vec4 uFogP; uniform float uDark; uniform vec4 uBeamP, uBeamD;
+uniform vec2 uSkyK, uWind; uniform vec3 uSkyL, uSkyQ, uGlowK; uniform vec4 uSunAz, uCov; uniform vec4 uFogP; uniform float uDark; uniform vec4 uBeamP, uBeamD;
 #define nz(p) texture2D(tNoise, p)
 /* How much of your headlights falls on a point, before anything stands in the way. */
 // 1 on the car the beam belongs to: its own hood and roof sit right behind the lamps and must not shine.
 float ownCar(vec3 p){ vec3 d = p - uBeamP.xyz; vec2 f = normalize(uBeamD.xz + vec2(0., 1e-5)); float a = dot(d.xz, f); return step(-1.95, d.y)*step(a, .5)*step(-5.6, a)*step(abs(d.x*f.y - d.z*f.x), 1.75); }
 float beamAt(vec3 p){ vec3 d = p - uBeamP.xyz; float l = length(d), c = dot(d, uBeamD.xyz)/max(l, .01); return uBeamP.w*smoothstep(.80, .985, c)*smoothstep(uBeamD.w*2.7, uBeamD.w*.6, l)*smoothstep(.2, 2., l); }
+// The clear sky. The panorama starts from this very function, so haze on far hills always meets the same colour behind them.
 vec3 skyBase(vec3 rd){
-  float h = max(rd.y, 0.);
-  vec3 c = mix(uHorizon, uMid, 1. - exp(-h*uSkyK.x));
+  float h = max(rd.y, 0.), x = dot(rd.xz, uSunAz.xy), mu = dot(rd, uSunDir), low = exp(-h*uSkyK.x);
+  vec3 c = mix(uMid, uHorizon, low);
   c = mix(c, uZenith, smoothstep(0., 1., 1. - exp(-h*uSkyK.y*1.6)));
-  float s = max(dot(rd, uSunDir), 0.);
-  c += uGlow * (pow(s, 5.)*.30*exp(-h*2.6) + pow(s, 40.)*.55) * (1. - uMoon*.75);
-  return c;
+  c *= 1. + (uSkyL*x + uSkyQ*x*x)*exp(-h*2.6);                 // round the horizon, towards and away from the sun
+  c *= 1. + uGlowK.y*(mu*mu - .35)*(1. - low);                   // clean air: darkest at a right angle to the sun
+  float away = max(-x, 0.)*uGlowK.z; away *= away;               // opposite a low sun the earth's own shadow, and a pink belt above it
+  c = mix(c, c*vec3(.70, .78, 1.02), away*exp(-h*h*160.)); c = mix(c, c*vec3(1.16, .95, 1.02), away*exp(-(h - .17)*(h - .17)*70.));
+  float a = 1./(1.5625 - 1.5*mu*.8333), b = 1./(1.9025 - 1.9*mu); // dust throws light forwards: a wide lobe and a tight one
+  return c + uGlow*uGlowK.x*(a*sqrt(a)*.062*exp(-h*2.2) + b*sqrt(b)*.0010);
 }
+/* How much cloud stands over a point (metres, at cloud height). The panorama grows its clouds from this and the ground takes its shade from it. */
+float overcast(vec2 p, float t){ return smoothstep(uCov.y, uCov.z, textureLod(tNoise, (p - uWind*t)*uCov.x + uSunAz.zw, 0.).r); }
 vec3 haze(vec3 col, vec3 wp){
   vec3 d = wp - cameraPosition; float dist = length(d); vec3 rd = d/max(dist, 1e-4);
-  float f = 1. - exp(-pow(dist*uFogP.x, 1.35));
+  float far = pow(dist*uFogP.x, 1.6);
   float k = uFogP.z, e = rd.y*k; e = abs(e) < 1e-5 ? 1e-5 : e;
   float hf = uFogP.w * exp(-max(cameraPosition.y - uFogP.y, -30.)*k) * (1. - exp(-clamp(dist*e, -40., 40.)))/e;
-  f = 1. - (1. - f)*exp(-max(hf, 0.));
+  vec3 f = 1. - exp(-(far + max(hf, 0.))*vec3(.74, 1., 1.30)); // air scatters blue first, so hills go blue before they fade
   return mix(col, skyBase(normalize(vec3(rd.x, max(rd.y, 0.)*.5 + .02, rd.z))), clamp(f, 0., 1.));
 }
 float cloudShade(vec3 wp){
-  vec2 q = (wp.xz + uSunDir.xz/max(uSunDir.y, .25)*(180. - wp.y))*.0011 + uTime*vec2(.0022, .0011);
-  return 1. - uCloudShadow*smoothstep(.5, .66, nz(q).r);
+  return 1. - uCloudShadow*smoothstep(.12, .62, overcast(wp.xz + uSunDir.xz/max(uSunDir.y, .12)*(uCov.w - wp.y), uTime));
 }
 // Bumps, roughness and grime for a surface facing any way, taken from the side it faces most.
 vec4 grain(vec3 p, vec3 n, float k){ vec3 a = abs(n); return texture2D(tGrain, (a.y > max(a.x, a.z) ? p.xz : a.x > a.z ? p.zy : p.xy)*k); }
@@ -103,7 +136,7 @@ vec2 baked(vec3 wp){
   vec2 q = (wp.xz - uBakeP.xy)*uBakeP.z;
   vec2 b = texture2D(tBake, q).rg; vec2 e = step(vec2(0.), q)*step(q, vec2(1.));
   return mix(vec2(1.), b, e.x*e.y);
-}`;
+}${FAR_SHADOW}`;
 
 const VERT_WP = `
 vec4 awp = vec4(transformed, 1.);
@@ -134,7 +167,7 @@ export function atmos(mat, o = {}) {
     if (o.fLights) f = f.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + o.fLights);
     if (o.fEmissive) f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + o.fEmissive);
     f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-      { float cs = uDark > .5 ? 1. : bk.x * cloudShade(vWPos); ${o.noShade ? 'cs = 1.;' : ''}
+      { float cs = uDark > .5 ? 1. : bk.x * cloudShade(vWPos) * farShadow(vWPos); ${o.noShade ? 'cs = 1.;' : ''}
         if (uDark > .5) { // what the lamps scatter around the car itself, without a shine of its own
           vec3 q = uBeamP.xyz + vec3(0., 1., 0.) - vWPos; float l = length(q); reflectedLight.directDiffuse += diffuseColor.rgb*vec3(1., .91, .78)*uBeamP.w*.24*(.4 + .6*max(dot(normal, normalize((viewMatrix*vec4(q, 0.)).xyz)), 0.))/(1. + l*l*.012)*smoothstep(30., 8., l)*(1. - .88*ownCar(vWPos)*smoothstep(.6, .95, dot(normal, viewMatrix[1].xyz))); }
         if (uDark > .5) reflectedLight.directDiffuse *= 1. + 3.4*smoothstep(.55, .95, dot(normal, viewMatrix[1].xyz)); // rough ground throws a low beam back far better than plain shading says
@@ -148,51 +181,52 @@ export function atmos(mat, o = {}) {
 }
 
 /* ---------- sky ---------- */
+/* The sky is a panorama drawn by sky.js: round the horizon in u, and from two degrees below it to straight up in v, with
+   most rows low down. Colour is light that reaches the eye; alpha is how much of what lies behind still shows through. */
+export const PANO = `
+vec2 panoUV(vec3 rd){ float x = asin(clamp(rd.y, -1., 1.))*.63662, s = x < 0. ? x/.6 : (sqrt(.36 + 1.6*x) - .6)/.8; return vec2(atan(rd.z, rd.x)/6.2831853 + .5, .05 + .95*s); }
+vec3 panoDir(vec2 uv){ float s = (uv.y - .05)/.95, e = (s < 0. ? s*.6 : s*(.6 + .4*s))*1.5707963, a = (uv.x - .5)*6.2831853; return vec3(cos(a)*cos(e), sin(e), sin(a)*cos(e)); }`;
 export const SKY = `
-vec4 clouds(vec3 rd, int oct){
-  if (rd.y < .005) return vec4(0.);
-  vec2 q = rd.xz/(rd.y + .13)*.16*uCloudScale + uTime*vec2(.0009, .0004);
-  vec2 warp = (nz(q*.7 + .3).ra - .5)*.11;
-  vec2 p = (q + warp)*vec2(1., 1.35);
-  float d = nz(p).r*.62 + nz(p*2.7 + .1).a*.25 + nz(p*7.1).r*.13;
-  vec2 l = p + normalize(uSunDir.xz + 1e-4)*.030;
-  float dl = nz(l).r*.62 + nz(l*2.7 + .1).a*.25 + nz(l*7.1).r*.13;
-  float th = mix(.66, .40, uCloud);
-  float a = smoothstep(th, th + .20, d);
-  float lit = clamp(.5 + (d - dl)*4.5, 0., 1.)*mix(1., .55, smoothstep(th + .1, th + .4, d));
-  float s = max(dot(rd, uSunDir), 0.);
-  vec3 c = mix(uCloudShade, uCloudLit, lit) + uGlow*pow(s, 12.)*(1. - a*.6)*1.4*(1. - uMoon);
-  c = mix(skyBase(normalize(vec3(rd.x, .03, rd.z))), c, smoothstep(.0, .20, rd.y));
-  return vec4(c, a*smoothstep(.005, .07, rd.y));
-}
+uniform sampler2D tSky, tSky2; uniform vec3 uSkyT; ${PANO}
+// Slide a picture along with the wind from the moment it was drawn for. The nearer overhead, the faster it goes by.
+vec4 skyAt(sampler2D t, vec3 rd, float age){ vec2 w = uWind*age/uCov.w*max(rd.y, 0.); return textureLod(t, panoUV(normalize(rd - vec3(w.x, 0., w.y))), 0.); }
+vec4 skyPano(vec3 rd){ vec4 c = skyAt(tSky, rd, uSkyT.y); return uSkyT.x > 0. ? mix(c, skyAt(tSky2, rd, uSkyT.z), uSkyT.x) : c; }
 vec3 aurora(vec3 rd){ return rd.y < .02 ? vec3(0.) : textureLod(tAurora, vec2(atan(rd.z, rd.x)/6.2831853 + .5, sqrt(rd.y)), 0.).rgb; } // drawn in aurora.js
-vec3 skyFull(vec3 rd, bool disc){
-  vec3 c = skyBase(rd);
-  if (uStars > 0. && disc){
-    vec3 g = rd*190.; vec3 ip = floor(g), fp = fract(g) - .5;
-    float h = fract(sin(dot(ip, vec3(127.1, 311.7, 74.7)))*43758.5453);
-    float tw = .6 + .4*sin(uTime*2.5 + h*90.);
-    c += step(.988, h)*smoothstep(.34, .0, length(fp))*tw*vec3(.8, .9, 1.)*1.5*uStars*smoothstep(.02, .3, rd.y);
+// The sky with its clouds, without sun, moon or stars.
+vec3 skyMap(vec3 rd){ vec4 c = skyPano(rd); return uAurora > 0. ? c.rgb + aurora(rd)*c.a : c.rgb; }`;
+const LIGHTS = `
+float h31(vec3 p){ p = fract(p*.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y)*p.z); }
+vec3 stars(vec3 rd){
+  vec3 c = vec3(0.);
+  for (int i = 0; i < 2; i++) { // a few bright ones, many faint ones
+    vec3 g = rd*(i == 0 ? 95. : 210.), ip = floor(g); float h = h31(ip); if (h < (i == 0 ? .985 : .955)) continue;
+    vec3 o = vec3(h31(ip + 7.), h31(ip + 19.), h31(ip + 43.)); float r = length(fract(g) - .3 - .4*o), m = fract(h*977.);
+    c += mix(vec3(1., .82, .62), vec3(.68, .82, 1.), o.x)*smoothstep(i == 0 ? .16 : .26, .02, r)*(i == 0 ? .7 + 2.6*m*m : .25 + .5*m)*(.8 + .2*sin(uTime*(1.5 + o.y*2.) + h*900.));
   }
-  if (uAurora > 0.) c += aurora(rd);
-  float s = dot(rd, uSunDir);
-  if (disc){
-    if (uDark > .5) { /* a new moon: nothing up there */ }
-    else if (uMoon > .5){
-      float r = acos(clamp(s, -1., 1.))/.034;
-      c = mix(c, vec3(2.4, 2.6, 2.8)*(.72 + .5*nz(rd.xy*2.3).r), smoothstep(1., .93, r)); c += vec3(.25, .4, .55)*exp(-r*.55)*.5;
-    } else c += uSunCol*smoothstep(.99945, .9997, s)*26.;
-  }
-  vec4 k = clouds(rd, 3);
-  return mix(c, k.rgb, k.a*.94);
+  return c*smoothstep(.01, .28, rd.y);
+}
+vec3 moon(vec3 rd, float mu, out float solid){
+  vec3 r = normalize(cross(vec3(0., 1., 0.), uSunDir)), u = cross(uSunDir, r); vec2 p = vec2(dot(rd, r), dot(rd, u))/.026; float d = length(p); solid = mu > 0. ? smoothstep(1.015, .975, d) : 0.;
+  float a = acos(clamp(mu, -1., 1.)); vec3 halo = vec3(.30, .46, .62)*(.42*exp(-a*17.) + .085*exp(-a*4.5)); // moonlight in thin ice
+  if (solid <= 0.) return halo;
+  vec2 q = mat2(.88, .47, -.47, .88)*p; float z = sqrt(max(1. - min(d*d, 1.), 0.));
+  float sea = smoothstep(.36, .54, textureLod(tNoise, q*.085 + vec2(.31, .62), 0.).r*.72 + textureLod(tNoise, q*.21 + .17, 0.).r*.28 + .13*smoothstep(.75, .1, length(q - vec2(-.28, .28))) - .16*smoothstep(-.1, -.7, q.y));
+  float rays = smoothstep(.55, .0, length(q - vec2(.12, -.68)))*.16, rough = textureLod(tNoise, q*.5, 0.).g - .5;
+  return mix(halo, vec3(1.02, 1.0, .94)*1.15*(mix(1., .34, sea) + rays + rough*.16)*(.72 + .28*z), solid);
 }`;
 
 export function makeSky() {
   const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 4), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: true, uniforms: U,
     vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix*vec4(mat3(viewMatrix)*position, 1.); gl_Position = p.xyww; }',
-    fragmentShader: `varying vec3 vD; ${PARS} ${SKY}
-      void main(){ vec3 rd = normalize(vD); if (rd.y < 0.) rd = normalize(vec3(rd.x, 0., rd.z)); gl_FragColor = vec4(skyFull(rd, true), 0.); }`, // alpha 0 marks "sky" for the light shafts
+    fragmentShader: `varying vec3 vD; ${PARS} ${SKY} ${LIGHTS}
+      void main(){ vec3 rd = normalize(vD); vec4 k = skyPano(rd); vec3 c = vec3(0.); float mu = dot(rd, uSunDir), solid = 0.;
+        if (uDark > .5) { /* a new moon: nothing up there */ }
+        else if (uMoon > .5) c += moon(rd, mu, solid);
+        else { float a = acos(clamp(mu, -1., 1.))/.0125; c += uSunCol*(22.*smoothstep(1.06, .94, a)*(.55 + .45*sqrt(max(1. - a*a, 0.))) + 1.1*exp(-a*.75))*uGlowK.x; } // darker at its rim, with the glare of the eye
+        if (uStars > 0.) c += stars(rd)*uStars*(1. - solid);
+        if (uAurora > 0.) c += aurora(rd)*(1. - solid);
+        gl_FragColor = vec4(k.rgb + c*k.a, 0.); }`, // alpha 0 marks "sky" for the light shafts
   }));
   m.frustumCulled = false; m.renderOrder = 10; return m;
 }
@@ -203,9 +237,11 @@ export function envScene(ground) {
     side: THREE.BackSide, uniforms: { ...U, uGroundC: { value: new THREE.Color(ground) } },
     vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
     fragmentShader: `varying vec3 vD; uniform vec3 uGroundC; ${PARS} ${SKY}
-      void main(){ vec3 rd = normalize(vD); vec3 c = skyFull(normalize(vec3(rd.x, abs(rd.y), rd.z)), false);
-        float s = max(dot(rd, uSunDir), 0.); c += uSunCol*pow(s, 220.)*(uMoon > .5 ? 3. : 9.);
-        vec3 g = uGroundC*(.35 + .4*uHorizon); gl_FragColor = vec4(mix(g, c, smoothstep(-.06, .03, rd.y)), 1.); }`,
+      void main(){ vec3 rd = normalize(vD); vec3 up = normalize(vec3(rd.x, max(rd.y, .002), rd.z)), c = skyMap(up);
+        float s = max(dot(rd, uSunDir), 0.); c += uSunCol*pow(s, 220.)*(uMoon > .5 ? 3. : 9.)*skyPano(up).a;
+        // The ground: lit by the sun and the open sky, and lost in haze towards the horizon.
+        vec3 g = uGroundC*(.16 + .35*uHorizon + .18*uMid + uSunCol*max(uSunDir.y, 0.)*(uMoon > .5 ? .04 : .3)); g = mix(g, skyBase(vec3(up.x, .02, up.z)), .6*exp(-max(-rd.y, 0.)*9.));
+        gl_FragColor = vec4(mix(g, c, smoothstep(-.03, .02, rd.y)), 1.); }`,
   })));
   return s;
 }
@@ -224,7 +260,7 @@ export function makeWater(level, heightTex, bakeP) {
         vec2 q = (p - uHP.xy)*uHP.z; float in01 = step(0., q.x)*step(q.x, 1.)*step(0., q.y)*step(q.y, 1.);
         float depth = mix(26., uLevel - texture2D(tHeight, q).r, in01);
         float fr = .025 + .975*pow(1. - max(dot(-rd, N), 0.), 5.);
-        vec3 r = reflect(rd, N); r.y = abs(r.y) + .01; vec3 refl = skyFull(normalize(r), false);
+        vec3 r = reflect(rd, N); r.y = abs(r.y) + .01; vec3 refl = skyMap(normalize(r));
         if (uMirror.x > 0.) { vec4 mr = mirrored(vW, N.xz*vec2(.22, .45)*min(1., 30./dist + .12), .10); refl = mix(refl, mr.rgb, mr.a*uMirror.x); }
         vec3 deep = mix(uZenith*.16 + vec3(0., .018, .03), uHorizon*.10, .3), shal = mix(vec3(.05, .34, .33), uMid, .25)*(.25 + .75*(1. - uMoon*.85));
         vec3 body = mix(shal, deep, 1. - exp(-max(depth, 0.)*.16));

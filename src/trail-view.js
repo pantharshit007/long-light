@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { atmos } from './atmos.js';
-import { GROUND_FN, BUMP } from './terrain.js';
+import { GROUND } from './ground.js';
 import { box, canvasTex, cyl, merge } from './util.js';
 import { RETRO, instanced, propMat } from './road.js';
 
@@ -21,13 +21,13 @@ function dirtMaterial(course) {
   const [a, b] = DIRT[course.id].map(c => new THREE.Color(c));
   return atmos(new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, envMapIntensity: 0.4 }), {
     uniforms: { uDa: { value: a }, uDb: { value: b } }, vPars: 'varying vec2 vR; varying vec3 vN0;', vMain: 'vR = uv; vN0 = normal;',
-    fPars: `varying vec2 vR; varying vec3 vN0; uniform vec3 uDa, uDb; ${GROUND_FN(course)} ${BUMP}`,
-    fColor: `float ax = abs(vR.x), gRough; vec3 gN = normalize(vN0), land = groundCol(vWPos, vec3(0., 1., 0.), gRough); vec2 wp = vWPos.xz; vec4 na = nz(wp*.13), nb = nz(wp*.031), gr = texture2D(tGrain, wp*.74); float gk = smoothstep(110., 8., length(vWPos - cameraPosition));
+    fPars: `varying vec2 vR; varying vec3 vN0; uniform vec3 uDa, uDb; ${GROUND}`,
+    fColor: `float ax = abs(vR.x), gd = length(vWPos - cameraPosition), gk = smoothstep(70., 18., gd); vec3 gN = normalize(vN0); vec4 mac = macro(vWPos); vec2 wp = vWPos.xz; vec4 na = nz(wp*.13), nb = nz(wp*.031);
       float path = smoothstep(4.5, 3.1, ax + (na.g - .5)*2.6 + (nb.r - .5)*1.4), rut = exp(-pow((ax - 1.0 - (nb.g - .5)*.5)/.46, 2.)), crown = smoothstep(.62, .1, ax)*smoothstep(.38, .62, na.r);
-      vec3 dirt = mix(uDa, uDb, clamp(rut*.75 + (na.a - .5)*.7, 0., 1.))*mix(1., .78 + .32*gr.a, gk*.9); dirt = mix(dirt, land, crown*.7);
-      diffuseColor.rgb = mix(land, dirt, path)*(uWet > 0. ? .72 : 1.);`,
-    fRough: 'roughnessFactor = clamp(.95 - (uWet > 0. ? .45*rut : 0.) + (gr.b - .56)*.5, .2, 1.);',
-    fNormal: 'normal = normalize((viewMatrix*vec4(bump(gN, vWPos, 2.4*gk) + vec3(gr.r - .5, 0., gr.g - .5)*.34*gk, 0.)).xyz);', key: 'trail' + course.id,
+      vec4 fl = land(vWPos, max(mac.a, path*(1. - crown)), 0., gk); vec3 dirt = mix(uDa, uDb, clamp(rut*.75 + (na.a - .5)*.7, 0., 1.)); dirt = mix(dirt, mac.rgb, crown*.7);
+      diffuseColor.rgb = mix(mac.rgb, dirt, path)*(.30 + 1.4*fl.z)*(uWet > 0. ? .72 : 1.);`,
+    fRough: 'roughnessFactor = clamp(.95 - (uWet > 0. ? .45*rut : 0.) - (fl.z - .5)*.25, .2, 1.);',
+    fNormal: 'normal = normalize((viewMatrix*vec4(gN + vec3(fl.x, 0., fl.y)*mix(.5, 1., gk), 0.)).xyz);', key: 'trail' + course.id,
   });
 }
 
