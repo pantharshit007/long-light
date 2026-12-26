@@ -206,7 +206,7 @@ const CROWD = {
   film: { move: [0.7, 0, 0.6, 0], a: { ...onLeft, prop: 'phone', chest: [0.10, 0, 0.02], head: [0.12, 0.02, 0], L: { at: [0.115, 1.475, 0.375], d: [-0.35, 0.8, 0.25], n: [-0.7, 0.1, -0.7], el: [0.7, -0.9, 0], curl: 0.9 }, R: { at: [-0.075, 1.475, 0.385], d: [0.35, 0.8, 0.25], n: [0.7, 0.1, -0.7], el: [-0.7, -0.9, 0], curl: 0.9 } }, b: { ...onLeft, prop: 'phone', chest: [-0.10, 0, 0.02], head: [-0.10, 0.02, 0], L: { at: [0.075, 1.485, 0.385], d: [-0.35, 0.8, 0.25], n: [-0.7, 0.1, -0.7], el: [0.7, -0.9, 0], curl: 0.9 }, R: { at: [-0.115, 1.485, 0.375], d: [0.35, 0.8, 0.25], n: [0.7, 0.1, -0.7], el: [-0.7, -0.9, 0], curl: 0.9 } } },
   lean: { move: [0.6, 0, 0.3, 0], rail: true },
   fold: { move: [0.5, 0, 0.8, 0], a: { ...onRight, chest: [-0.02, -0.03, -0.03], head: [0.08, 0.02, 0.03], L: { at: [-0.115, 1.225, 0.205], d: [-0.9, 0.05, -0.10], n: [0, -0.25, -1], el: [0.85, -0.65, 0.35], curl: 0.5 }, R: { at: [0.105, 1.170, 0.235], d: [0.85, 0.25, -0.35], n: [0, -0.1, -1], el: [-0.85, -0.65, 0.35], curl: 0.6 } }, b: null },
-  cheer: { move: [7.5, 1, 0.8, 0.10], a: { fl: [0.14, 0.02, 0.25], fr: [-0.14, 0.0, -0.25], hip: [0, 0.885, -0.02], chest: [0, 0.04, 0], head: [0, -0.10, 0], L: { at: [0.33, 1.78, 0.14], d: [0.1, 1, 0.1], n: [-0.3, 0, 1], el: [1, -0.6, 0.3], curl: 1.7 }, R: { at: [-0.33, 1.76, 0.16], d: [-0.1, 1, 0.1], n: [0.3, 0, 1], el: [-1, -0.6, 0.3], curl: 1.7 } }, b: { fl: [0.14, 0.02, 0.25], fr: [-0.14, 0.0, -0.25], hip: [0, 0.94, 0], chest: [0, -0.04, 0], head: [0, -0.16, 0], L: { at: [0.27, 1.97, 0.08], d: [0, 1, 0], n: [-0.3, 0, 1], el: [1, -0.6, 0.3], curl: 1.7 }, R: { at: [-0.27, 1.95, 0.10], d: [0, 1, 0], n: [0.3, 0, 1], el: [-1, -0.6, 0.3], curl: 1.7 } } },
+  cheer: { move: [5.8, 1, 0.8, 0.07], a: { fl: [0.14, 0.02, 0.25], fr: [-0.14, 0.0, -0.25], hip: [0, 0.885, -0.02], chest: [0, 0.04, 0], head: [0, -0.10, 0], L: { at: [0.33, 1.78, 0.14], d: [0.1, 1, 0.1], n: [-0.3, 0, 1], el: [1, -0.6, 0.3], curl: 1.7 }, R: { at: [-0.33, 1.76, 0.16], d: [-0.1, 1, 0.1], n: [0.3, 0, 1], el: [-1, -0.6, 0.3], curl: 1.7 } }, b: { fl: [0.14, 0.02, 0.25], fr: [-0.14, 0.0, -0.25], hip: [0, 0.94, 0], chest: [0, -0.04, 0], head: [0, -0.16, 0], L: { at: [0.27, 1.97, 0.08], d: [0, 1, 0], n: [-0.3, 0, 1], el: [1, -0.6, 0.3], curl: 1.7 }, R: { at: [-0.27, 1.95, 0.10], d: [0, 1, 0], n: [0.3, 0, 1], el: [-1, -0.6, 0.3], curl: 1.7 } } },
   hips: { move: [0.5, 0, 1, 0], a: { ...onLeft, head: [-0.1, 0.02, 0], L: onHip(1), R: down(-1) }, b: { ...onLeft, hip: [0.045, 0.932, 0.005], head: [0.12, 0.03, 0.03], L: onHip(1), R: down(-1, 0.09) } },
   stand: { move: [0.45, 0, 1, 0], a: { ...onRight, head: [0.12, 0.03, 0.02], L: { ...down(1), at: [0.225, 0.985, 0.10], d: [-0.3, -1, 0.1], el: [0.8, 0, -0.8] }, R: { ...down(-1), at: [-0.225, 0.985, 0.10], d: [0.3, -1, 0.1], el: [-0.8, 0, -0.8] } }, b: null },
   point: { move: [0.9, 0.7, 0.8, 0], a: { ...onLeft, chest: [0.14, 0.02, 0.02], head: [0.30, 0.02, 0], R: down(-1), L: { at: [0.42, 1.44, 0.44], d: [0.45, 0.02, 0.9], n: [-0.3, -1, 0], el: [0.5, -1, 0], curl: 0.5 } }, b: { ...onLeft, chest: [0.18, 0.02, 0.02], head: [0.34, 0.0, 0], R: down(-1, 0.1), L: { at: [0.45, 1.50, 0.42], d: [0.5, 0.05, 0.85], n: [-0.3, -1, 0], el: [0.5, -1, 0], curl: 0.4 } } },
@@ -339,6 +339,7 @@ const DRESS = {
 const EXTRAS = ['#c5342b', '#f0ede4', '#1d2230', '#e8b431', '#2c6fa8', '#26282d', '#3d7d5a', '#d8d2c4'];
 const RAIL = { stone: [0.21, 0.86], rail: [0.02, 0.78], post: [0.02, 0.73], bamboo: [0.10, 0.98], lacquer: [0.07, 0.88] }; // where the top of each barrier is: metres outside the road's edge, and up
 
+const MID = -26; // metres: the middle of the grid, behind the line
 /** Everybody behind the barriers near the line, standing in twos, threes and families. */
 export function crowd(course, t, stone) {
   const rain = course.day?.sky === 'rain', snow = course.barrier === 'snow', cold = snow || course.day?.sky === 'frost', style = DRESS[cold ? 'snow' : rain || course.dark || course.id === 'dawn' ? 'cool' : 'warm'], top = RAIL[course.barrier], names = Object.keys(CROWD), poses = names.map(k => CROWD[k]);
@@ -360,8 +361,8 @@ export function crowd(course, t, stone) {
   };
   const act = ['clap', 'clap', 'wave', 'film', 'film', 'fold', 'cheer', 'hips', 'stand', 'stand', 'point'];
   for (let g = 0; g < 400 && people.length < 250; g++) {
-    // Most people want to be near the line, and right at the barrier.
-    const side = g % 2 ? 1 : -1, along = (r() + r() - 1) * 50 - 4, row = Math.min(3, Math.floor(r() * r() * 4.4)), n = 1 + Math.floor(r() * 3.6), f0 = along / t.ds, turnTo = (r() - 0.5) * 0.5;
+    // They line the whole grid, thickest around its middle and right at the barrier.
+    const side = g % 2 ? 1 : -1, along = (r() * 1.35 + r() * 0.65 - 1) * 58 + MID, row = Math.min(3, Math.floor(r() * r() * 4.4)), n = 1 + Math.floor(r() * 3.6), f0 = along / t.ds, turnTo = (r() - 0.5) * 0.5;
     for (let i = 0; i < n && people.length < 250; i++) {
       const step = (i - (n - 1) / 2) * (0.60 + r() * 0.16), lat = side * (E + front + (row ? row * STEP + (r() - 0.5) * 0.36 : r() * 0.05)), inward = -(i - (n - 1) / 2) * 0.16 * side, small = chance(0.09);
       let pose = rain && chance(0.6) ? 'brolly' : pick(act); if (!row && top && chance(0.42)) pose = 'lean'; if (small && !row && pose === 'lean') pose = 'wave'; if (chance(0.045) && row < 3) pose = 'flag'; const bearer = !small && !rain && chance(0.05); if (bearer) pose = 'carry';
@@ -372,16 +373,16 @@ export function crowd(course, t, stone) {
   const all = new Float32Array(people.length * FLOATS); people.forEach(([p, k], i) => all.set(describe(p, k), i * FLOATS));
   const [near, far] = kept.get(id), group = new THREE.Group(), mats = [near, far].map(s => material(s, moves, snow ? 1.5 : 0.6)), a = figures(near, mats[0], people.length), b = figures(far, mats[1], people.length), c = shadeOnly(figures(far, mats[1], people.length)); group.add(a, b, c);
   /* the steps, in runs that leave side roads open, and the ground they need kept clear of plants */
-  const steps = [], reach = Math.round(56 / t.ds), clear = group.userData.clear = [];
-  for (const sd of [-1, 1]) for (let i = -reach, from = null; i <= reach; i++) {
-    const on = i < reach && open(i, sd) && open(i + 1, sd); if (on) { from ??= i; if (i % 2 === 0) { const q = t.pos(mod(i, t.N), sd * (E + front + 1.4), {}); clear.push([q.px, q.pz, 2.5]); } continue; } if (from == null) continue;
+  const steps = [], a0 = Math.round((MID - 60) / t.ds), a1 = Math.round((MID + 60) / t.ds), clear = group.userData.clear = [];
+  for (const sd of [-1, 1]) for (let i = a0, from = null; i <= a1; i++) {
+    const on = i < a1 && open(i, sd) && open(i + 1, sd); if (on) { from ??= i; if (i % 2 === 0) { const q = t.pos(mod(i, t.N), sd * (E + front + 1.4), {}); clear.push([q.px, q.pz, 2.5]); } continue; } if (from == null) continue;
     const a = E + front - 0.44, line = [[a, -1.1], [a, first]]; for (let k = 1; k < 4; k++) line.push([a + 0.10 + k * STEP, first + 0.17 * (k - 1)], [a + 0.10 + k * STEP, first + 0.17 * k]); line.push([a + 0.1 + 4 * STEP, first + 0.51], [a + 0.1 + 4 * STEP, -1.4]);
     const P = [], I = []; for (let j = from; j <= i; j++) { const q = t.pos(mod(j, t.N), sd * E, {}); for (const [l, h] of line) P.push(q.x + q.rx * sd * l, q.py + h, q.z + q.rz * sd * l); } const w = line.length;
     for (let j = 0; j < i - from; j++) for (let k = 0; k < w - 1; k++) { const v = j * w + k; I.push(...(sd > 0 ? [v, v + w, v + 1, v + 1, v + w, v + w + 1] : [v, v + 1, v + w, v + 1, v + w + 1, v + w])); } for (const e of [0, (i - from) * w]) for (let k = 1; k < w - 1; k++) I.push(e, e + k, e + k + 1);
     let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g = g.toNonIndexed(); g.computeVertexNormals(); steps.push(paint(g, snow ? '#dfeaf7' : { noon: '#a07a5c', dusk: '#a89a86', jungle: '#6d6250', dark: '#4c4b48' }[course.id] || '#7f7468')); from = null;
   }
   if (steps.length) { const m = new THREE.Mesh(merge(steps), stone); m.receiveShadow = true; group.add(m); }
-  const last = new THREE.Vector3(1e9, 0, 0), look = new THREE.Vector3(), was = new THREE.Vector3(), mid = t.pos(0, 0, {}), every = people.map((_, i) => i); c.userData.show(all, every); b.userData.show(all, every); a.visible = false; let lens = 0;
+  const last = new THREE.Vector3(1e9, 0, 0), look = new THREE.Vector3(), was = new THREE.Vector3(), mid = t.pos(mod(MID / t.ds, t.N), 0, {}), every = people.map((_, i) => i); c.userData.show(all, every); b.userData.show(all, every); a.visible = false; let lens = 0;
   /** Who is in view, who is near enough for the full figure and whose shadow can be seen, whenever the camera has moved or turned a little. */
   group.userData.update = (camera, mobile) => {
     const X = camera.position, wide = camera.fov * Math.max(1, camera.aspect); eye.value.copy(X); camera.getWorldDirection(look); if (last.distanceToSquared(X) < 2.2 && look.dot(was) > 0.997 && Math.abs(wide - lens) < 3) return; last.copy(X); was.copy(look); lens = wide;
