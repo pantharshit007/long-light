@@ -51,3 +51,7 @@ Pushes to `main` deploy the game to GitHub Pages.
 ## Credits
 
 The models, effects and music are generated in code. Surface textures come from [ambientCG](https://ambientcg.com/) and [Poly Haven](https://polyhaven.com/) (CC0). Audio includes original recordings, voices made with [ElevenLabs](https://elevenlabs.io/), water sounds from [BigSoundBank](https://bigsoundbank.com/) (CC0) and public-domain recordings adapted with [earshot](https://github.com/Leonxlnx/earshot).
+
+## License
+
+The game code is available under the [MIT License](LICENSE). Third-party assets retain their respective licenses.
