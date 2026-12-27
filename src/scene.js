@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { box, clamp, lerp, merge, paint, smooth } from './util.js';
-import { propMat } from './road.js';
+import { clamp, lerp, smooth } from './util.js';
+import { arrested } from './people.js';
 import { reflective } from './mirror.js';
 
 /* End scenes: the cameras that take over once a race or a chase is decided, and the arrest itself.
@@ -47,20 +47,6 @@ export class Film {
   }
 }
 
-/* ---------- people ---------- */
-const limb = (r, h, c, x, y, z, rx = 0, rz = 0) => { const g = new THREE.CapsuleGeometry(r, h, 3, 8).translate(0, -h / 2, 0); if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); return paint(g.translate(x, y, z), c); };
-/** A simple standing figure, 1.8 m tall, facing +z. `pose` moves the arms: aim, up or idle. */
-function person({ top, legs, skin = '#b98262', hat, pose }) {
-  const torso = new THREE.CapsuleGeometry(0.21, 0.36, 4, 10).scale(1.08, 1, 0.72).translate(0, 1.2, 0), head = new THREE.SphereGeometry(0.125, 12, 10).scale(0.92, 1.12, 1).translate(0, 1.66, 0);
-  const g = [paint(torso, top), paint(head, skin), box(0.4, 0.09, 0.3, '#15151a', 0, 0.96, 0), limb(0.085, 0.62, legs, -0.12, 0.88, 0, 0, -0.07), limb(0.085, 0.62, legs, 0.12, 0.88, 0, 0, 0.07), box(0.13, 0.1, 0.28, '#101014', -0.17, 0.06, 0.05), box(0.13, 0.1, 0.28, '#101014', 0.17, 0.06, 0.05)];
-  if (pose === 'aim') g.push(limb(0.06, 0.5, top, -0.25, 1.42, 0.02, -1.5, 0.36), limb(0.06, 0.5, top, 0.25, 1.42, 0.02, -1.5, -0.36), box(0.05, 0.12, 0.2, '#18181c', 0, 1.44, 0.62));
-  else if (pose === 'up') g.push(limb(0.06, 0.26, top, -0.27, 1.42, 0, 0, -1.75), limb(0.06, 0.26, top, 0.27, 1.42, 0, 0, 1.75), limb(0.052, 0.27, top, -0.53, 1.49, 0, 0, 3.0), limb(0.052, 0.27, top, 0.53, 1.49, 0, 0, -3.0), paint(new THREE.SphereGeometry(0.06, 8, 6).translate(-0.57, 1.82, 0), skin), paint(new THREE.SphereGeometry(0.06, 8, 6).translate(0.57, 1.82, 0), skin));
-  else g.push(limb(0.06, 0.5, top, -0.27, 1.42, 0, 0.1, -0.16), limb(0.06, 0.5, top, 0.27, 1.42, 0, -0.35, 0.16));
-  if (hat === 'cap') g.push(paint(new THREE.CylinderGeometry(0.17, 0.13, 0.09, 14).translate(0, 1.79, 0), '#10131d'), box(0.2, 0.025, 0.12, '#08090d', 0, 1.755, 0.14), box(0.05, 0.05, 0.02, '#e9c65a', 0, 1.8, 0.155), box(0.07, 0.07, 0.02, '#e9c65a', 0.09, 1.34, 0.165));
-  if (hat === 'helmet') g.push(paint(new THREE.SphereGeometry(0.17, 14, 12).translate(0, 1.68, 0), '#f3efe6'), box(0.25, 0.09, 0.1, '#1a2230', 0, 1.68, 0.12));
-  return merge(g);
-}
-
 /** Where the police pull up around you: [across, along, heading, slides in from]. Heading 0 looks at your nose. */
 const RING = [[-3.7, 6.3, 2.62, 17], [3.7, 5.9, -2.62, 15], [-3.6, -6.2, 0.5, -18], [3.8, -5.8, -0.5, -16], [0.2, 11.6, 1.65, 11], [-5.6, 0.6, 1.95, 13], [0.4, -11.6, 1.5, -11]];
 const NARROW = [[-1.9, 7, 2.9, 17], [2, -7, -0.18, -18], [1.7, 7.4, -2.9, 20], [-1.7, -7.6, 0.18, -21]];
@@ -73,10 +59,9 @@ export class Arrest {
     this.place = place; const calm = c => Object.assign(c, { v: 0, vy: 0, kx: 0, kz: 0, slip: 0, steer: 0, squat: 0, out: 0, repair: 0, tossed: false, tumble: 0, flip: 0, whirl: 0, stuntRoll: 0, grounded: true, air: 0, drifting: 0, boosting: false, level: 0, wheelspin: 0, scrape: 0, shield: 0, offroad: false, pendingImpact: null });
     calm(me); place(me, 0, 0, 0.12); Object.assign(me.input, { throttle: 0, brake: 1, steer: 0, boost: false });
     const cops = game.cars.filter(c => c !== me).sort((a, b) => b.health - a.health); this.cops = cops.slice(0, ring.length).map((c, i) => { calm(c); c.health = Math.max(c.health, 62); c.input.brake = 1; return { c, at: ring[i] }; }); for (const c of cops.slice(ring.length)) c.out = 1;
-    const paint0 = me.livery?.c[0] || '#c8352b', mat = propMat(), put = (o, lat, along, yaw) => { const p = road.pos(f + along / road.ds, lat, {}), m = new THREE.Mesh(person(o), mat); m.position.set(p.px, p.py, p.pz); m.rotation.y = p.yaw + yaw; m.castShadow = m.receiveShadow = true; this.people.add(m); };
-    const cop = pose => ({ top: '#1c2742', legs: '#141a2b', hat: 'cap', pose }), look = (lat, along) => Math.atan2(-(1.75 - lat) * 1, 0.4 - along); // turn to face the driver
-    put({ top: paint0, legs: paint0, hat: 'helmet', pose: 'up' }, 1.95, 0.5, 0); const men = wide ? [[2.3, 4, 'aim'], [-1.4, 3.6, 'aim'], [4.6, 0.7, 'idle'], [2.6, -3.4, 'aim'], [-4.4, 3.4, 'idle']] : [[2.6, 4.2, 'aim'], [2.6, -3.8, 'aim'], [-1.6, 4, 'idle']];
-    for (const [lat, along, pose] of men) put(cop(pose), lat, along, look(lat, along)); this.wide = wide; reflective(this.group); game.scene.add(this.group); this.step(0);
+    const cast = [], put = (pose, lat, along, yaw, suit) => { const p = road.pos(f + along / road.ds, lat, {}); cast.push({ pose, suit, x: p.px, y: p.py + 0.035, z: p.pz, yaw: p.yaw + yaw }); }, look = (lat, along) => Math.atan2(-(1.75 - lat) * 1, 0.4 - along); // turn to face the driver
+    put('caught', 1.95, 0.5, 0, me.livery?.c[0] || '#c8352b'); const men = wide ? [[2.3, 4, 'aim'], [-1.4, 3.6, 'crouch'], [4.6, 0.7, 'ready'], [2.6, -3.4, 'aim'], [-4.4, 3.4, 'radio']] : [[2.6, 4.2, 'aim'], [2.6, -3.8, 'crouch'], [-1.6, 4, 'radio']];
+    for (const [lat, along, pose] of men) put(pose, lat, along, look(lat, along)); this.people.add(arrested(cast)); this.wide = wide; reflective(this.group); game.scene.add(this.group); this.step(0);
   }
   step(dt) {
     this.t += dt; const u = this.t;

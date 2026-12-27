@@ -1,6 +1,6 @@
 import { kick, knocked, shunt, thrown } from './physics.js';
 import { RAMP_HALF_WIDTH, RAMP_LENGTH } from './hazards.js';
-import { clamp, lerp, mod, rng, smooth, wrapPi } from './util.js';
+import { clamp, lerp, mod, rng, smooth } from './util.js';
 
 /* Oncoming traffic. Ordinary people driving the other way round in the left-hand lane, on their own side of the line.
    Rules only: nothing here draws, so the LAN host runs the same code. Where everyone starts depends only on the road and
