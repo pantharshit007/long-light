@@ -23,7 +23,7 @@ test('every tier draws the world at well under half the pixels of the picture', 
 });
 
 test('fast screens draw an even share of their refreshes, near 60 a second', () => {
-  for (const [hz, want] of [[30, 30], [60, 60], [75, 75], [120, 60], [144, 72], [240, 60]]) {
+  for (const [hz, want] of [[30, 30], [60, 60], [75, 75], [90, 90], [120, 60], [144, 72], [240, 60]]) {
     const pacer = new Pacer(); let drawn = 0;
     for (let i = 0; i < hz * 3; i++) { const due = pacer.due(i * 1000 / hz); if (i >= hz) drawn += due; }
     assert.equal(drawn / 2, want, `${hz} Hz`);

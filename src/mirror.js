@@ -12,7 +12,7 @@ export class Mirror {
     this.cam = new THREE.PerspectiveCamera(); this.cam.layers.set(REFLECTS); this.rt = null; this.n = new THREE.Vector3(0, 1, 0); this.p = new THREE.Vector3();
     this.a = new THREE.Vector3(); this.b = new THREE.Vector3(); this.plane = new THREE.Plane(); this.clip = new THREE.Vector4(); this.q = new THREE.Vector4(); this.off();
   }
-  off() { this.lit = false; U.uMirror.value.set(0, 0); U.tMirror.value = blank; }
+  off() { this.lit = false; this.swap = null; /* or it would keep the last road's forest in memory */ U.uMirror.value.set(0, 0); U.tMirror.value = blank; }
   size(w, h) {
     if (this.rt?.width === w && this.rt.height === h) return; this.rt?.dispose();
     this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });

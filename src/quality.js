@@ -19,7 +19,7 @@ export function tierFor(quality, touch, cores) {
 }
 
 /** A screen may refresh 120 or 240 times a second, and drawing every one of those is what makes a laptop hot. This keeps to the
-    even share of them that is closest above 60, so the motion stays regular. */
+    even share of them that is closest above 60, so the motion stays regular. A 90 Hz screen can only do 90 or 45 evenly, and gets 90. */
 export class Pacer {
   constructor(most = 60) { this.gaps = []; this.n = 0; this.prev = null; this.set(most); }
   /** 0 draws them all. */

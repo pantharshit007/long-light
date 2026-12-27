@@ -75,7 +75,7 @@ const RAIN = { steps: 0.36, base: 650, top: 1900, cover: 1.2, fill: 0.24, size: 
 export const cloudsOf = c => ({ ...FAIR, ...c.sky.clouds, ...(c.day?.sky === 'rain' ? RAIN : null), ...(c.day?.sky === 'sand' && { high: 0.2, dens: 0.012, far: 9000 }) });
 
 export class Sky {
-  /** From the picture settings: `sky` is the width of the panorama, and `still` keeps the first one for good (no work after loading, and no drift). */
+  /** From the picture settings: `sky` is the width of the panorama, and `still` stops the clouds: no work after loading, and no drift. */
   constructor(renderer, course, { mobile = false, still = false, sky = mobile ? 1536 : 2560 } = {}) {
     this.r = renderer; this.still = still; const w = this.w = sky, h = this.h = sky / 4;
     const k = cloudsOf(course), steps = Math.round((mobile ? 48 : 72) * k.steps), a = THREE.MathUtils.degToRad(k.turn);
@@ -86,8 +86,11 @@ export class Sky {
     const mat = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader, uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
     this.mVol = mat(VOLUME, { uZ: { value: 0 } }); this.mat = mat(MARCH, this.uniforms);
     this.vol = new THREE.WebGL3DRenderTarget(VOL, VOL, VOL, { format: THREE.RGFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }); this.vol.texture.wrapR = THREE.RepeatWrapping; this.uniforms.tVol.value = this.vol.texture;
-    this.rts = [0, 1, 2].slice(still ? 2 : 0).map(() => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping })); this.at = [0, 0, 0]; this.th = k.steps < 1 ? 32 : 64;
+    this.rts = []; this.room(still ? 1 : 3); this.at = [0, 0, 0]; this.th = k.steps < 1 ? 32 : 64;
   }
+  room(n) { while (this.rts.length < n) this.rts.push(new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping })); }
+  /** Let the clouds drift, or stop them where they are. They keep their own `clock`, so they carry on from there without a jump. */
+  run(on) { if (on !== this.still) return; this.still = !on; if (on) this.room(3); }
   pass(m, target, layer) { const r = this.r, was = r.getRenderTarget(), clear = r.autoClear; r.autoClear = false; this.quad.material = m; r.setRenderTarget(target, layer); r.render(this.scene, this.cam); r.setRenderTarget(was); r.autoClear = clear; }
   tile(i, tw, th) { const t = this.rts[i], n = this.n++, cols = this.w / tw; t.scissorTest = true; t.scissor.set((n % cols) * tw, Math.floor(n / cols) * th, tw, th); this.uniforms.uAt.value = this.at[i]; this.pass(this.mat, t); return this.n >= cols * this.h / th; }
   /** Draw the first pictures while the loading screen is up. `breathe` lets the browser draw in between. */
@@ -95,14 +98,14 @@ export class Sky {
     for (let z = 0; z < VOL; z++) { this.mVol.uniforms.uZ.value = (z + 0.5) / VOL; this.pass(this.mVol, this.vol, z); if (z % 32 === 31) await breathe(); }
     this.n = 0; this.at[0] = time; while (!this.tile(0, this.w / 8, this.h / 4)) await breathe();
     // The second picture starts out as the same one, and the third is on its way.
-    this.a = 0; this.b = 0; this.c = 1; this.n = 0; this.last = time; this.wait = 0; this.show(time, 0); if (!this.still) this.plan(time);
+    this.a = 0; this.b = 0; this.c = 1; this.n = 0; this.last = this.clock = time; this.wait = 0; this.show(time, 0); this.plan(time);
   }
   get tiles() { return (this.w / 64) * (this.h / this.th); }
   plan(time) { this.at[this.c] = time + 2 * this.tiles / 60; } // it fades in one round from now and is at its strongest two rounds from now
-  show(time, k) { U.tSky.value = this.rts[this.a].texture; U.tSky2.value = this.rts[this.b].texture; if (this.still) U.uSkyT.value.set(0, 0, 0); else U.uSkyT.value.set(this.a === this.b ? 0 : k, time - this.at[this.a], time - this.at[this.b]); }
+  show(time, k) { U.tSky.value = this.rts[this.a].texture; U.tSky2.value = this.rts[this.b].texture; U.uSkyT.value.set(this.a === this.b ? 0 : k, time - this.at[this.a], time - this.at[this.b]); }
   /** One small tile at most sixty times a second. */
   update(time) {
-    if (this.still) return; this.wait += Math.min(0.1, time - this.last); this.last = time;
+    const dt = time - this.last; this.last = time; if (this.still) return; this.wait += Math.min(0.1, dt); time = this.clock += dt;
     if (this.wait > 0.0155) { this.wait = Math.min(this.wait - 0.0155, 0.0155); if (this.tile(this.c, 64, this.th)) { this.a = this.b; this.b = this.c; this.c = [0, 1, 2].find(i => i !== this.a && i !== this.b); this.n = 0; this.plan(time); } }
     const k = this.n / this.tiles; this.show(time, k * k * (3 - 2 * k));
   }
