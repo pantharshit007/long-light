@@ -48,6 +48,8 @@ Open the local address printed in the terminal. This also works for solo play wi
 
 Pushes to `main` deploy the game to GitHub Pages.
 
+To deploy on Vercel, import the repository there and keep the detected settings, which come from `vercel.json`. Then enable Web Analytics in the project's Analytics tab and redeploy. Only Vercel builds include the analytics script; the GitHub Pages site and the LAN host do not.
+
 ## Credits
 
 The models, effects and music are generated in code. Surface textures come from [ambientCG](https://ambientcg.com/) and [Poly Haven](https://polyhaven.com/) (CC0). Audio includes original recordings, voices made with [ElevenLabs](https://elevenlabs.io/), water sounds from [BigSoundBank](https://bigsoundbank.com/) (CC0) and public-domain recordings adapted with [earshot](https://github.com/Leonxlnx/earshot).

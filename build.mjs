@@ -9,6 +9,12 @@ import { pack } from './server/pack.js';
 
 const options = { bundle: true, minify: true, write: false, legalComments: 'none', target: 'es2022' };
 
+// Vercel serves this script itself, so only its own builds ask for it: on GitHub
+// Pages it would be missing, and the LAN host should not report anything.
+const ANALYTICS = process.env.VERCEL ? `<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+` : '';
+
 async function bundle(entry, settings) {
   const result = await esbuild.build({ ...options, entryPoints: [entry], ...settings });
   return result.outputFiles[0].text;
@@ -34,7 +40,7 @@ async function build() {
     .replaceAll('/*ICON.PNG*/', icon('icon.png', 'image/png'))
     .replace('/*ICON.SVG*/', icon('icon.svg', 'image/svg+xml'))
     .replace('/*CSS*/', () => css.trim());
-  const render = js => template.replace('/*JS*/', () =>
+  const render = (js, head = '') => template.replace('</head>', () => head + '</head>').replace('/*JS*/', () =>
     js.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--').trim());
 
   const payload = gzipSync(render(lanScript), { level: 9 }).toString('base64');
@@ -47,7 +53,7 @@ async function build() {
       'process.env.WS_NO_UTF_8_VALIDATE': 'true',
     },
   });
-  const standalone = render(await gameScript(false, host));
+  const standalone = render(await gameScript(false, host), ANALYTICS);
 
   const sounds = Object.fromEntries(SOUNDS.map(name => [name, fs.readFileSync(`src/sound/${name}`)]));
 
